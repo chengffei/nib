@@ -31,7 +31,7 @@ targets:
         CFBundleShortVersionString: "0.6.0"
         CFBundleVersion: "8"
         LSMinimumSystemVersion: "15.0"
-        NSHumanReadableCopyright: "© 2026 Felix"
+        NSHumanReadableCopyright: "© 2026 Felix Atelier"
         CFBundleDocumentTypes:
           - CFBundleTypeName: Markdown Document
             CFBundleTypeRole: Editor

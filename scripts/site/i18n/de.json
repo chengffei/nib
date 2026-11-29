@@ -110,6 +110,6 @@
  "Does Nib support math or Mermaid diagrams?": "Unterstützt Nib Mathe oder Mermaid-Diagramme?",
  "Not yet. Code blocks marked math or mermaid show as code.": "Noch nicht. Codeblöcke mit math oder mermaid werden als Code angezeigt.",
  "Nib is open source under the GPL-3.0 · Editing by <a href=\"https://codemirror.net/\">CodeMirror</a>, reading view by <a href=\"https://github.com/markdown-it/markdown-it\">markdown-it</a> · Not affiliated with Typora": "Nib ist Open Source unter der GPL-3.0 · Bearbeiten mit <a href=\"https://codemirror.net/\">CodeMirror</a>, Leseansicht mit <a href=\"https://github.com/markdown-it/markdown-it\">markdown-it</a> · Nicht mit Typora verbunden",
- "Made by <a href=\"https://github.com/chengffei\">Felix</a> · Version {{VERSION}} · Last updated <time datetime=\"{{UPDATED}}\">{{UPDATED_L}}</time>": "Von <a href=\"https://github.com/chengffei\">Felix</a> · Version {{VERSION}} · Zuletzt aktualisiert <time datetime=\"{{UPDATED}}\">{{UPDATED_L}}</time>",
+ "Made by <a href=\"https://github.com/chengffei\">Felix Atelier</a> · Version {{VERSION}} · Last updated <time datetime=\"{{UPDATED}}\">{{UPDATED_L}}</time>": "Von <a href=\"https://github.com/chengffei\">Felix Atelier</a> · Version {{VERSION}} · Zuletzt aktualisiert <time datetime=\"{{UPDATED}}\">{{UPDATED_L}}</time>",
  "Tables and task lists": "Tabellen und Aufgabenlisten"
 }

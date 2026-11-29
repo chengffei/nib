@@ -110,6 +110,6 @@
  "Does Nib support math or Mermaid diagrams?": "수식이나 Mermaid 다이어그램을 지원하나요?",
  "Not yet. Code blocks marked math or mermaid show as code.": "아직 지원하지 않습니다. math나 mermaid로 표시된 코드 블록은 코드로 보입니다.",
  "Nib is open source under the GPL-3.0 · Editing by <a href=\"https://codemirror.net/\">CodeMirror</a>, reading view by <a href=\"https://github.com/markdown-it/markdown-it\">markdown-it</a> · Not affiliated with Typora": "Nib은 GPL-3.0 오픈 소스입니다 · 편집은 <a href=\"https://codemirror.net/\">CodeMirror</a>, 읽기 보기는 <a href=\"https://github.com/markdown-it/markdown-it\">markdown-it</a> 기반 · Typora와 무관합니다",
- "Made by <a href=\"https://github.com/chengffei\">Felix</a> · Version {{VERSION}} · Last updated <time datetime=\"{{UPDATED}}\">{{UPDATED_L}}</time>": "만든 사람 <a href=\"https://github.com/chengffei\">Felix</a> · 버전 {{VERSION}} · 최종 업데이트 <time datetime=\"{{UPDATED}}\">{{UPDATED_L}}</time>",
+ "Made by <a href=\"https://github.com/chengffei\">Felix Atelier</a> · Version {{VERSION}} · Last updated <time datetime=\"{{UPDATED}}\">{{UPDATED_L}}</time>": "만든 사람 <a href=\"https://github.com/chengffei\">Felix Atelier</a> · 버전 {{VERSION}} · 최종 업데이트 <time datetime=\"{{UPDATED}}\">{{UPDATED_L}}</time>",
  "Tables and task lists": "표와 작업 목록"
 }

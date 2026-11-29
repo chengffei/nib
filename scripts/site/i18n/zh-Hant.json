@@ -110,6 +110,6 @@
  "Does Nib support math or Mermaid diagrams?": "Nib 支援數學公式或 Mermaid 圖表嗎？",
  "Not yet. Code blocks marked math or mermaid show as code.": "目前還不支援。標記為 math 或 mermaid 的程式碼區塊會以程式碼顯示。",
  "Nib is open source under the GPL-3.0 · Editing by <a href=\"https://codemirror.net/\">CodeMirror</a>, reading view by <a href=\"https://github.com/markdown-it/markdown-it\">markdown-it</a> · Not affiliated with Typora": "Nib 以 GPL-3.0 授權開源 · 編輯器採用 <a href=\"https://codemirror.net/\">CodeMirror</a>，閱讀檢視採用 <a href=\"https://github.com/markdown-it/markdown-it\">markdown-it</a> · 與 Typora 無關",
- "Made by <a href=\"https://github.com/chengffei\">Felix</a> · Version {{VERSION}} · Last updated <time datetime=\"{{UPDATED}}\">{{UPDATED_L}}</time>": "作者 <a href=\"https://github.com/chengffei\">Felix</a> · 版本 {{VERSION}} · 最後更新 <time datetime=\"{{UPDATED}}\">{{UPDATED_L}}</time>",
+ "Made by <a href=\"https://github.com/chengffei\">Felix Atelier</a> · Version {{VERSION}} · Last updated <time datetime=\"{{UPDATED}}\">{{UPDATED_L}}</time>": "作者 <a href=\"https://github.com/chengffei\">Felix Atelier</a> · 版本 {{VERSION}} · 最後更新 <time datetime=\"{{UPDATED}}\">{{UPDATED_L}}</time>",
  "Tables and task lists": "表格與待辦清單"
 }

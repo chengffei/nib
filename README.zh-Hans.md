@@ -118,3 +118,7 @@ xcodebuild -project Nib.xcodeproj -scheme Nib -configuration Release -derivedDat
 ## 许可证
 
 [GPL-3.0](LICENSE)。
+
+---
+
+<sub>Made by Felix Atelier</sub>

@@ -110,6 +110,6 @@
  "Does Nib support math or Mermaid diagrams?": "数式や Mermaid の図には対応していますか？",
  "Not yet. Code blocks marked math or mermaid show as code.": "まだ対応していません。math や mermaid と指定したコードブロックは、コードとして表示されます。",
  "Nib is open source under the GPL-3.0 · Editing by <a href=\"https://codemirror.net/\">CodeMirror</a>, reading view by <a href=\"https://github.com/markdown-it/markdown-it\">markdown-it</a> · Not affiliated with Typora": "Nib は GPL-3.0 のオープンソースです · 編集は <a href=\"https://codemirror.net/\">CodeMirror</a>、閲覧表示は <a href=\"https://github.com/markdown-it/markdown-it\">markdown-it</a> を使用 · Typora とは関係ありません",
- "Made by <a href=\"https://github.com/chengffei\">Felix</a> · Version {{VERSION}} · Last updated <time datetime=\"{{UPDATED}}\">{{UPDATED_L}}</time>": "作者 <a href=\"https://github.com/chengffei\">Felix</a> · バージョン {{VERSION}} · 最終更新 <time datetime=\"{{UPDATED}}\">{{UPDATED_L}}</time>",
+ "Made by <a href=\"https://github.com/chengffei\">Felix Atelier</a> · Version {{VERSION}} · Last updated <time datetime=\"{{UPDATED}}\">{{UPDATED_L}}</time>": "作者 <a href=\"https://github.com/chengffei\">Felix Atelier</a> · バージョン {{VERSION}} · 最終更新 <time datetime=\"{{UPDATED}}\">{{UPDATED_L}}</time>",
  "Tables and task lists": "表とタスクリスト"
 }

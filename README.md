@@ -119,3 +119,7 @@ Issues and pull requests are welcome. Code contributions require agreeing to the
 ## License
 
 [GPL-3.0](LICENSE).
+
+---
+
+<sub>Made by Felix Atelier</sub>

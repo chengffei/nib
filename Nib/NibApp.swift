@@ -125,6 +125,10 @@ struct EditorCommands: Commands {
             Button("Export as HTML…") { export(.html) }
                 .keyboardShortcut(shortcuts.shortcut("Export as HTML…"))
                 .disabled(controller == nil)
+            Divider()
+            // Renames x.txt to x.md in place; the text itself is not touched.
+            Button("Convert to Markdown") { convertToMarkdown() }
+                .disabled(controller?.fileURL?.isPlainText != true)
         }
         CommandGroup(replacing: .undoRedo) {
             item("Undo", "nib.undo()", icon: "arrow.uturn.backward")
@@ -184,6 +188,12 @@ struct EditorCommands: Commands {
     private func export(_ kind: Exporter.Kind) {
         guard let controller else { return }
         Exporter.run(kind, controller: controller, window: controller.webView?.window ?? NSApp.keyWindow)
+    }
+
+    private func convertToMarkdown() {
+        guard let controller, let url = controller.fileURL, url.isPlainText,
+              let window = controller.webView?.window ?? NSApp.keyWindow else { return }
+        DocumentRename.rename(window, to: url.deletingPathExtension().lastPathComponent + ".md")
     }
 
     @MainActor
@@ -284,6 +294,7 @@ struct DocumentView: View {
                 SidebarDivider()
             }
             EditorView(text: $text, baseDirectory: fileURL?.deletingLastPathComponent().path, controller: controller)
+                .overlay(alignment: .bottom) { StatusBarLayer(controller: controller, fileURL: fileURL) }
         }
         .animation(.easeOut(duration: 0.2), value: shown)
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { old, width in fold(from: old, to: width) }

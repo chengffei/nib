@@ -36,17 +36,19 @@ export function stats(text) {
 }
 
 /** Recomputed when the text or selection changes, reported to the shell once typing pauses for 150 ms. When text is selected, the selection is reported separately. */
-export function createWordCounter({ post, getText, getSelection }) {
+/** getExtra adds what the status bar shows next to the counts (cursor position, line endings). */
+export function createWordCounter({ post, getText, getSelection, getExtra = () => ({}) }) {
   let timer = 0
   let lastKey = ''
   function report() {
     const all = stats(getText())
     const picked = getSelection()
     const sel = picked ? stats(picked) : null
-    const key = JSON.stringify([all, sel])
+    const extra = getExtra()
+    const key = JSON.stringify([all, sel, extra])
     if (key === lastKey) return
     lastKey = key
-    post({ type: 'stats', ...all, selection: sel })
+    post({ type: 'stats', ...all, selection: sel, ...extra })
   }
   return {
     schedule() {

@@ -5,6 +5,11 @@ extension UTType {
     static let markdownDocument = UTType(importedAs: "net.daringfireball.markdown")
 }
 
+extension URL {
+    /// Plain-text files open as source instead of rendered Markdown: rendering would swallow the `*`, `#` and indentation of logs and notes.
+    var isPlainText: Bool { pathExtension.lowercased() == "txt" }
+}
+
 /// The source file is the single source of truth: the document model is just one string. Line endings (LF/CRLF) are kept as in the original, with no normalisation.
 struct MarkdownDocument: FileDocument {
     var text: String

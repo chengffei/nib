@@ -137,8 +137,17 @@
 "Print…" = "프린트…";
 "Export as PDF…" = "PDF로 내보내기…";
 "Export as HTML…" = "HTML로 내보내기…";
+"Convert to Markdown" = "Markdown으로 변환";
 "Contains changes" = "변경 사항 포함";
 "New file" = "새 파일";
 "Modified" = "수정됨";
 "Keep running after all windows close" = "모든 윈도우를 닫은 후에도 백그라운드에서 실행";
 "Documents then open in about 0.15 seconds instead of 0.8. Nib stays out of the Dock while no window is open and uses about 100 MB of memory." = "문서가 0.8초 대신 약 0.15초 만에 열립니다. 윈도우가 없는 동안 Nib은 Dock에 표시되지 않으며 약 100MB의 메모리를 사용합니다.";
+
+/* Status bar */
+"Never Saved" = "저장된 적 없음";
+"Unsaved Changes" = "저장되지 않은 변경 사항";
+"Saved %@" = "저장됨 %@";
+"New" = "새 파일";
+"Line %lld, Column %lld" = "%lld행, %lld열";
+"Plain Text" = "일반 텍스트";

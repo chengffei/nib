@@ -137,8 +137,17 @@
 "Print…" = "列印…";
 "Export as PDF…" = "輸出為 PDF…";
 "Export as HTML…" = "輸出為 HTML…";
+"Convert to Markdown" = "轉換為 Markdown";
 "Contains changes" = "含有變更";
 "New file" = "新檔案";
 "Modified" = "已修改";
 "Keep running after all windows close" = "關閉所有視窗後保留背景執行";
 "Documents then open in about 0.15 seconds instead of 0.8. Nib stays out of the Dock while no window is open and uses about 100 MB of memory." = "如此打開文件約 0.15 秒，而非 0.8 秒。沒有視窗時 Nib 不會顯示在 Dock 中，佔用約 100 MB 記憶體。";
+
+/* Status bar */
+"Never Saved" = "從未儲存";
+"Unsaved Changes" = "有未儲存的更改";
+"Saved %@" = "已儲存 %@";
+"New" = "新檔案";
+"Line %lld, Column %lld" = "第 %lld 行，第 %lld 欄";
+"Plain Text" = "純文字";

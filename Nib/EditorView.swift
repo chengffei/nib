@@ -13,6 +13,9 @@ final class EditorController: ObservableObject {
     /// Statistics for the whole text and for the selection (nil when nothing is selected), computed by the web page and reported back.
     @Published var stats = TextStats()
     @Published var selectionStats: TextStats?
+    /// Caret line and column for the status bar (nil in read mode), and whether the file uses CRLF line endings.
+    @Published var caret: Caret?
+    @Published var crlf = false
     /// Outline: the list of headings and which one is currently being read (-1 if none).
     @Published var outline: [OutlineItem] = []
     @Published var outlineCurrent = -1
@@ -38,7 +41,9 @@ final class EditorController: ObservableObject {
     var ready = false
     weak var webView: EditorWebView?
     private var watcher: FileWatcher?
-    private var watchedURL: URL?
+    /// Published so that menu items depending on the file type refresh after a rename.
+    @Published private var watchedURL: URL?
+    private var plainTextDefaulted: URL?
     deinit { NibApp.log("controller deinit") }
     var fileURL: URL? { watchedURL }
 
@@ -46,6 +51,13 @@ final class EditorController: ObservableObject {
         guard newMode != mode else { return }
         mode = newMode
         run("nib.setMode('\(newMode.rawValue)')")
+    }
+
+    /// A plain-text file opens in source mode. Applied once per file, so switching modes afterwards sticks (also across hibernation).
+    func applyPlainTextDefault(loaded: Bool? = nil) {
+        guard loaded ?? ready, let url = watchedURL, url.isPlainText, plainTextDefaulted != url else { return }
+        plainTextDefaulted = url
+        setMode(.source)
     }
 
     func run(_ script: String) {
@@ -56,7 +68,11 @@ final class EditorController: ObservableObject {
     /// Watch the file on disk: after another program rewrites it, reload in place if there are no unsaved changes.
     func watch(_ url: URL?) {
         guard url != watchedURL else { return }
+        let wasPlainText = watchedURL?.isPlainText == true
         watchedURL = url
+        // A plain-text file that becomes Markdown (Convert to Markdown, or a rename) leaves source mode to show the rendering.
+        if wasPlainText, let url, !url.isPlainText, mode == .source { setMode(.edit) }
+        applyPlainTextDefault()
         if let url {
             Reveal.register(self, for: url)
             if ready { Reveal.deliver(to: self, url: url) }
@@ -146,6 +162,7 @@ struct EditorView: NSViewRepresentable {
             case "ready":
                 if let mode = (body["mode"] as? String).flatMap(EditorMode.init) { controller.mode = mode }
                 NibApp.log("ready")
+                controller.applyPlainTextDefault(loaded: true)
                 host?.didBecomeReady()
                 controller.ready = true
                 GitStatus.shared.refresh()
@@ -213,6 +230,10 @@ struct EditorView: NSViewRepresentable {
             case "stats":
                 controller.stats = TextStats(body)
                 controller.selectionStats = (body["selection"] as? [String: Any]).map(TextStats.init)
+                let caret = (body["line"] as? Int).map { Caret(line: $0, column: body["column"] as? Int ?? 1) }
+                if caret != controller.caret { controller.caret = caret }
+                let crlf = body["crlf"] as? Bool ?? false
+                if crlf != controller.crlf { controller.crlf = crlf }
             case "log":
                 NibApp.log("js \(body["text"] as? String ?? "")")
             default:

@@ -28,8 +28,8 @@ targets:
         CFBundleName: Nib
         CFBundleDisplayName: Nib
         CFBundleIconFile: AppIcon
-        CFBundleShortVersionString: "0.6.0"
-        CFBundleVersion: "8"
+        CFBundleShortVersionString: "0.7.0"
+        CFBundleVersion: "9"
         LSMinimumSystemVersion: "15.0"
         NSHumanReadableCopyright: "© 2026 Felix Atelier"
         CFBundleDocumentTypes:
@@ -37,6 +37,11 @@ targets:
             CFBundleTypeRole: Editor
             LSHandlerRank: Owner
             LSItemContentTypes: [net.daringfireball.markdown]
+          # Alternate: listed under "Open With" for .txt without taking it over from the user's default editor
+          - CFBundleTypeName: Plain Text Document
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.plain-text]
         UTImportedTypeDeclarations:
           - UTTypeIdentifier: net.daringfireball.markdown
             UTTypeDescription: Markdown Document

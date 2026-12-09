@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nib — 免费开源的 Mac Markdown 阅读编辑器，Typora 式就地编辑</title>
-<meta name="description" content="免费开源的 Mac Markdown 应用。打开即渲染成排好版的文档，⌘E 就地编辑，只有光标所在行露出语法。存盘只写回你的改动。Agent 和脚本改写文件后自动刷新。原生应用，macOS 15+。">
+<title>Nib — Markdown、终端和 Claude Code 平铺在一个窗口的 Mac 应用</title>
+<meta name="description" content="免费开源的 Mac 应用：打开 .md 就是排好版的一页，Typora 式就地编辑，文档旁边常驻基于 Ghostty 的终端。配合 Claude Code：标签收件箱、编辑器连接协议、⌥⌘K 发送选区。侧边栏看 git 提交历史。macOS 15+，Apple 芯片。">
 <link rel="canonical" href="https://chengffei.github.io/nib/zh/">
 <link rel="alternate" hreflang="en" href="https://chengffei.github.io/nib/">
 <link rel="alternate" hreflang="zh-Hans" href="https://chengffei.github.io/nib/zh/">
@@ -20,12 +20,12 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Nib">
 <meta property="og:url" content="https://chengffei.github.io/nib/zh/">
-<meta property="og:title" content="Nib — 免费开源的 Mac Markdown 阅读编辑器，Typora 式就地编辑">
-<meta property="og:description" content="打开 .md，看到的就是成品。Typora 式就地编辑，原生 Mac 应用，免费开源。">
+<meta property="og:title" content="Nib — Markdown、终端和 Claude Code 平铺在一个窗口的 Mac 应用">
+<meta property="og:description" content="Markdown、终端和 Claude Code，在同一个窗口里平铺。原生 Mac 应用，免费开源。">
 <meta property="og:image" content="https://chengffei.github.io/nib/images/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Nib showing a rendered Markdown document">
+<meta property="og:image:alt" content="Nib with a rendered Markdown document and a terminal side by side">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:locale:alternate" content="en_US">
 <meta property="og:locale:alternate" content="zh_TW">
@@ -35,8 +35,8 @@
 <meta property="og:locale:alternate" content="de_DE">
 <meta property="og:locale:alternate" content="es_ES">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Nib — 免费开源的 Mac Markdown 阅读编辑器，Typora 式就地编辑">
-<meta name="twitter:description" content="打开 .md，看到的就是成品。Typora 式就地编辑，原生 Mac 应用，免费开源。">
+<meta name="twitter:title" content="Nib — Markdown、终端和 Claude Code 平铺在一个窗口的 Mac 应用">
+<meta name="twitter:description" content="Markdown、终端和 Claude Code，在同一个窗口里平铺。原生 Mac 应用，免费开源。">
 <meta name="twitter:image" content="https://chengffei.github.io/nib/images/og.png">
 <link rel="icon" type="image/png" sizes="64x64" href="../images/favicon.png">
 <link rel="apple-touch-icon" href="../images/apple-touch-icon.png">
@@ -45,19 +45,20 @@
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "Nib",
-  "description": "免费开源的 Mac Markdown 阅读编辑器。打开即渲染，就地编辑，存盘只写回你改过的地方。",
+  "description": "免费开源的 Mac 应用：Markdown 打开就是可就地编辑的一页，旁边是流畅的终端，给 Claude Code 等命令行工具用。",
   "applicationCategory": "DeveloperApplication",
-  "applicationSubCategory": "Markdown editor",
-  "operatingSystem": "macOS 15 or later",
-  "softwareVersion": "0.7.0",
-  "dateModified": "2026-12-04",
+  "applicationSubCategory": "Markdown editor and terminal",
+  "operatingSystem": "macOS 15 or later (Apple silicon)",
+  "softwareVersion": "0.8.0",
+  "dateModified": "2026-12-09",
   "inLanguage": "zh-Hans",
   "url": "https://chengffei.github.io/nib/zh/",
   "downloadUrl": "https://github.com/chengffei/nib/releases/latest/download/Nib.dmg",
   "fileFormat": [
     "text/markdown"
   ],
-  "screenshot": "https://chengffei.github.io/nib/images/zh-read.png",
+  "processorRequirements": "Apple silicon (arm64)",
+  "screenshot": "https://chengffei.github.io/nib/images/en-tiled.png",
   "image": "https://chengffei.github.io/nib/images/icon.png",
   "license": "https://www.gnu.org/licenses/gpl-3.0.html",
   "isAccessibleForFree": true,
@@ -82,34 +83,26 @@
   "mainEntity": [
     {
       "@type": "Question",
-      "name": "Mac 上有免费开源的 Typora 替代品吗？",
+      "name": "Nib 内置 AI 吗？需要账号或 API Key 吗？",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Nib 的就地编辑和 Typora 一样，只有光标所在行露出语法。它免费、以 GPL-3.0 开源、是原生 Mac 应用。和 Typora 不同，它打开文件先进阅读视图，按 ⌘E 编辑。它也能用 Typora 主题。"
+        "text": "都不需要。Nib 不内置 AI，没有账号，也不要 API Key。Claude Code、Codex 等命令行工具在 Nib 的终端里用你自己的登录运行，和在别的终端里一样。"
       }
     },
     {
       "@type": "Question",
-      "name": "怎么读 Claude Code、Codex 这类编程 Agent 写的 Markdown？",
+      "name": "Nib 能配合 Claude Code 用吗？",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "把 Nib 设为 .md 的默认应用，然后在终端里点文件路径，或从访达打开。文件以排好的版面打开，并进已有窗口的标签里；Agent 改写文件时自动刷新。把项目文件夹加进侧栏，还能看到上次提交后改了哪些文件。"
+        "text": "能。在 Nib 终端里运行 claude，它会通过 Claude Code 的编辑器连接协议连上 Nib，知道你正在看哪个文档、选中了哪几行。⌥⌘K 把选中的行发给 Claude。在「设置 › 终端」里点「连接」，即可加上收件箱和会话恢复所需的 hooks；它们在 Nib 以外的终端里不起作用。"
       }
     },
     {
       "@type": "Question",
-      "name": "Nib 会改动我的 Markdown 文件吗？",
+      "name": "Nib 能在 Intel 芯片的 Mac 上运行吗？",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "只改你编辑的地方。存盘时写回你的改动，其余逐字节保持原样，包括换行符和空行。Nib 不写元数据，不留隐藏文件。"
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "能用 Typora 主题吗？",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "能。把主题的 CSS 和同名文件夹放进 ~/Library/Application Support/Nib/themes，在设置里选。阅读视图完整套用主题，编辑时借用主题的颜色和字体。Nib 兼容格式，但不附带 Typora 的主题。"
+        "text": "不能。Nib 需要 Apple 芯片的 Mac，以及 macOS 15 或更高版本。"
       }
     },
     {
@@ -122,6 +115,38 @@
     },
     {
       "@type": "Question",
+      "name": "Nib 会改动我的 Markdown 文件吗？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "只改你编辑的地方。存盘时写回你的改动，其余逐字节保持原样，包括换行符和空行。Nib 不写元数据，不留隐藏文件。"
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Nib 能提交或推送吗？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "不能。Nib 显示 git 状态、历史和差异，但不做 git 写操作。提交和推送在终端里完成，你自己来或交给 AI 都行。"
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Mac 上有免费开源的 Typora 替代品吗？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Nib 的就地编辑和 Typora 一样，只有光标所在行露出语法。它免费、以 GPL-3.0 开源、是原生 Mac 应用。和 Typora 不同，它打开文件先显示排好版的一页（按 ⌘E 编辑），文档旁边还有终端。它也能用 Typora 主题。"
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "能用 Typora 主题吗？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "能。把主题的 CSS 和同名文件夹放进 ~/Library/Application Support/Nib/themes，在设置里选。阅读视图完整套用主题，编辑时借用主题的颜色和字体。Nib 兼容格式，但不附带 Typora 的主题。"
+      }
+    },
+    {
+      "@type": "Question",
       "name": "为什么 macOS 提示无法验证开发者？",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -130,10 +155,10 @@
     },
     {
       "@type": "Question",
-      "name": "支持数学公式或 Mermaid 图吗？",
+      "name": "支持 Mermaid 图或数学公式吗？",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "暂不支持，这类代码块按代码显示。"
+        "text": "Mermaid 图支持，文件打开即渲染。数学公式暂不支持，这类代码块按代码显示。"
       }
     }
   ]
@@ -245,6 +270,8 @@
   .card .glyph { width: 32px; height: 32px; color: var(--blue); margin-bottom: 14px; }
   .card h3 { margin: 0 0 6px; font-size: 19px; }
   .card p { margin: 0; color: var(--sub); font-size: 15.5px; }
+  .grid.four { grid-template-columns: repeat(4, 1fr); }
+  .grid + .note { margin-top: 28px; }
 
   .split { display: grid; grid-template-columns: 1fr 1.5fr; gap: 48px; align-items: center; }
   .split h2, .split .section-lead { text-align: left; margin-left: 0; }
@@ -302,7 +329,7 @@
   footer p { margin: 6px 0; }
 
   @media (max-width: 820px) {
-    .grid, .steps { grid-template-columns: 1fr; }
+    .grid, .grid.four, .steps { grid-template-columns: 1fr; }
     .split { grid-template-columns: 1fr; gap: 28px; }
     .split h2, .split .section-lead { text-align: center; margin-left: auto; }
     .hero { padding: 56px 24px 40px; }
@@ -320,6 +347,7 @@
     <a class="brand" href="#"><img src="../images/favicon.png" width="28" height="28" alt="">Nib</a>
     <div class="nav-links">
       <a class="hide-sm" href="#features">功能</a>
+      <a class="hide-sm" href="#claude-code">Claude Code</a>
       <a class="hide-sm" href="#install">安装</a>
       <a href="https://github.com/chengffei/nib">GitHub</a>
       <details class="langs"><summary class="lang-toggle" aria-label="Language">简体中文</summary><div class="langs-menu"><a href="../" hreflang="en" lang="en">English</a><a href="../zh-hant/" hreflang="zh-Hant" lang="zh-Hant">繁體中文</a><a href="../ja/" hreflang="ja" lang="ja">日本語</a><a href="../ko/" hreflang="ko" lang="ko">한국어</a><a href="../fr/" hreflang="fr" lang="fr">Français</a><a href="../de/" hreflang="de" lang="de">Deutsch</a><a href="../es/" hreflang="es" lang="es">Español</a></div></details>
@@ -329,10 +357,10 @@
 
 <header class="hero wrap">
   <img class="icon" src="../images/icon-256.png" width="128" height="128" alt="Nib app icon">
-  <p class="eyebrow">开源的 Mac Markdown 阅读编辑器</p>
-  <h1>打开 .md，看到的就是成品。</h1>
+  <p class="eyebrow">开源的原生 Mac Markdown 应用</p>
+  <h1>Markdown、终端和 Claude Code，在同一个窗口里平铺。</h1>
   <p class="lead">
-    打开即渲染，<kbd>⌘E</kbd> 就地修改，存盘只写回你改过的地方。
+    打开 .md 就是排好版的一页，<kbd>⌘E</kbd> 就地编辑，文档旁边常驻一个流畅的终端。
     
   </p>
   <div class="actions">
@@ -344,14 +372,14 @@
     </a>
   </div>
   <p class="meta">
-    免费开源 · 原生 Mac 应用 · 约 8 MB · macOS 15 或更高
+    免费开源 · 原生 Mac 应用 · 约 27 MB · macOS 15 或更高，Apple 芯片
     
   </p>
 </header>
 
 <div class="wrap">
   <div class="shot">
-    <img src="../images/zh-read.png" width="1600" height="1000" alt="Nib 打开一份排好版的 Markdown 速查，左侧是工作区与 git 改动圆点" loading="eager">
+    <img src="../images/en-tiled.png" width="1600" height="1000" alt="Nib：左侧工作区，中间是排好版的文档，下方平铺着终端" loading="eager">
   </div>
 </div>
 
@@ -359,7 +387,7 @@
   <h2>Nib 是什么？</h2>
   <p class="definition">
     
-    Nib 是免费开源的 Mac Markdown 应用。它打开文件时直接显示排好版的文档，而不是源码。按 ⌘E 就地编辑，只有光标所在行露出 Markdown 语法，手感同 Typora。存盘只写回你的改动，文件在 git 里保持干净。别的程序改写了文件它会自动刷新，所有文档并在一个窗口的标签里，还能搜整个文件夹。原生应用，约 8 MB，需要 macOS 15。
+    Nib 是免费开源的 Mac 应用，把 Markdown 文档和终端放进同一个窗口。文件打开就是排好版的一页；按 ⌘E 就地编辑，只有光标所在行露出 Markdown 标记，和 Typora 一样。文档旁边是基于 Ghostty 内核的终端，Claude Code、Codex 等命令行工具在里面用你自己的登录运行。Nib 实现了 Claude Code 的编辑器连接协议，告诉你哪个终端标签在等你，文件一改就刷新，侧边栏里能看 git 状态和提交历史。原生应用，约 27 MB，需要 macOS 15 或更高、Apple 芯片的 Mac。
   </p>
 </section>
 
@@ -367,156 +395,243 @@
   <div class="wrap">
     <div class="split">
       <div>
-        <h2>先读，再改。</h2>
+        <h2>为什么是 Nib</h2>
         <p class="section-lead">
-          读的时候，它就是一页排好的文档。
+          你 Mac 上的 Markdown，越来越多是 AI 写的：需求、方案、笔记、变更记录。你负责读、负责指挥，偶尔改一行。Nib 把文档和 AI 所在的终端放进同一个窗口。
           
         </p>
         <ul class="points">
-          <li><b>打开就是成品。</b>标题、表格、清单、代码块排好版，链接直接点，不会误触改动。</li>
-          <li><b><kbd>⌘E</kbd> 就地改。</b>只有光标所在行露出语法，其余照样排好。</li>
-          <li><b>层级一眼可辨。</b>编辑时左侧留白标出 H1 到 H6。</li>
-          <li><b><kbd>⌘/</kbd> 看源码。</b>整篇等宽源码，随时切回。</li>
+          <li><b>打开就是一页。</b>标题、表格、待办、代码和 Mermaid 图，文件一打开就已排好版。</li>
+          <li><b>按 <kbd>⌘E</kbd> 就地编辑。</b>只有光标所在的那一行显示 Markdown 标记，和 Typora 一样。<kbd>⌘/</kbd> 显示带语法着色的全文源码。</li>
+          <li><b>不乱动你的文件。</b>保存时只写回你改的地方，其余逐字节不变，<code>git diff</code> 里只有你的改动。</li>
+          <li><b>跟得上。</b>Claude Code、脚本或别的程序改了文件，页面约 0.1 秒内刷新。</li>
         </ul>
       </div>
-      <div class="shot">
-        <img src="../images/zh-edit.png" width="1600" height="1105" alt="Nib 编辑模式（深色）：当前行露出 #，左侧标出标题层级" loading="lazy">
+      <div class="diff" aria-label="git diff">
+        <div class="h">$ git diff plan.md</div>
+        <div class="h">@@ -19,3 +19,3 @@</div>
+        <div> - [x] Draft the API changes</div>
+        <div> - [x] Update the migration notes</div>
+        <div class="del">-- [ ] Ask for review before merging</div>
+        <div class="add">+- [x] Ask for review before merging</div>
       </div>
     </div>
   </div>
 </section>
 
-<section class="wrap">
-  <div class="split">
-    <div>
-      <h2>不动你的文件。</h2>
-      <p class="section-lead">
-        改一个词，<code>git diff</code> 里就只有这一个词。
-        
-      </p>
-      <ul class="points">
-        <li><b>原样写回。</b>换行符、空行、缩进、没碰过的行，一个字节都不变。</li>
-        <li><b>不加私货。</b>不写元数据，不改格式，不留隐藏文件。</li>
-        <li><b>不跑脚本。</b>不渲染文件里的原始 HTML，下载来的文件也放心打开。</li>
-      </ul>
+<section id="terminal" class="wrap">
+  <h2>文档和终端平铺</h2>
+  <p class="section-lead">
+    终端就在文档旁边，读、指挥、改都不用切换应用。
+    
+  </p>
+  <div class="grid">
+    <div class="card">
+      <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 10 3 2-3 2"/><path d="M12 15h5"/></svg>
+      <h3>文档旁边就有终端</h3>
+      <p><kbd>⌃`</kbd> 在左侧、右侧或底部打开终端。内核是 Ghostty，用 Metal 原生渲染，长时间跑 AI 也流畅。</p>
     </div>
-    <div class="diff" aria-label="git diff">
-      <div class="h">$ git diff cheat-sheet.md</div>
-      <div class="h">@@ -19,3 +19,3 @@</div>
-      <div> - [x] Task lists start with `- [ ]`</div>
-      <div> - [x] Press Tab to nest a list item</div>
-      <div class="del">-- [ ] Wrap text in two asterisks for **bold**</div>
-      <div class="add">+- [x] Wrap text in two asterisks for **bold**</div>
+    <div class="card">
+      <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M8 6V4h8v2"/></svg>
+      <h3>多个终端标签</h3>
+      <p>在终端里按 <kbd>⌘T</kbd> 再开一个标签，双击标签改名。拖动卡片间的空隙调大小，或把终端最大化到顶部。</p>
+    </div>
+    <div class="card">
+      <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="13" height="11" rx="2"/><rect x="8" y="9" width="13" height="11" rx="2"/></svg>
+      <h3>终端不随文档关闭</h3>
+      <p>关掉最后一个文档，终端还在，变成一个独立的终端窗口；在里面打开文档，终端又回到文档旁边。</p>
+    </div>
+    <div class="card">
+      <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg>
+      <h3>重开接着干</h3>
+      <p>退出再打开 Nib，终端标签的名字和目录都会恢复，Claude Code 会话自动接上。</p>
+    </div>
+    <div class="card">
+      <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="18" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="14" width="8" height="7" rx="1.5"/></svg>
+      <h3>平铺卡片，不是面板</h3>
+      <p>文档、终端、侧边栏各是一张卡片，之间留出间隙；正在输入的那张有强调色描边。</p>
+    </div>
+    <div class="card">
+      <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg>
+      <h3>任何命令行工具，你自己的登录</h3>
+      <p>Claude Code、Codex 或别的命令行工具，在这里和在任何终端里一样运行。</p>
     </div>
   </div>
 </section>
 
-<section id="tools" class="band">
+<section id="claude-code" class="band">
   <div class="wrap">
-    <h2>为工具写的 Markdown 而做。</h2>
+    <h2>和 Claude Code 一起工作</h2>
     <p class="section-lead">
-      编程 Agent 的方案、脚本的报告、构建工具的文档。你多半在读，偶尔改一行。
+      知道哪个标签在等你，也让 Claude 知道你在看什么。
       
     </p>
     <div class="grid">
       <div class="card">
-        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg>
-        <h3>0.1 秒刷新</h3>
-        <p>终端、脚本或 Agent 改写了文件，打开着的页面自动更新。</p>
+        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>
+        <h3>每个标签都进收件箱</h3>
+        <p>标题栏的铃铛列出所有窗口里的终端标签：哪个在等你批准、哪个已完成、哪个还在工作。点一条直接跳过去。</p>
       </div>
       <div class="card">
-        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M8 6V4h8v2"/></svg>
-        <h3>一个窗口，多个标签</h3>
-        <p>从访达、终端、链接打开的文件都并进同一个窗口。<kbd>⌘1</kbd> 到 <kbd>⌘9</kbd> 切换。</p>
+        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 1 1-8.5 8.5"/></svg>
+        <h3>看得见它在忙</h3>
+        <p>正在跑 Claude Code 的标签上有一个转动的圆弧。</p>
       </div>
       <div class="card">
-        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="9" r="2.2"/><path d="M6 8.2v7.6"/><path d="M18 11.2c0 3-4 3.3-10.2 5.6"/></svg>
-        <h3>带 git 圆点的工作区</h3>
-        <p>改过的文件标橙点，新文件标绿点，提交后随即消失。</p>
+        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>
+        <h3>Claude 看得见你在看什么</h3>
+        <p>Nib 实现了 Claude Code 的编辑器连接协议，就是 <code>/ide</code> 连接 VS Code 用的那套。在 Nib 终端里启动的 <code>claude</code>，知道你正在看哪个文档、选中了哪几行。</p>
       </div>
       <div class="card">
-        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-        <h3>什么都找得到</h3>
-        <p><kbd>⇧⌘O</kbd> 按名字开文件，<kbd>⇧⌘F</kbd> 搜全部内容并跳到那一行。2500 个文件不到 0.25 秒。</p>
+        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 20 4l-6 16-3-7z"/><path d="m11 13 9-9"/></svg>
+        <h3>把选区发给它</h3>
+        <p>选中几行按 <kbd>⌥⌘K</kbd>，Claude 的输入框里会出现 <code>@文件#L12-20</code>。</p>
       </div>
       <div class="card">
-        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg>
-        <h3>随叫随到</h3>
-        <p>关掉最后一个窗口也不退出，不占 Dock。下一个文件约 0.15 秒打开。</p>
+        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>
+        <h3>路径就是链接</h3>
+        <p>按住 <kbd>⌘</kbd> 点 Claude 输出的路径，文档在 Nib 里打开。把侧边栏或访达里的文件拖进终端，会粘贴成路径。</p>
       </div>
       <div class="card">
-        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
-        <h3>后台标签休眠</h3>
-        <p>久未查看的标签交还内存，切回来还在原处。</p>
+        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v5M15 3v5"/><path d="M6 8h12v3a6 6 0 0 1-12 0z"/><path d="M12 17v4"/></svg>
+        <h3>点一下「连接」</h3>
+        <p>状态提醒和会话恢复依靠 Claude Code 的 hooks：在「设置 › 终端」里点「连接」，Nib 会把它们加进 <code>~/.claude/settings.json</code>。它们在 Nib 以外的终端里不起作用。</p>
       </div>
     </div>
+  </div>
+</section>
+
+<section id="workspace" class="wrap">
+  <div class="split">
+    <div>
+      <h2>工作区与 git</h2>
+      <p class="section-lead">
+        文件、改动和提交历史，都在侧边栏里。
+        
+      </p>
+      <ul class="points">
+        <li><b>可固定的侧边栏。</b>固定成左侧或右侧的一张卡片，或者需要时从窗口边缘滑出。</li>
+        <li><b>带 git 圆点的文件。</b>「文件」视图列出工作区文件夹：橙色为修改，绿色为新增。</li>
+        <li><b>画成图的提交。</b>「提交」视图把历史画成分支图；展开一个提交可以看改动的文件、打开文件、查看差异。</li>
+        <li><b>什么都找得到。</b><kbd>⇧⌘O</kbd> 按名字打开文件，支持拼音。<kbd>⇧⌘F</kbd> 搜索工作区里所有 Markdown，直接跳到那一行。</li>
+      </ul>
+    </div>
     <div class="shot">
-      <img src="../images/zh-search.png" width="1600" height="1000" alt="Nib 搜索工作区里的全部 Markdown" loading="lazy">
+      <img src="../images/en-commits.png" width="1600" height="1000" alt="侧边栏的提交视图：提交图、展开的提交和它改动的文件" loading="lazy">
     </div>
   </div>
 </section>
 
 <section id="writing" class="band">
   <div class="wrap">
-    <h2>写起来也顺手。</h2>
+    <h2>写作</h2>
     <p class="section-lead">
-      Typora 用户熟悉的那些，都在。
+      GitHub 风格 Markdown，Typora 用户熟悉的那些都在。
       
     </p>
     <div class="grid">
       <div class="card">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-8 8"/></svg>
         <h3>粘贴截图</h3>
-        <p>存进文档旁的「文档名.assets」，插入相对路径。认 <code>typora-copy-images-to</code>。</p>
+        <p>存到文档旁的 <code>文档名.assets/</code>，以相对路径插入。</p>
       </div>
       <div class="card">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 10h6M9 13.5h6M9 17h3"/></svg>
-        <h3>网页粘贴成 Markdown</h3>
-        <p>浏览器、Google Docs、飞书里的富文本转成干净的 Markdown。</p>
+        <h3>粘贴网页</h3>
+        <p>浏览器、Google 文档、飞书里的富文本会转成干净的 Markdown。</p>
       </div>
       <div class="card">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14.5h18M10 4v16"/></svg>
-        <h3>表格与任务列表</h3>
-        <p>CommonMark 与 GitHub 风格 Markdown，<kbd>Tab</kbd> 调列表层级。</p>
+        <h3>表格、待办和图</h3>
+        <p>支持 GitHub Flavored Markdown 的表格、任务列表和代码块，Mermaid 图直接渲染。</p>
       </div>
       <div class="card">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M8 12h12M8 18h12"/><circle cx="4.5" cy="12" r=".6"/><circle cx="4.5" cy="18" r=".6"/></svg>
         <h3>大纲、专注、打字机</h3>
-        <p><kbd>⇧⌘L</kbd> 大纲，<kbd>F8</kbd> 只亮当前段落，<kbd>F9</kbd> 让当前行停在中间。</p>
+        <p><kbd>⇧⌘L</kbd> 显示大纲，<kbd>F8</kbd> 只亮当前段落，<kbd>F9</kbd> 让正在输入的行保持在屏幕中间。</p>
+      </div>
+      <div class="card">
+        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/><path d="m13.5 4-3 16"/></svg>
+        <h3>带颜色的源码模式</h3>
+        <p><kbd>⌘/</kbd> 切到源码。标题、引用、链接、强调、代码各有颜色，可以打开行号。</p>
       </div>
       <div class="card">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 19h14"/></svg>
-        <h3>导出与打印</h3>
-        <p>PDF，或图片内嵌的单文件 HTML，直接发给别人。</p>
+        <h3>导出</h3>
+        <p>打印，或导出 PDF、图片内嵌的单文件 HTML。</p>
       </div>
-      <div class="card">
-        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17" fill="currentColor" stroke="none" opacity=".25"/></svg>
-        <h3>主题随你</h3>
-        <p>浅色、深色、暖纸，也能读 Typora 主题。字体、行高、快捷键都能改。</p>
-      </div>
+    </div>
+    <div class="shot">
+      <img src="../images/en-source.png" width="1600" height="1000" alt="源码模式：带语法着色的 Markdown，旁边是提交列表和终端" loading="lazy">
     </div>
   </div>
 </section>
 
-<section id="compare" class="wrap">
-  <h2>Nib 与 Typora、MarkEdit、Obsidian 对比</h2>
+<section id="customize" class="wrap">
+  <h2>按你的习惯</h2>
   <p class="section-lead">
+    主题、字体、快捷键和界面语言。
     
-    Typora 定义了就地编辑，MarkEdit 是快速的原生源码编辑器，Obsidian 是一整套笔记系统。Nib 用来读 Markdown，需要时顺手改。
   </p>
-  <div class="table-scroll">
-  <table class="compare">
-    <thead><tr><th></th><th>Nib</th><th>Typora</th><th>MarkEdit</th><th>Obsidian</th></tr></thead>
-    <tbody>
-      <tr><td>打开文件时</td><td>排好版的页面</td><td>实时预览编辑器</td><td>高亮的源码</td><td>实时预览编辑器</td></tr>
-      <tr><td>文件放哪</td><td>任意位置</td><td>任意位置</td><td>任意位置</td><td>仓库文件夹内</td></tr>
-      <tr><td>侧栏 git 状态</td><td>✓</td><td>—</td><td>—</td><td>需装插件</td></tr>
-      <tr><td>界面</td><td>原生外壳，CodeMirror 内核</td><td>Electron</td><td>原生外壳，CodeMirror 内核</td><td>Electron</td></tr>
-      <tr><td>平台</td><td>Mac</td><td>Mac · Windows · Linux</td><td>Mac</td><td>Mac · Windows · Linux · iOS · Android</td></tr>
-      <tr><td>价格 · 协议</td><td>免费 · GPL-3.0</td><td>收费 · 闭源</td><td>免费 · MIT</td><td>免费 · 闭源</td></tr>
-    </tbody>
-  </table>
+  <div class="grid four">
+    <div class="card">
+      <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17" fill="currentColor" stroke="none" opacity=".25"/></svg>
+      <h3>主题</h3>
+      <p>浅色、深色、暖纸，或跟随系统。也兼容 Typora 主题。</p>
+    </div>
+    <div class="card">
+      <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19 10 5l6 14"/><path d="M6.5 14h7"/><path d="M17 11v8"/><path d="M15 11h4"/></svg>
+      <h3>字体</h3>
+      <p>正文与代码字体、字号、段落间距。终端使用你的代码字体。</p>
+    </div>
+    <div class="card">
+      <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h1M10 10h1M14 10h1M18 10h0M8 14h8"/></svg>
+      <h3>快捷键</h3>
+      <p>在「设置 › 快捷键」里修改各个命令的按键。</p>
+    </div>
+    <div class="card">
+      <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.4 2.4 3.5 5.2 3.5 8.5s-1.1 6.1-3.5 8.5c-2.4-2.4-3.5-5.2-3.5-8.5s1.1-6.1 3.5-8.5z"/></svg>
+      <h3>8 种语言</h3>
+      <p>英文、简体中文、繁体中文、日文、韩文、法文、德文、西班牙文。</p>
+    </div>
   </div>
+</section>
+
+<section id="compare" class="band">
+  <div class="wrap">
+    <h2>Nib 与 Typora、VS Code、Ghostty、Obsidian 对比</h2>
+    <p class="section-lead">
+      
+      Typora 是就地编辑的榜样，但没有终端。VS Code 有终端，但 Markdown 是源码，预览在旁边。终端应用跑 Claude Code 很好，但它写出的文档要到别处打开。Obsidian 围绕笔记库和插件。
+    </p>
+    <div class="table-scroll">
+    <table class="compare">
+      <thead><tr><th></th><th>Nib</th><th>Typora</th><th>VS Code</th><th>Ghostty</th><th>Obsidian</th></tr></thead>
+      <tbody>
+        <tr><td>打开 .md 时</td><td>排好版的页面，就地编辑</td><td>实时预览编辑器</td><td>源码，预览在旁边</td><td>—</td><td>实时预览编辑器</td></tr>
+        <tr><td>终端</td><td>内置，Ghostty 内核</td><td>—</td><td>内置</td><td>✓</td><td>需装插件</td></tr>
+        <tr><td>文件放哪</td><td>任意位置</td><td>任意位置</td><td>任意位置</td><td>—</td><td>笔记库内</td></tr>
+        <tr><td>界面</td><td>原生外壳，CodeMirror 内核</td><td>Electron</td><td>Electron</td><td>原生</td><td>Electron</td></tr>
+        <tr><td>平台</td><td>Mac（Apple 芯片）</td><td>Mac · Windows · Linux</td><td>Mac · Windows · Linux</td><td>Mac · Linux</td><td>Mac · Windows · Linux · iOS · Android</td></tr>
+        <tr><td>价格 · 协议</td><td>免费 · GPL-3.0</td><td>收费 · 闭源</td><td>免费 · MIT 源码</td><td>免费 · MIT</td><td>免费 · 闭源</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<section id="limits" class="wrap narrow">
+  <h2>不做什么</h2>
+  <p class="section-lead">
+    有意留在 Nib 之外的东西。
+    
+  </p>
+  <ul class="points">
+    <li><b>不内置 AI，不要账号和 API Key。</b>Claude Code、Codex 等命令行工具在终端里用你自己的登录运行。</li>
+    <li><b>不做 git 写操作。</b>Nib 只看历史和差异，提交、推送仍在终端里完成。</li>
+    <li><b>不做插件和同步。</b>文件就在你放的地方。</li>
+    <li><b>不渲染原始 HTML。</b>下载来的文件不应该能执行脚本。</li>
+  </ul>
 </section>
 
 <section id="install" class="band">
@@ -546,7 +661,7 @@
       </div>
     </div>
     <p class="note">
-      需要 macOS 15 或更高。通用应用，支持 Apple 芯片与 Intel。
+      需要 macOS 15 或更高版本，Apple 芯片的 Mac。不支持 Intel 芯片的 Mac。
       
     </p>
   </div>
@@ -561,13 +676,19 @@
   <table class="keys">
     <tr><td>编辑 / 阅读</td><td><kbd>⌘E</kbd></td></tr>
     <tr><td>源码</td><td><kbd>⌘/</kbd></td></tr>
+    <tr><td>显示、聚焦或收起终端</td><td><kbd>⌃`</kbd></td></tr>
+    <tr><td>新建终端标签（在终端里也可按 ⌘T）</td><td><kbd>⇧⌃`</kbd></td></tr>
+    <tr><td>关闭终端标签（在终端里）</td><td><kbd>⌘W</kbd></td></tr>
+    <tr><td>把选区发给 Claude</td><td><kbd>⌥⌘K</kbd></td></tr>
     <tr><td>快速打开</td><td><kbd>⇧⌘O</kbd></td></tr>
     <tr><td>搜索工作区</td><td><kbd>⇧⌘F</kbd></td></tr>
-    <tr><td>侧栏</td><td><kbd>⌃⌘S</kbd></td></tr>
+    <tr><td>文档内查找</td><td><kbd>⌘F</kbd></td></tr>
+    <tr><td>侧边栏</td><td><kbd>⌃⌘S</kbd></td></tr>
     <tr><td>大纲</td><td><kbd>⇧⌘L</kbd></td></tr>
     <tr><td>专注 / 打字机</td><td><kbd>F8</kbd><kbd>F9</kbd></td></tr>
-    <tr><td>切换标签</td><td><kbd>⌘1</kbd>–<kbd>⌘9</kbd></td></tr>
-    <tr><td>重新打开关掉的标签</td><td><kbd>⇧⌘T</kbd></td></tr>
+    <tr><td>切换标签页</td><td><kbd>⌘1</kbd>–<kbd>⌘9</kbd></td></tr>
+    <tr><td>重新打开关闭的标签页</td><td><kbd>⇧⌘T</kbd></td></tr>
+    <tr><td>字号</td><td><kbd>⌘=</kbd><kbd>⌘-</kbd><kbd>⌘0</kbd></td></tr>
   </table>
 </section>
 
@@ -576,13 +697,16 @@
     <h2>常见问题</h2>
     <p class="section-lead">最常被问到的几件事。</p>
     <div class="faq">
-      <details><summary>Mac 上有免费开源的 Typora 替代品吗？</summary><p>Nib 的就地编辑和 Typora 一样，只有光标所在行露出语法。它免费、以 GPL-3.0 开源、是原生 Mac 应用。和 Typora 不同，它打开文件先进阅读视图，按 ⌘E 编辑。它也能用 Typora 主题。</p></details>
-      <details><summary>怎么读 Claude Code、Codex 这类编程 Agent 写的 Markdown？</summary><p>把 Nib 设为 .md 的默认应用，然后在终端里点文件路径，或从访达打开。文件以排好的版面打开，并进已有窗口的标签里；Agent 改写文件时自动刷新。把项目文件夹加进侧栏，还能看到上次提交后改了哪些文件。</p></details>
-      <details><summary>Nib 会改动我的 Markdown 文件吗？</summary><p>只改你编辑的地方。存盘时写回你的改动，其余逐字节保持原样，包括换行符和空行。Nib 不写元数据，不留隐藏文件。</p></details>
-      <details><summary>能用 Typora 主题吗？</summary><p>能。把主题的 CSS 和同名文件夹放进 ~/Library/Application Support/Nib/themes，在设置里选。阅读视图完整套用主题，编辑时借用主题的颜色和字体。Nib 兼容格式，但不附带 Typora 的主题。</p></details>
+      <details><summary>Nib 内置 AI 吗？需要账号或 API Key 吗？</summary><p>都不需要。Nib 不内置 AI，没有账号，也不要 API Key。Claude Code、Codex 等命令行工具在 Nib 的终端里用你自己的登录运行，和在别的终端里一样。</p></details>
+      <details><summary>Nib 能配合 Claude Code 用吗？</summary><p>能。在 Nib 终端里运行 claude，它会通过 Claude Code 的编辑器连接协议连上 Nib，知道你正在看哪个文档、选中了哪几行。⌥⌘K 把选中的行发给 Claude。在「设置 › 终端」里点「连接」，即可加上收件箱和会话恢复所需的 hooks；它们在 Nib 以外的终端里不起作用。</p></details>
+      <details><summary>Nib 能在 Intel 芯片的 Mac 上运行吗？</summary><p>不能。Nib 需要 Apple 芯片的 Mac，以及 macOS 15 或更高版本。</p></details>
       <details><summary>Nib 免费吗？</summary><p>免费，以 GPL-3.0 协议开源。没有账号，没有付费项。</p></details>
+      <details><summary>Nib 会改动我的 Markdown 文件吗？</summary><p>只改你编辑的地方。存盘时写回你的改动，其余逐字节保持原样，包括换行符和空行。Nib 不写元数据，不留隐藏文件。</p></details>
+      <details><summary>Nib 能提交或推送吗？</summary><p>不能。Nib 显示 git 状态、历史和差异，但不做 git 写操作。提交和推送在终端里完成，你自己来或交给 AI 都行。</p></details>
+      <details><summary>Mac 上有免费开源的 Typora 替代品吗？</summary><p>Nib 的就地编辑和 Typora 一样，只有光标所在行露出语法。它免费、以 GPL-3.0 开源、是原生 Mac 应用。和 Typora 不同，它打开文件先显示排好版的一页（按 ⌘E 编辑），文档旁边还有终端。它也能用 Typora 主题。</p></details>
+      <details><summary>能用 Typora 主题吗？</summary><p>能。把主题的 CSS 和同名文件夹放进 ~/Library/Application Support/Nib/themes，在设置里选。阅读视图完整套用主题，编辑时借用主题的颜色和字体。Nib 兼容格式，但不附带 Typora 的主题。</p></details>
       <details><summary>为什么 macOS 提示无法验证开发者？</summary><p>Nib 没有经过 Apple 公证。先打开一次并关掉提示，再到「系统设置 › 隐私与安全性」点「仍要打开」。只需一次。</p></details>
-      <details><summary>支持数学公式或 Mermaid 图吗？</summary><p>暂不支持，这类代码块按代码显示。</p></details>
+      <details><summary>支持 Mermaid 图或数学公式吗？</summary><p>Mermaid 图支持，文件打开即渲染。数学公式暂不支持，这类代码块按代码显示。</p></details>
     </div>
   </div>
 </section>
@@ -590,13 +714,13 @@
 <footer>
   <div class="wrap">
     <p>
-      Nib 以 GPL-3.0 协议开源 · 编辑基于 <a href="https://codemirror.net/">CodeMirror</a>，阅读视图基于 <a href="https://github.com/markdown-it/markdown-it">markdown-it</a> · 与 Typora 无关
+      Nib 以 GPL-3.0 协议开源 · 终端基于 <a href="https://ghostty.org">Ghostty</a> 的 libghostty，编辑基于 <a href="https://codemirror.net/">CodeMirror</a>，阅读视图基于 <a href="https://github.com/markdown-it/markdown-it">markdown-it</a> · 与 Typora、Ghostty、Anthropic 均无关联
       
     </p>
     <p><a href="https://github.com/chengffei/nib">github.com/chengffei/nib</a></p>
     <p>
       
-      作者 <a href="https://github.com/chengffei">Felix Atelier</a> · 版本 0.7.0 · 最后更新 <time datetime="2026-12-04">2026 年 12 月 4 日</time>
+      作者 <a href="https://github.com/chengffei">Felix Atelier</a> · 版本 0.8.0 · 最后更新 <time datetime="2026-12-09">2026 年 12 月 9 日</time>
     </p>
   </div>
 </footer>

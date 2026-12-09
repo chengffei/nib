@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nib — Mac용 무료 마크다운 리더 겸 편집기, Typora 스타일</title>
-<meta name="description" content="Mac용 무료 오픈 소스 마크다운 앱. 파일이 문서처럼 렌더링되어 열리고, ⌘E를 누르면 현재 줄만 문법을 보여 주며 그 자리에서 편집합니다. 고친 부분만 저장하고, 에이전트나 스크립트가 바꾼 파일은 자동으로 다시 불러옵니다. 네이티브 앱, macOS 15 이상.">
+<title>Nib — 마크다운, 터미널, Claude Code를 나란히. Mac 앱</title>
+<meta name="description" content=".md 파일을 렌더링된 문서로 열고 Typora처럼 그 자리에서 편집하며, 문서 옆에 Ghostty 기반 터미널을 두는 무료 오픈 소스 Mac 앱. Claude Code와 연동: 탭 받은 편지함, 편집기 프로토콜, ⌥⌘K로 선택 영역 보내기. 사이드바에서 git 기록 확인. macOS 15 이상, Apple 실리콘.">
 <link rel="canonical" href="https://chengffei.github.io/nib/ko/">
 <link rel="alternate" hreflang="en" href="https://chengffei.github.io/nib/">
 <link rel="alternate" hreflang="zh-Hans" href="https://chengffei.github.io/nib/zh/">
@@ -20,12 +20,12 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Nib">
 <meta property="og:url" content="https://chengffei.github.io/nib/ko/">
-<meta property="og:title" content="Nib — Mac용 무료 마크다운 리더 겸 편집기, Typora 스타일">
-<meta property="og:description" content=".md를 열면 한 장의 문서처럼 읽힙니다. Typora처럼 그 자리에서 편집. 무료 오픈 소스 네이티브 Mac 앱.">
+<meta property="og:title" content="Nib — 마크다운, 터미널, Claude Code를 나란히. Mac 앱">
+<meta property="og:description" content="마크다운, 터미널, Claude Code를 나란히. 무료 오픈 소스 네이티브 Mac 앱.">
 <meta property="og:image" content="https://chengffei.github.io/nib/images/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Nib showing a rendered Markdown document">
+<meta property="og:image:alt" content="Nib with a rendered Markdown document and a terminal side by side">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:locale:alternate" content="en_US">
 <meta property="og:locale:alternate" content="zh_CN">
@@ -35,8 +35,8 @@
 <meta property="og:locale:alternate" content="de_DE">
 <meta property="og:locale:alternate" content="es_ES">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Nib — Mac용 무료 마크다운 리더 겸 편집기, Typora 스타일">
-<meta name="twitter:description" content=".md를 열면 한 장의 문서처럼 읽힙니다. Typora처럼 그 자리에서 편집. 무료 오픈 소스 네이티브 Mac 앱.">
+<meta name="twitter:title" content="Nib — 마크다운, 터미널, Claude Code를 나란히. Mac 앱">
+<meta name="twitter:description" content="마크다운, 터미널, Claude Code를 나란히. 무료 오픈 소스 네이티브 Mac 앱.">
 <meta name="twitter:image" content="https://chengffei.github.io/nib/images/og.png">
 <link rel="icon" type="image/png" sizes="64x64" href="../images/favicon.png">
 <link rel="apple-touch-icon" href="../images/apple-touch-icon.png">
@@ -45,19 +45,20 @@
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "Nib",
-  "description": "Mac용 무료 오픈 소스 마크다운 리더 겸 편집기. 렌더링된 채로 열고, 그 자리에서 편집하며, 바꾼 부분만 저장합니다.",
+  "description": "마크다운을 그 자리에서 편집할 수 있는 문서로 보여 주고, 옆에 Claude Code 등 명령줄 에이전트를 위한 빠른 터미널을 두는 무료 오픈 소스 Mac 앱.",
   "applicationCategory": "DeveloperApplication",
-  "applicationSubCategory": "Markdown editor",
-  "operatingSystem": "macOS 15 or later",
-  "softwareVersion": "0.7.0",
-  "dateModified": "2026-12-04",
+  "applicationSubCategory": "Markdown editor and terminal",
+  "operatingSystem": "macOS 15 or later (Apple silicon)",
+  "softwareVersion": "0.8.0",
+  "dateModified": "2026-12-09",
   "inLanguage": "ko",
   "url": "https://chengffei.github.io/nib/ko/",
   "downloadUrl": "https://github.com/chengffei/nib/releases/latest/download/Nib.dmg",
   "fileFormat": [
     "text/markdown"
   ],
-  "screenshot": "https://chengffei.github.io/nib/images/en-read.png",
+  "processorRequirements": "Apple silicon (arm64)",
+  "screenshot": "https://chengffei.github.io/nib/images/en-tiled.png",
   "image": "https://chengffei.github.io/nib/images/icon.png",
   "license": "https://www.gnu.org/licenses/gpl-3.0.html",
   "isAccessibleForFree": true,
@@ -82,34 +83,26 @@
   "mainEntity": [
     {
       "@type": "Question",
-      "name": "Mac에서 Typora를 대신할 무료 오픈 소스 앱이 있나요?",
+      "name": "Nib에 AI가 들어 있나요? 계정이나 API 키가 필요한가요?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Nib은 Typora처럼 그 자리에서 마크다운을 편집합니다. 커서가 있는 줄만 문법을 보여 줍니다. 무료이고, GPL-3.0 오픈 소스이며, Mac 네이티브 앱입니다. Typora와 달리 파일을 먼저 읽기 보기로 열고, ⌘E를 누르면 편집합니다. Typora 테마도 사용할 수 있습니다."
+        "text": "아니요. Nib에는 내장 AI도, 계정도, API 키도 없습니다. Claude Code, Codex 등 명령줄 에이전트는 Nib 터미널에서 내 로그인으로, 다른 터미널에서와 똑같이 실행됩니다."
       }
     },
     {
       "@type": "Question",
-      "name": "Claude Code나 Codex 같은 코딩 에이전트가 쓴 마크다운 파일은 어떻게 읽나요?",
+      "name": "Nib은 Claude Code와 함께 쓸 수 있나요?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Nib을 .md 파일의 기본 앱으로 설정한 뒤, 터미널에서 파일 경로를 클릭하거나 Finder에서 엽니다. 이미 열린 윈도우의 탭으로 렌더링되어 열리고, 에이전트가 파일을 다시 쓰면 알아서 다시 불러옵니다. 프로젝트 폴더를 사이드바에 추가하면 마지막 커밋 이후 바뀐 파일을 볼 수 있습니다."
+        "text": "네. Nib 터미널에서 claude를 실행하면 Claude Code의 편집기 프로토콜로 Nib에 연결되어, 보고 있는 문서와 선택한 부분을 압니다. ⌥⌘K는 선택한 줄을 Claude에 보냅니다. 설정 › 터미널에서 연결을 클릭하면 받은 편지함과 세션 복원에 쓰이는 hooks가 추가되며, Nib 터미널 밖에서는 아무 동작도 하지 않습니다."
       }
     },
     {
       "@type": "Question",
-      "name": "Nib이 마크다운 파일을 바꾸나요?",
+      "name": "Nib은 Intel Mac에서 실행되나요?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "편집한 곳만 바꿉니다. 저장할 때 변경 사항만 쓰고, 줄 끝과 빈 줄을 포함한 나머지는 바이트 단위로 그대로 둡니다. 메타데이터를 덧붙이지 않고 숨김 파일도 만들지 않습니다."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Typora 테마를 쓸 수 있나요?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "네. 테마의 CSS 파일과 폴더를 ~/Library/Application Support/Nib/themes에 넣고 설정에서 고르면 됩니다. 읽기 보기는 테마 전체를 사용하고, 편집기는 색상과 서체를 가져옵니다. Nib은 형식만 읽을 뿐 Typora 테마를 함께 제공하지는 않습니다."
+        "text": "아니요. Nib에는 Apple 실리콘 Mac과 macOS 15 이상이 필요합니다."
       }
     },
     {
@@ -122,6 +115,38 @@
     },
     {
       "@type": "Question",
+      "name": "Nib이 마크다운 파일을 바꾸나요?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "편집한 곳만 바꿉니다. 저장할 때 변경 사항만 쓰고, 줄 끝과 빈 줄을 포함한 나머지는 바이트 단위로 그대로 둡니다. 메타데이터를 덧붙이지 않고 숨김 파일도 만들지 않습니다."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Nib으로 커밋하거나 푸시할 수 있나요?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "아니요. Nib은 git 상태, 기록, diff를 보여 주지만 git에 쓰지는 않습니다. 커밋과 푸시는 터미널에서 직접 하거나 에이전트에게 맡기세요."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Mac에서 Typora를 대신할 무료 오픈 소스 앱이 있나요?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Nib은 Typora처럼 그 자리에서 마크다운을 편집합니다. 커서가 있는 줄만 문법을 보여 줍니다. 무료이고 GPL-3.0 오픈 소스이며 Mac 네이티브 앱입니다. Typora와 달리 파일을 먼저 문서로 열고(⌘E로 편집), 문서 옆에 터미널이 있습니다. Typora 테마도 쓸 수 있습니다."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Typora 테마를 쓸 수 있나요?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "네. 테마의 CSS 파일과 폴더를 ~/Library/Application Support/Nib/themes에 넣고 설정에서 고르면 됩니다. 읽기 보기는 테마 전체를 사용하고, 편집기는 색상과 서체를 가져옵니다. Nib은 형식만 읽을 뿐 Typora 테마를 함께 제공하지는 않습니다."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "macOS가 개발자를 확인할 수 없다고 하는 이유는?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -130,10 +155,10 @@
     },
     {
       "@type": "Question",
-      "name": "수식이나 Mermaid 다이어그램을 지원하나요?",
+      "name": "Mermaid 다이어그램이나 수식을 렌더링하나요?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "아직 지원하지 않습니다. math나 mermaid로 표시된 코드 블록은 코드로 보입니다."
+        "text": "Mermaid 다이어그램은 됩니다. 파일을 열면 렌더링됩니다. 수식은 아직 렌더링하지 않으며, 수식 블록은 코드로 표시됩니다."
       }
     }
   ]
@@ -245,6 +270,8 @@
   .card .glyph { width: 32px; height: 32px; color: var(--blue); margin-bottom: 14px; }
   .card h3 { margin: 0 0 6px; font-size: 19px; }
   .card p { margin: 0; color: var(--sub); font-size: 15.5px; }
+  .grid.four { grid-template-columns: repeat(4, 1fr); }
+  .grid + .note { margin-top: 28px; }
 
   .split { display: grid; grid-template-columns: 1fr 1.5fr; gap: 48px; align-items: center; }
   .split h2, .split .section-lead { text-align: left; margin-left: 0; }
@@ -302,7 +329,7 @@
   footer p { margin: 6px 0; }
 
   @media (max-width: 820px) {
-    .grid, .steps { grid-template-columns: 1fr; }
+    .grid, .grid.four, .steps { grid-template-columns: 1fr; }
     .split { grid-template-columns: 1fr; gap: 28px; }
     .split h2, .split .section-lead { text-align: center; margin-left: auto; }
     .hero { padding: 56px 24px 40px; }
@@ -320,6 +347,7 @@
     <a class="brand" href="#"><img src="../images/favicon.png" width="28" height="28" alt="">Nib</a>
     <div class="nav-links">
       <a class="hide-sm" href="#features">기능</a>
+      <a class="hide-sm" href="#claude-code">Claude Code</a>
       <a class="hide-sm" href="#install">설치</a>
       <a href="https://github.com/chengffei/nib">GitHub</a>
       <details class="langs"><summary class="lang-toggle" aria-label="Language">한국어</summary><div class="langs-menu"><a href="../" hreflang="en" lang="en">English</a><a href="../zh/" hreflang="zh-Hans" lang="zh-Hans">简体中文</a><a href="../zh-hant/" hreflang="zh-Hant" lang="zh-Hant">繁體中文</a><a href="../ja/" hreflang="ja" lang="ja">日本語</a><a href="../fr/" hreflang="fr" lang="fr">Français</a><a href="../de/" hreflang="de" lang="de">Deutsch</a><a href="../es/" hreflang="es" lang="es">Español</a></div></details>
@@ -329,11 +357,11 @@
 
 <header class="hero wrap">
   <img class="icon" src="../images/icon-256.png" width="128" height="128" alt="Nib app icon">
-  <p class="eyebrow">Mac용 오픈 소스 마크다운 리더 겸 편집기</p>
-  <h1>.md를 열면, 한 장의 문서처럼.</h1>
+  <p class="eyebrow">Mac용 오픈 소스 마크다운 앱</p>
+  <h1>마크다운, 터미널, Claude Code를 나란히.</h1>
   <p class="lead">
     
-    열자마자 렌더링됩니다. <kbd>⌘E</kbd>를 누르면 그 자리에서 편집. 저장하면 두고 간 그대로 남습니다.
+    .md를 한 장의 문서처럼 열고, <kbd>⌘E</kbd>로 그 자리에서 편집하고, 문서 옆에 빠른 터미널을 둡니다.
   </p>
   <div class="actions">
     <a class="btn btn-primary" href="https://github.com/chengffei/nib/releases/latest/download/Nib.dmg">
@@ -345,20 +373,20 @@
   </div>
   <p class="meta">
     
-    무료 &amp; 오픈 소스 · 네이티브 Mac 앱 · 약 8MB · macOS 15 이상
+    무료 오픈 소스 · 네이티브 Mac 앱 · 약 27 MB · Apple 실리콘, macOS 15 이상
   </p>
 </header>
 
 <div class="wrap">
   <div class="shot">
-    <img src="../images/en-read.png" width="1600" height="1000" alt="Nib showing a rendered Markdown cheat sheet, with the workspace sidebar, tabs and git change dots" loading="eager">
+    <img src="../images/en-tiled.png" width="1600" height="1000" alt="작업 공간 사이드바, 렌더링된 문서, 그 아래 타일로 놓인 터미널이 있는 Nib" loading="eager">
   </div>
 </div>
 
 <section id="about" class="wrap narrow">
   <h2>Nib이란?</h2>
   <p class="definition">
-    Nib은 Mac용 무료 오픈 소스 마크다운 앱으로, 파일을 코드가 아닌 문서처럼 렌더링해서 엽니다. ⌘E를 누르면 그 자리에서 편집할 수 있고, Typora처럼 커서가 있는 줄만 마크다운 문법을 보여 줍니다. 저장할 때는 고친 부분만 다시 쓰므로 git에서도 파일이 깔끔합니다. 다른 프로그램이 바꾼 파일은 다시 불러오고, 모든 문서를 한 윈도우의 탭으로 모으며, 폴더 전체를 검색합니다. 네이티브 앱, 약 8MB, macOS 15 이상.
+    Nib은 마크다운 문서와 터미널을 한 창에 담는 무료 오픈 소스 Mac 앱입니다. 파일은 렌더링된 문서로 열리고, ⌘E를 누르면 그 자리에서 편집합니다. Typora처럼 커서가 있는 줄만 마크다운을 보여 줍니다. 문서 옆에는 Ghostty 엔진 기반 터미널이 있어, Claude Code, Codex 등 명령줄 에이전트를 내 계정 로그인으로 실행합니다. Nib은 Claude Code의 편집기 프로토콜을 지원하고, 어느 터미널 탭이 나를 기다리는지 알려 주며, 파일이 바뀌는 즉시 다시 불러오고, 사이드바에 git 상태와 기록을 보여 줍니다. 네이티브 앱, 약 27 MB, Apple 실리콘의 macOS 15 이상.
     
   </p>
 </section>
@@ -367,156 +395,243 @@
   <div class="wrap">
     <div class="split">
       <div>
-        <h2>먼저 읽고, 그 자리에서 편집.</h2>
+        <h2>왜 Nib인가</h2>
         <p class="section-lead">
           
-          읽는 동안에는 그냥 한 장의 문서입니다.
+          Mac에 있는 마크다운은 점점 더 에이전트가 씁니다. 사양서, 계획, 노트, 변경 기록. 여러분은 읽고, 방향을 잡고, 가끔 한 줄을 고칩니다. Nib은 문서와 에이전트의 터미널을 한 창에 둡니다.
         </p>
         <ul class="points">
-          <li><b>렌더링된 채로 열림.</b> 제목, 표, 체크리스트, 코드가 정돈되어 보입니다. 링크도 작동합니다. 실수로 입력될 일도 없습니다.</li>
-          <li><b><kbd>⌘E</kbd>로 편집.</b> 커서가 있는 줄만 마크다운을 보여 주고, 나머지는 렌더링된 그대로입니다.</li>
-          <li><b>제목 수준이 한눈에.</b> 편집하는 동안 여백에 작은 H1–H6 표시가 붙습니다.</li>
-          <li><b><kbd>⌘/</kbd>로 소스 보기.</b> 키 하나로 파일 전체를 고정폭으로 봅니다.</li>
+          <li><b>문서로 열립니다.</b> 제목, 표, 체크리스트, 코드, Mermaid 다이어그램이 파일을 여는 순간 렌더링됩니다.</li>
+          <li><b><kbd>⌘E</kbd>로 그 자리에서 편집.</b> Typora처럼 커서가 있는 줄만 마크다운을 보여 줍니다. <kbd>⌘/</kbd>는 문법 색상과 함께 전체 소스를 보여 줍니다.</li>
+          <li><b>파일을 건드리지 않습니다.</b> 저장할 때 고친 부분만 바이트 단위 그대로 써서, <code>git diff</code>에는 바꾼 내용만 나옵니다.</li>
+          <li><b>바로 따라갑니다.</b> Claude Code, 스크립트 등 무엇이 파일을 다시 쓰든 약 0.1초 안에 페이지를 다시 불러옵니다.</li>
         </ul>
       </div>
-      <div class="shot">
-        <img src="../images/en-edit.png" width="1600" height="1105" alt="Nib in edit mode, dark theme: the current line shows its # and the margin marks heading levels" loading="lazy">
+      <div class="diff" aria-label="git diff">
+        <div class="h">$ git diff plan.md</div>
+        <div class="h">@@ -19,3 +19,3 @@</div>
+        <div> - [x] Draft the API changes</div>
+        <div> - [x] Update the migration notes</div>
+        <div class="del">-- [ ] Ask for review before merging</div>
+        <div class="add">+- [x] Ask for review before merging</div>
       </div>
     </div>
   </div>
 </section>
 
-<section class="wrap">
-  <div class="split">
-    <div>
-      <h2>파일은 손대지 않은 그대로.</h2>
-      <p class="section-lead">
-        
-        한 단어를 고치면 <code>git diff</code>에도 한 단어만 나옵니다.
-      </p>
-      <ul class="points">
-        <li><b>있는 그대로 저장.</b> 줄 끝, 빈 줄, 들여쓰기, 건드리지 않은 줄은 바이트 단위로 그대로 유지됩니다.</li>
-        <li><b>덧붙이는 것 없음.</b> 메타데이터도, 서식 재정리도, 숨김 파일도 없습니다.</li>
-        <li><b>스크립트 없음.</b> 원시 HTML은 렌더링하지 않으므로 내려받은 파일도 안심하고 열 수 있습니다.</li>
-      </ul>
+<section id="terminal" class="wrap">
+  <h2>문서와 터미널을 타일로</h2>
+  <p class="section-lead">
+    
+    터미널이 문서 옆에 있어, 읽고 지시하고 고치는 일을 앱 전환 없이 합니다.
+  </p>
+  <div class="grid">
+    <div class="card">
+      <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 10 3 2-3 2"/><path d="M12 15h5"/></svg>
+      <h3>문서 옆의 터미널</h3>
+      <p><kbd>⌃`</kbd>로 왼쪽, 오른쪽, 아래쪽에 엽니다. Ghostty 엔진이 Metal로 네이티브 렌더링해, 긴 에이전트 세션도 매끄럽습니다.</p>
     </div>
-    <div class="diff" aria-label="git diff">
-      <div class="h">$ git diff cheat-sheet.md</div>
-      <div class="h">@@ -19,3 +19,3 @@</div>
-      <div> - [x] Task lists start with `- [ ]`</div>
-      <div> - [x] Press Tab to nest a list item</div>
-      <div class="del">-- [ ] Wrap text in two asterisks for **bold**</div>
-      <div class="add">+- [x] Wrap text in two asterisks for **bold**</div>
+    <div class="card">
+      <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M8 6V4h8v2"/></svg>
+      <h3>탭은 얼마든지</h3>
+      <p><kbd>⌘T</kbd>로 터미널 탭을 하나 더 열고, 탭을 더블 클릭해 이름을 바꿉니다. 사이 간격을 끌어 크기를 조절하거나 터미널을 위까지 최대화합니다.</p>
+    </div>
+    <div class="card">
+      <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="13" height="11" rx="2"/><rect x="8" y="9" width="13" height="11" rx="2"/></svg>
+      <h3>문서를 닫아도 터미널은 남습니다</h3>
+      <p>마지막 문서를 닫아도 터미널은 독립 창으로 남습니다. 그 창에서 문서를 열면 다시 문서 옆으로 돌아갑니다.</p>
+    </div>
+    <div class="card">
+      <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg>
+      <h3>하던 곳에서 다시</h3>
+      <p>Nib을 종료했다 다시 열면 터미널 탭이 이름과 폴더 그대로 돌아오고, Claude Code 세션이 이어집니다.</p>
+    </div>
+    <div class="card">
+      <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="18" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="14" width="8" height="7" rx="1.5"/></svg>
+      <h3>패널이 아니라 타일</h3>
+      <p>문서, 터미널, 사이드바가 사이에 간격을 둔 카드로 놓입니다. 입력 중인 카드에는 강조색 테두리가 표시됩니다.</p>
+    </div>
+    <div class="card">
+      <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg>
+      <h3>어떤 에이전트든, 내 로그인으로</h3>
+      <p>Claude Code, Codex 등 어떤 명령줄 에이전트든 다른 터미널에서와 똑같이 실행됩니다.</p>
     </div>
   </div>
 </section>
 
-<section id="tools" class="band">
+<section id="claude-code" class="band">
   <div class="wrap">
-    <h2>도구가 쓰는 마크다운을 위해.</h2>
+    <h2>Claude Code와 함께</h2>
     <p class="section-lead">
       
-      코딩 에이전트가 쓴 계획, 스크립트가 만든 보고서, 빌드 도구가 생성한 문서. 대부분 읽기만 하고, 가끔 한 줄 고칠 뿐입니다.
+      어느 탭이 나를 기다리는지 알고, Claude에게는 내가 보고 있는 것을 알려 줍니다.
     </p>
     <div class="grid">
       <div class="card">
-        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg>
-        <h3>0.1초 만에 다시 불러오기</h3>
-        <p>터미널, 스크립트, 에이전트가 파일을 다시 쓰면 열린 페이지가 알아서 갱신됩니다.</p>
+        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>
+        <h3>모든 탭을 위한 받은 편지함</h3>
+        <p>제목 막대의 종 아이콘에 모든 창의 탭 중 승인을 기다리는 탭, 끝난 탭, 아직 작업 중인 탭이 표시됩니다. 하나를 클릭하면 그 탭으로 갑니다.</p>
       </div>
       <div class="card">
-        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M8 6V4h8v2"/></svg>
-        <h3>하나의 윈도우, 여러 개의 탭</h3>
-        <p>Finder, 터미널, 링크 어디서 열든 한 윈도우에 모입니다. <kbd>⌘1</kbd>–<kbd>⌘9</kbd>로 전환.</p>
+        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 1 1-8.5 8.5"/></svg>
+        <h3>작업 중인 모습이 보입니다</h3>
+        <p>Claude Code가 실행 중인 탭에는 돌아가는 원호가 표시됩니다.</p>
       </div>
       <div class="card">
-        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="9" r="2.2"/><path d="M6 8.2v7.6"/><path d="M18 11.2c0 3-4 3.3-10.2 5.6"/></svg>
-        <h3>git 표시가 있는 작업 공간</h3>
-        <p>변경된 파일은 주황색 점, 새 파일은 초록색 점. 커밋하면 바로 사라집니다.</p>
+        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>
+        <h3>Claude가 내가 보는 것을 봅니다</h3>
+        <p>Nib은 Claude Code의 편집기 프로토콜, 즉 <code>/ide</code>가 VS Code에 연결할 때 쓰는 프로토콜을 지원합니다. Nib 터미널에서 시작한 <code>claude</code>는 지금 보고 있는 문서와 선택한 부분을 압니다.</p>
       </div>
       <div class="card">
-        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-        <h3>무엇이든 찾기</h3>
-        <p><kbd>⇧⌘O</kbd>로 이름으로 열기. <kbd>⇧⌘F</kbd>로 모든 파일을 검색해 해당 줄로 이동. 파일 2,500개를 0.25초 안에.</p>
+        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 20 4l-6 16-3-7z"/><path d="m11 13 9-9"/></svg>
+        <h3>선택 영역 보내기</h3>
+        <p>줄을 선택하고 <kbd>⌥⌘K</kbd>를 누르면 Claude 입력란에 <code>@file#L12-20</code>으로 들어갑니다.</p>
       </div>
       <div class="card">
-        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg>
-        <h3>언제나 준비 완료</h3>
-        <p>마지막 윈도우를 닫으면 Dock에서 사라지지만 대기 상태를 유지합니다. 다음 파일은 약 0.15초 만에 열립니다.</p>
+        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>
+        <h3>경로가 곧 링크</h3>
+        <p>Claude가 출력한 경로를 <kbd>⌘</kbd>-클릭하면 문서가 Nib에서 열립니다. 사이드바나 Finder의 파일을 터미널로 끌어 오면 경로가 붙여 넣어집니다.</p>
       </div>
       <div class="card">
-        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
-        <h3>잠자는 탭</h3>
-        <p>한동안 보지 않은 탭은 메모리를 반납하고, 다시 열면 보던 곳에서 깨어납니다.</p>
+        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v5M15 3v5"/><path d="M6 8h12v3a6 6 0 0 1-12 0z"/><path d="M12 17v4"/></svg>
+        <h3>한 번만 연결</h3>
+        <p>상태 표시와 세션 복원은 Claude Code hooks를 사용합니다. 설정 › 터미널에서 연결을 클릭하면 Nib이 <code>~/.claude/settings.json</code>에 추가합니다. Nib 터미널 밖에서는 아무 동작도 하지 않습니다.</p>
       </div>
     </div>
+  </div>
+</section>
+
+<section id="workspace" class="wrap">
+  <div class="split">
+    <div>
+      <h2>작업 공간과 git</h2>
+      <p class="section-lead">
+        
+        파일, 변경 사항, 커밋 기록을 사이드바에서.
+      </p>
+      <ul class="points">
+        <li><b>고정할 수 있는 사이드바.</b> 왼쪽이나 오른쪽에 타일로 고정하거나, 필요할 때 가장자리에서 밀려 나오게 합니다.</li>
+        <li><b>git 점이 찍힌 파일.</b> 파일 보기에 작업 공간 폴더가 표시됩니다. 주황색은 수정, 초록색은 새 파일입니다.</li>
+        <li><b>그래프로 보는 커밋.</b> 커밋 보기는 기록을 그래프로 그립니다. 커밋을 열어 바뀐 파일을 보고, 파일을 열거나 diff를 볼 수 있습니다.</li>
+        <li><b>무엇이든 찾기.</b> <kbd>⇧⌘O</kbd>는 이름으로 파일을 엽니다(병음 포함). <kbd>⇧⌘F</kbd>는 작업 공간의 모든 마크다운 파일을 검색하고 해당 줄로 이동합니다.</li>
+      </ul>
+    </div>
     <div class="shot">
-      <img src="../images/en-search.png" width="1600" height="1000" alt="Nib searching every Markdown file in the workspace" loading="lazy">
+      <img src="../images/en-commits.png" width="1600" height="1000" alt="사이드바의 커밋 보기: 커밋 그래프, 열린 커밋과 바뀐 파일" loading="lazy">
     </div>
   </div>
 </section>
 
 <section id="writing" class="band">
   <div class="wrap">
-    <h2>쓰기에도 좋습니다.</h2>
+    <h2>쓰기</h2>
     <p class="section-lead">
       
-      Typora 사용자가 찾는 기능이 여기 있습니다.
+      GitHub Flavored Markdown, 그리고 Typora 사용자가 찾는 기능들.
     </p>
     <div class="grid">
       <div class="card">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-8 8"/></svg>
         <h3>스크린샷 붙여넣기</h3>
-        <p>파일 옆 <code>name.assets/</code>에 저장하고 상대 경로로 연결합니다. <code>typora-copy-images-to</code> 설정도 따릅니다.</p>
+        <p>문서 옆 <code>name.assets/</code>에 저장되고 상대 경로로 연결됩니다.</p>
       </div>
       <div class="card">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 10h6M9 13.5h6M9 17h3"/></svg>
-        <h3>웹에서 붙여넣으면 마크다운으로</h3>
-        <p>브라우저, Google Docs, Lark의 서식 있는 텍스트가 깔끔한 마크다운으로 바뀝니다.</p>
+        <h3>웹에서 붙여넣기</h3>
+        <p>브라우저, Google Docs, Feishu의 서식 있는 텍스트가 깔끔한 마크다운이 됩니다.</p>
       </div>
       <div class="card">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14.5h18M10 4v16"/></svg>
-        <h3>표와 작업 목록</h3>
-        <p>CommonMark와 GitHub Flavored Markdown 지원. <kbd>Tab</kbd>으로 목록 들여쓰기.</p>
+        <h3>표, 할 일, 다이어그램</h3>
+        <p>GitHub Flavored Markdown의 표, 작업 목록, 코드 블록, 그리고 렌더링되는 Mermaid 다이어그램.</p>
       </div>
       <div class="card">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M8 12h12M8 18h12"/><circle cx="4.5" cy="12" r=".6"/><circle cx="4.5" cy="18" r=".6"/></svg>
         <h3>개요, 집중, 타자기</h3>
-        <p><kbd>⇧⌘L</kbd>로 개요. <kbd>F8</kbd>은 현재 문단만 남기고 흐리게. <kbd>F9</kbd>은 현재 줄을 가운데에 고정.</p>
+        <p><kbd>⇧⌘L</kbd>은 개요를 보여 줍니다. <kbd>F8</kbd>은 현재 문단만 남기고 흐리게 합니다. <kbd>F9</kbd>는 입력 중인 줄을 가운데에 둡니다.</p>
+      </div>
+      <div class="card">
+        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/><path d="m13.5 4-3 16"/></svg>
+        <h3>색이 있는 소스 모드</h3>
+        <p><kbd>⌘/</kbd>로 소스를 봅니다. 제목, 인용, 링크, 강조, 코드마다 색이 다르고, 원하면 줄 번호도 켤 수 있습니다.</p>
       </div>
       <div class="card">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 19h14"/></svg>
-        <h3>내보내기와 프린트</h3>
-        <p>PDF로, 또는 이미지를 포함한 HTML 파일 하나로. 바로 보낼 수 있습니다.</p>
+        <h3>내보내기</h3>
+        <p>인쇄하거나, PDF 또는 이미지를 포함한 단일 HTML 파일로 내보냅니다.</p>
       </div>
-      <div class="card">
-        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17" fill="currentColor" stroke="none" opacity=".25"/></svg>
-        <h3>나만의 모양</h3>
-        <p>라이트, 다크, 따뜻한 종이, 또는 Typora 테마 무엇이든. 서체, 간격, 단축키도 원하는 대로 바꿀 수 있습니다.</p>
-      </div>
+    </div>
+    <div class="shot">
+      <img src="../images/en-source.png" width="1600" height="1000" alt="소스 모드: 문법 색상이 적용된 마크다운, 옆에 커밋 목록과 터미널" loading="lazy">
     </div>
   </div>
 </section>
 
-<section id="compare" class="wrap">
-  <h2>Nib vs Typora, MarkEdit, Obsidian</h2>
+<section id="customize" class="wrap">
+  <h2>내 방식대로</h2>
   <p class="section-lead">
-    Typora는 그 자리 편집의 기준을 세웠습니다. MarkEdit은 빠른 네이티브 소스 편집기입니다. Obsidian은 노트 시스템 전체입니다. Nib은 마크다운을 읽고, 필요할 때 고치기 위한 앱입니다.
     
+    테마, 서체, 단축키, 인터페이스 언어.
   </p>
-  <div class="table-scroll">
-  <table class="compare">
-    <thead><tr><th></th><th>Nib</th><th>Typora</th><th>MarkEdit</th><th>Obsidian</th></tr></thead>
-    <tbody>
-      <tr><td>파일을 여는 방식</td><td>렌더링된 페이지</td><td>실시간 미리보기 편집기</td><td>구문 강조된 소스</td><td>실시간 미리보기 편집기</td></tr>
-      <tr><td>파일 위치</td><td>어디든</td><td>어디든</td><td>어디든</td><td>보관소(vault) 안</td></tr>
-      <tr><td>사이드바의 git 상태</td><td>✓</td><td>—</td><td>—</td><td>플러그인으로</td></tr>
-      <tr><td>인터페이스</td><td>네이티브 셸, CodeMirror 코어</td><td>Electron</td><td>네이티브 셸, CodeMirror 코어</td><td>Electron</td></tr>
-      <tr><td>플랫폼</td><td>Mac</td><td>Mac · Windows · Linux</td><td>Mac</td><td>Mac · Windows · Linux · iOS · Android</td></tr>
-      <tr><td>가격 · 라이선스</td><td>무료 · GPL-3.0</td><td>유료 · 독점</td><td>무료 · MIT</td><td>무료 · 독점</td></tr>
-    </tbody>
-  </table>
+  <div class="grid four">
+    <div class="card">
+      <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17" fill="currentColor" stroke="none" opacity=".25"/></svg>
+      <h3>테마</h3>
+      <p>라이트, 다크, 종이, 또는 시스템 설정을 따릅니다. Typora 테마도 읽습니다.</p>
+    </div>
+    <div class="card">
+      <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19 10 5l6 14"/><path d="M6.5 14h7"/><path d="M17 11v8"/><path d="M15 11h4"/></svg>
+      <h3>서체</h3>
+      <p>본문과 코드 서체, 크기, 문단 간격. 터미널은 코드 서체를 사용합니다.</p>
+    </div>
+    <div class="card">
+      <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h1M10 10h1M14 10h1M18 10h0M8 14h8"/></svg>
+      <h3>단축키</h3>
+      <p>설정 › 단축키에서 명령의 키를 바꿉니다.</p>
+    </div>
+    <div class="card">
+      <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.4 2.4 3.5 5.2 3.5 8.5s-1.1 6.1-3.5 8.5c-2.4-2.4-3.5-5.2-3.5-8.5s1.1-6.1 3.5-8.5z"/></svg>
+      <h3>8개 언어</h3>
+      <p>영어, 중국어 간체, 중국어 번체, 일본어, 한국어, 프랑스어, 독일어, 스페인어.</p>
+    </div>
   </div>
+</section>
+
+<section id="compare" class="band">
+  <div class="wrap">
+    <h2>Nib vs Typora, VS Code, Ghostty, Obsidian</h2>
+    <p class="section-lead">
+      Typora는 그 자리 편집의 본보기지만 터미널이 없습니다. VS Code는 터미널이 있지만 마크다운은 소스이고 미리보기는 옆에 있습니다. 터미널 앱은 Claude Code를 잘 돌리지만, 그것이 쓴 문서는 다른 곳에서 열어야 합니다. Obsidian은 보관소(vault)와 플러그인 중심입니다.
+      
+    </p>
+    <div class="table-scroll">
+    <table class="compare">
+      <thead><tr><th></th><th>Nib</th><th>Typora</th><th>VS Code</th><th>Ghostty</th><th>Obsidian</th></tr></thead>
+      <tbody>
+        <tr><td>.md를 여는 방식</td><td>렌더링된 문서, 그 자리에서 편집</td><td>실시간 미리보기 편집기</td><td>소스, 옆에 미리보기</td><td>—</td><td>실시간 미리보기 편집기</td></tr>
+        <tr><td>터미널</td><td>내장, Ghostty 엔진</td><td>—</td><td>내장</td><td>✓</td><td>플러그인으로</td></tr>
+        <tr><td>파일 위치</td><td>어디든</td><td>어디든</td><td>어디든</td><td>—</td><td>보관소(vault) 안</td></tr>
+        <tr><td>인터페이스</td><td>네이티브 셸, CodeMirror 코어</td><td>Electron</td><td>Electron</td><td>네이티브</td><td>Electron</td></tr>
+        <tr><td>플랫폼</td><td>Mac (Apple 실리콘)</td><td>Mac · Windows · Linux</td><td>Mac · Windows · Linux</td><td>Mac · Linux</td><td>Mac · Windows · Linux · iOS · Android</td></tr>
+        <tr><td>가격 · 라이선스</td><td>무료 · GPL-3.0</td><td>유료 · 독점</td><td>무료 · MIT 소스</td><td>무료 · MIT</td><td>무료 · 독점</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<section id="limits" class="wrap narrow">
+  <h2>하지 않는 것</h2>
+  <p class="section-lead">
+    
+    Nib이 일부러 빼 둔 것들.
+  </p>
+  <ul class="points">
+    <li><b>내장 AI, 계정, API 키 없음.</b> Claude Code, Codex 등 명령줄 에이전트는 터미널에서 내 로그인으로 실행됩니다.</li>
+    <li><b>git 쓰기 없음.</b> Nib은 기록과 diff를 보여 주고, 커밋과 푸시는 터미널에서 합니다.</li>
+    <li><b>플러그인과 동기화 없음.</b> 파일은 둔 곳에 그대로 있습니다.</li>
+    <li><b>원시 HTML 없음.</b> 파일 안의 HTML은 렌더링하지 않습니다. 내려받은 파일이 스크립트를 실행할 수 있어서는 안 되니까요.</li>
+  </ul>
 </section>
 
 <section id="install" class="band">
@@ -547,7 +662,7 @@
     </div>
     <p class="note">
       
-      macOS 15 이상 필요. Apple 실리콘과 Intel을 모두 지원하는 유니버설 앱.
+      Apple 실리콘의 macOS 15 이상이 필요합니다. Intel Mac은 지원하지 않습니다.
     </p>
   </div>
 </section>
@@ -561,13 +676,19 @@
   <table class="keys">
     <tr><td>편집 / 읽기</td><td><kbd>⌘E</kbd></td></tr>
     <tr><td>소스</td><td><kbd>⌘/</kbd></td></tr>
+    <tr><td>터미널 표시, 포커스, 숨기기</td><td><kbd>⌃`</kbd></td></tr>
+    <tr><td>새 터미널 탭 (터미널에서는 ⌘T)</td><td><kbd>⇧⌃`</kbd></td></tr>
+    <tr><td>터미널 탭 닫기 (터미널에서)</td><td><kbd>⌘W</kbd></td></tr>
+    <tr><td>선택 영역을 Claude에 보내기</td><td><kbd>⌥⌘K</kbd></td></tr>
     <tr><td>빠르게 열기</td><td><kbd>⇧⌘O</kbd></td></tr>
     <tr><td>작업 공간에서 검색</td><td><kbd>⇧⌘F</kbd></td></tr>
+    <tr><td>문서에서 찾기</td><td><kbd>⌘F</kbd></td></tr>
     <tr><td>사이드바</td><td><kbd>⌃⌘S</kbd></td></tr>
     <tr><td>개요</td><td><kbd>⇧⌘L</kbd></td></tr>
     <tr><td>집중 / 타자기</td><td><kbd>F8</kbd><kbd>F9</kbd></td></tr>
     <tr><td>탭 전환</td><td><kbd>⌘1</kbd>–<kbd>⌘9</kbd></td></tr>
     <tr><td>닫은 탭 다시 열기</td><td><kbd>⇧⌘T</kbd></td></tr>
+    <tr><td>글자 크기</td><td><kbd>⌘=</kbd><kbd>⌘-</kbd><kbd>⌘0</kbd></td></tr>
   </table>
 </section>
 
@@ -576,13 +697,16 @@
     <h2>자주 묻는 질문</h2>
     <p class="section-lead">가장 많이 묻는 질문들.</p>
     <div class="faq">
-      <details><summary>Mac에서 Typora를 대신할 무료 오픈 소스 앱이 있나요?</summary><p>Nib은 Typora처럼 그 자리에서 마크다운을 편집합니다. 커서가 있는 줄만 문법을 보여 줍니다. 무료이고, GPL-3.0 오픈 소스이며, Mac 네이티브 앱입니다. Typora와 달리 파일을 먼저 읽기 보기로 열고, ⌘E를 누르면 편집합니다. Typora 테마도 사용할 수 있습니다.</p></details>
-      <details><summary>Claude Code나 Codex 같은 코딩 에이전트가 쓴 마크다운 파일은 어떻게 읽나요?</summary><p>Nib을 .md 파일의 기본 앱으로 설정한 뒤, 터미널에서 파일 경로를 클릭하거나 Finder에서 엽니다. 이미 열린 윈도우의 탭으로 렌더링되어 열리고, 에이전트가 파일을 다시 쓰면 알아서 다시 불러옵니다. 프로젝트 폴더를 사이드바에 추가하면 마지막 커밋 이후 바뀐 파일을 볼 수 있습니다.</p></details>
-      <details><summary>Nib이 마크다운 파일을 바꾸나요?</summary><p>편집한 곳만 바꿉니다. 저장할 때 변경 사항만 쓰고, 줄 끝과 빈 줄을 포함한 나머지는 바이트 단위로 그대로 둡니다. 메타데이터를 덧붙이지 않고 숨김 파일도 만들지 않습니다.</p></details>
-      <details><summary>Typora 테마를 쓸 수 있나요?</summary><p>네. 테마의 CSS 파일과 폴더를 ~/Library/Application Support/Nib/themes에 넣고 설정에서 고르면 됩니다. 읽기 보기는 테마 전체를 사용하고, 편집기는 색상과 서체를 가져옵니다. Nib은 형식만 읽을 뿐 Typora 테마를 함께 제공하지는 않습니다.</p></details>
+      <details><summary>Nib에 AI가 들어 있나요? 계정이나 API 키가 필요한가요?</summary><p>아니요. Nib에는 내장 AI도, 계정도, API 키도 없습니다. Claude Code, Codex 등 명령줄 에이전트는 Nib 터미널에서 내 로그인으로, 다른 터미널에서와 똑같이 실행됩니다.</p></details>
+      <details><summary>Nib은 Claude Code와 함께 쓸 수 있나요?</summary><p>네. Nib 터미널에서 claude를 실행하면 Claude Code의 편집기 프로토콜로 Nib에 연결되어, 보고 있는 문서와 선택한 부분을 압니다. ⌥⌘K는 선택한 줄을 Claude에 보냅니다. 설정 › 터미널에서 연결을 클릭하면 받은 편지함과 세션 복원에 쓰이는 hooks가 추가되며, Nib 터미널 밖에서는 아무 동작도 하지 않습니다.</p></details>
+      <details><summary>Nib은 Intel Mac에서 실행되나요?</summary><p>아니요. Nib에는 Apple 실리콘 Mac과 macOS 15 이상이 필요합니다.</p></details>
       <details><summary>Nib은 무료인가요?</summary><p>네. Nib은 GPL-3.0 라이선스의 무료 오픈 소스입니다. 계정도, 결제도 없습니다.</p></details>
+      <details><summary>Nib이 마크다운 파일을 바꾸나요?</summary><p>편집한 곳만 바꿉니다. 저장할 때 변경 사항만 쓰고, 줄 끝과 빈 줄을 포함한 나머지는 바이트 단위로 그대로 둡니다. 메타데이터를 덧붙이지 않고 숨김 파일도 만들지 않습니다.</p></details>
+      <details><summary>Nib으로 커밋하거나 푸시할 수 있나요?</summary><p>아니요. Nib은 git 상태, 기록, diff를 보여 주지만 git에 쓰지는 않습니다. 커밋과 푸시는 터미널에서 직접 하거나 에이전트에게 맡기세요.</p></details>
+      <details><summary>Mac에서 Typora를 대신할 무료 오픈 소스 앱이 있나요?</summary><p>Nib은 Typora처럼 그 자리에서 마크다운을 편집합니다. 커서가 있는 줄만 문법을 보여 줍니다. 무료이고 GPL-3.0 오픈 소스이며 Mac 네이티브 앱입니다. Typora와 달리 파일을 먼저 문서로 열고(⌘E로 편집), 문서 옆에 터미널이 있습니다. Typora 테마도 쓸 수 있습니다.</p></details>
+      <details><summary>Typora 테마를 쓸 수 있나요?</summary><p>네. 테마의 CSS 파일과 폴더를 ~/Library/Application Support/Nib/themes에 넣고 설정에서 고르면 됩니다. 읽기 보기는 테마 전체를 사용하고, 편집기는 색상과 서체를 가져옵니다. Nib은 형식만 읽을 뿐 Typora 테마를 함께 제공하지는 않습니다.</p></details>
       <details><summary>macOS가 개발자를 확인할 수 없다고 하는 이유는?</summary><p>Nib은 Apple 공증을 받지 않았습니다. 한 번 열어 경고를 닫은 뒤 시스템 설정 › 개인정보 보호 및 보안에서 그래도 열기를 클릭하세요. 한 번만 하면 됩니다.</p></details>
-      <details><summary>수식이나 Mermaid 다이어그램을 지원하나요?</summary><p>아직 지원하지 않습니다. math나 mermaid로 표시된 코드 블록은 코드로 보입니다.</p></details>
+      <details><summary>Mermaid 다이어그램이나 수식을 렌더링하나요?</summary><p>Mermaid 다이어그램은 됩니다. 파일을 열면 렌더링됩니다. 수식은 아직 렌더링하지 않으며, 수식 블록은 코드로 표시됩니다.</p></details>
     </div>
   </div>
 </section>
@@ -591,11 +715,11 @@
   <div class="wrap">
     <p>
       
-      Nib은 GPL-3.0 오픈 소스입니다 · 편집은 <a href="https://codemirror.net/">CodeMirror</a>, 읽기 보기는 <a href="https://github.com/markdown-it/markdown-it">markdown-it</a> 기반 · Typora와 무관합니다
+      Nib은 GPL-3.0 오픈 소스입니다 · 터미널은 <a href="https://ghostty.org">Ghostty</a>의 libghostty, 편집은 <a href="https://codemirror.net/">CodeMirror</a>, 읽기 보기는 <a href="https://github.com/markdown-it/markdown-it">markdown-it</a> 기반 · Typora, Ghostty, Anthropic과 무관합니다
     </p>
     <p><a href="https://github.com/chengffei/nib">github.com/chengffei/nib</a></p>
     <p>
-      만든 사람 <a href="https://github.com/chengffei">Felix Atelier</a> · 버전 0.7.0 · 최종 업데이트 <time datetime="2026-12-04">2026년 12월 4일</time>
+      만든 사람 <a href="https://github.com/chengffei">Felix Atelier</a> · 버전 0.8.0 · 최종 업데이트 <time datetime="2026-12-09">2026년 12월 9일</time>
       
     </p>
   </div>

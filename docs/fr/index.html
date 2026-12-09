@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nib — Lecteur et éditeur Markdown gratuit pour Mac, alternative à Typora</title>
-<meta name="description" content="Une app Markdown gratuite et open source pour Mac. Les fichiers s’ouvrent mis en forme, comme une page ; appuyez sur ⌘E pour éditer sur place, la syntaxe n’apparaissant que sur la ligne en cours. N’enregistre que vos modifications. Recharge les fichiers réécrits par des agents et des scripts. App native, macOS 15 ou plus récent.">
+<title>Nib — Markdown, un terminal et Claude Code, côte à côte, pour Mac</title>
+<meta name="description" content="Une app gratuite et open source pour Mac qui ouvre les fichiers .md comme une page mise en forme, les édite sur place à la manière de Typora et garde un terminal basé sur Ghostty à côté du document. Fonctionne avec Claude Code : boîte de réception des onglets, protocole d’éditeur, envoi de la sélection avec ⌥⌘K. Historique git dans la barre latérale. macOS 15 ou plus récent, puce Apple.">
 <link rel="canonical" href="https://chengffei.github.io/nib/fr/">
 <link rel="alternate" hreflang="en" href="https://chengffei.github.io/nib/">
 <link rel="alternate" hreflang="zh-Hans" href="https://chengffei.github.io/nib/zh/">
@@ -20,12 +20,12 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Nib">
 <meta property="og:url" content="https://chengffei.github.io/nib/fr/">
-<meta property="og:title" content="Nib — Lecteur et éditeur Markdown gratuit pour Mac, alternative à Typora">
-<meta property="og:description" content="Ouvrez un .md. Lisez-le comme une page. Éditez sur place, à la manière de Typora. Une app Mac native, gratuite et open source.">
+<meta property="og:title" content="Nib — Markdown, un terminal et Claude Code, côte à côte, pour Mac">
+<meta property="og:description" content="Markdown, un terminal et Claude Code, côte à côte. Une app Mac native, gratuite et open source.">
 <meta property="og:image" content="https://chengffei.github.io/nib/images/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Nib showing a rendered Markdown document">
+<meta property="og:image:alt" content="Nib with a rendered Markdown document and a terminal side by side">
 <meta property="og:locale" content="fr_FR">
 <meta property="og:locale:alternate" content="en_US">
 <meta property="og:locale:alternate" content="zh_CN">
@@ -35,8 +35,8 @@
 <meta property="og:locale:alternate" content="de_DE">
 <meta property="og:locale:alternate" content="es_ES">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Nib — Lecteur et éditeur Markdown gratuit pour Mac, alternative à Typora">
-<meta name="twitter:description" content="Ouvrez un .md. Lisez-le comme une page. Éditez sur place, à la manière de Typora. Une app Mac native, gratuite et open source.">
+<meta name="twitter:title" content="Nib — Markdown, un terminal et Claude Code, côte à côte, pour Mac">
+<meta name="twitter:description" content="Markdown, un terminal et Claude Code, côte à côte. Une app Mac native, gratuite et open source.">
 <meta name="twitter:image" content="https://chengffei.github.io/nib/images/og.png">
 <link rel="icon" type="image/png" sizes="64x64" href="../images/favicon.png">
 <link rel="apple-touch-icon" href="../images/apple-touch-icon.png">
@@ -45,19 +45,20 @@
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "Nib",
-  "description": "Un lecteur et éditeur Markdown gratuit et open source pour Mac. Ouvre les fichiers mis en forme, permet d’éditer sur place et n’enregistre que ce que vous avez modifié.",
+  "description": "Une app gratuite et open source pour Mac qui affiche le Markdown comme une page modifiable sur place, avec un terminal rapide à côté pour Claude Code et les autres agents en ligne de commande.",
   "applicationCategory": "DeveloperApplication",
-  "applicationSubCategory": "Markdown editor",
-  "operatingSystem": "macOS 15 or later",
-  "softwareVersion": "0.7.0",
-  "dateModified": "2026-12-04",
+  "applicationSubCategory": "Markdown editor and terminal",
+  "operatingSystem": "macOS 15 or later (Apple silicon)",
+  "softwareVersion": "0.8.0",
+  "dateModified": "2026-12-09",
   "inLanguage": "fr",
   "url": "https://chengffei.github.io/nib/fr/",
   "downloadUrl": "https://github.com/chengffei/nib/releases/latest/download/Nib.dmg",
   "fileFormat": [
     "text/markdown"
   ],
-  "screenshot": "https://chengffei.github.io/nib/images/en-read.png",
+  "processorRequirements": "Apple silicon (arm64)",
+  "screenshot": "https://chengffei.github.io/nib/images/en-tiled.png",
   "image": "https://chengffei.github.io/nib/images/icon.png",
   "license": "https://www.gnu.org/licenses/gpl-3.0.html",
   "isAccessibleForFree": true,
@@ -82,34 +83,26 @@
   "mainEntity": [
     {
       "@type": "Question",
-      "name": "Existe-t-il une alternative gratuite et open source à Typora sur Mac ?",
+      "name": "Nib intègre-t-il une IA, ou faut-il un compte ou une clé API ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Nib édite le Markdown sur place comme Typora : seule la ligne où vous êtes affiche sa syntaxe. Il est gratuit, open source sous GPL-3.0 et natif sur Mac. Contrairement à Typora, il ouvre d’abord les fichiers en lecture ; appuyez sur ⌘E pour éditer. Il accepte aussi les thèmes Typora."
+        "text": "Non. Nib n’a ni IA intégrée, ni compte, ni clé API. Claude Code, Codex ou tout autre agent en ligne de commande tourne dans le terminal de Nib avec votre propre connexion, comme dans n’importe quel terminal."
       }
     },
     {
       "@type": "Question",
-      "name": "Comment lire les fichiers Markdown écrits par des agents de code comme Claude Code ou Codex ?",
+      "name": "Nib fonctionne-t-il avec Claude Code ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Faites de Nib l’app par défaut pour les fichiers .md, puis cliquez sur le chemin du fichier dans votre terminal ou ouvrez-le depuis le Finder. Il s’ouvre mis en forme, dans un onglet de la fenêtre déjà ouverte, et se recharge tout seul quand l’agent réécrit le fichier. Ajoutez le dossier du projet à la barre latérale pour voir quels fichiers ont changé depuis le dernier commit."
+        "text": "Oui. Lancez claude dans un terminal Nib : il se connecte à Nib par le protocole d’éditeur de Claude Code et connaît le document où vous êtes et ce que vous avez sélectionné. ⌥⌘K envoie les lignes sélectionnées à Claude. Cliquez sur Connecter dans Réglages › Terminal pour ajouter les hooks qui alimentent la boîte de réception et la reprise des sessions ; ils n’agissent pas en dehors des terminaux de Nib."
       }
     },
     {
       "@type": "Question",
-      "name": "Nib modifie-t-il mes fichiers Markdown ?",
+      "name": "Nib fonctionne-t-il sur les Mac Intel ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Seulement là où vous éditez. L’enregistrement réécrit vos modifications et garde tout le reste à l’octet près, fins de ligne et lignes vides comprises. Nib n’ajoute aucune métadonnée et ne crée aucun fichier caché."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Puis-je utiliser des thèmes Typora ?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Oui. Placez le fichier CSS du thème et son dossier dans ~/Library/Application Support/Nib/themes, puis choisissez-le dans les Réglages. La vue lecture utilise tout le thème ; l’éditeur reprend ses couleurs et ses polices. Nib lit ce format mais n’inclut aucun thème Typora."
+        "text": "Non. Nib nécessite un Mac à puce Apple et macOS 15 ou plus récent."
       }
     },
     {
@@ -122,6 +115,38 @@
     },
     {
       "@type": "Question",
+      "name": "Nib modifie-t-il mes fichiers Markdown ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Seulement là où vous éditez. L’enregistrement réécrit vos modifications et garde tout le reste à l’octet près, fins de ligne et lignes vides comprises. Nib n’ajoute aucune métadonnée et ne crée aucun fichier caché."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Nib peut-il faire des commits ou des push ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Non. Nib affiche l’état git, l’historique et les diffs, mais n’écrit pas dans git. Faites vos commits et vos push dans le terminal, vous-même ou via votre agent."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Existe-t-il une alternative gratuite et open source à Typora sur Mac ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Nib édite le Markdown sur place comme Typora : seule la ligne où vous êtes affiche sa syntaxe. Il est gratuit, open source sous GPL-3.0 et natif sur Mac. Contrairement à Typora, il ouvre d’abord les fichiers comme une page (appuyez sur ⌘E pour éditer) et a un terminal à côté du document. Il peut aussi utiliser les thèmes Typora."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Puis-je utiliser des thèmes Typora ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Oui. Placez le fichier CSS du thème et son dossier dans ~/Library/Application Support/Nib/themes, puis choisissez-le dans les Réglages. La vue lecture utilise tout le thème ; l’éditeur reprend ses couleurs et ses polices. Nib lit ce format mais n’inclut aucun thème Typora."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "Pourquoi macOS dit-il qu’il ne peut pas vérifier le développeur ?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -130,10 +155,10 @@
     },
     {
       "@type": "Question",
-      "name": "Nib prend-il en charge les maths ou les diagrammes Mermaid ?",
+      "name": "Nib affiche-t-il les diagrammes Mermaid ou les formules mathématiques ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Pas encore. Les blocs de code marqués math ou mermaid s’affichent comme du code."
+        "text": "Les diagrammes Mermaid, oui : ils sont mis en forme à l’ouverture du fichier. Les formules ne sont pas encore prises en charge ; les blocs mathématiques s’affichent comme du code."
       }
     }
   ]
@@ -245,6 +270,8 @@
   .card .glyph { width: 32px; height: 32px; color: var(--blue); margin-bottom: 14px; }
   .card h3 { margin: 0 0 6px; font-size: 19px; }
   .card p { margin: 0; color: var(--sub); font-size: 15.5px; }
+  .grid.four { grid-template-columns: repeat(4, 1fr); }
+  .grid + .note { margin-top: 28px; }
 
   .split { display: grid; grid-template-columns: 1fr 1.5fr; gap: 48px; align-items: center; }
   .split h2, .split .section-lead { text-align: left; margin-left: 0; }
@@ -302,7 +329,7 @@
   footer p { margin: 6px 0; }
 
   @media (max-width: 820px) {
-    .grid, .steps { grid-template-columns: 1fr; }
+    .grid, .grid.four, .steps { grid-template-columns: 1fr; }
     .split { grid-template-columns: 1fr; gap: 28px; }
     .split h2, .split .section-lead { text-align: center; margin-left: auto; }
     .hero { padding: 56px 24px 40px; }
@@ -320,6 +347,7 @@
     <a class="brand" href="#"><img src="../images/favicon.png" width="28" height="28" alt="">Nib</a>
     <div class="nav-links">
       <a class="hide-sm" href="#features">Fonctions</a>
+      <a class="hide-sm" href="#claude-code">Claude Code</a>
       <a class="hide-sm" href="#install">Installer</a>
       <a href="https://github.com/chengffei/nib">GitHub</a>
       <details class="langs"><summary class="lang-toggle" aria-label="Language">Français</summary><div class="langs-menu"><a href="../" hreflang="en" lang="en">English</a><a href="../zh/" hreflang="zh-Hans" lang="zh-Hans">简体中文</a><a href="../zh-hant/" hreflang="zh-Hant" lang="zh-Hant">繁體中文</a><a href="../ja/" hreflang="ja" lang="ja">日本語</a><a href="../ko/" hreflang="ko" lang="ko">한국어</a><a href="../de/" hreflang="de" lang="de">Deutsch</a><a href="../es/" hreflang="es" lang="es">Español</a></div></details>
@@ -329,11 +357,11 @@
 
 <header class="hero wrap">
   <img class="icon" src="../images/icon-256.png" width="128" height="128" alt="Nib app icon">
-  <p class="eyebrow">Lecteur et éditeur Markdown open source pour Mac</p>
-  <h1>Ouvrez un .md. Lisez-le comme une page.</h1>
+  <p class="eyebrow">App Markdown open source pour Mac</p>
+  <h1>Markdown, un terminal et Claude Code, côte à côte.</h1>
   <p class="lead">
     
-    Mis en forme dès l’ouverture. Appuyez sur <kbd>⌘E</kbd> pour éditer sur place. Enregistré exactement comme vous l’avez laissé.
+    Ouvrez un .md comme une page, appuyez sur <kbd>⌘E</kbd> pour l’éditer sur place, et gardez un terminal rapide à côté du document.
   </p>
   <div class="actions">
     <a class="btn btn-primary" href="https://github.com/chengffei/nib/releases/latest/download/Nib.dmg">
@@ -345,20 +373,20 @@
   </div>
   <p class="meta">
     
-    Gratuit et open source · App Mac native · environ 8 Mo · macOS 15 ou plus récent
+    Gratuit et open source · App Mac native · environ 27 Mo · macOS 15 ou plus récent sur puce Apple
   </p>
 </header>
 
 <div class="wrap">
   <div class="shot">
-    <img src="../images/en-read.png" width="1600" height="1000" alt="Nib showing a rendered Markdown cheat sheet, with the workspace sidebar, tabs and git change dots" loading="eager">
+    <img src="../images/en-tiled.png" width="1600" height="1000" alt="Nib avec la barre latérale de l’espace de travail, un document mis en forme et un terminal en mosaïque en dessous" loading="eager">
   </div>
 </div>
 
 <section id="about" class="wrap narrow">
   <h2>Qu’est-ce que Nib ?</h2>
   <p class="definition">
-    Nib est une app Markdown gratuite et open source pour Mac qui ouvre les fichiers mis en forme, comme un document, et non comme du code. Appuyez sur ⌘E pour éditer sur place : seule la ligne où vous êtes affiche son Markdown, comme dans Typora. L’enregistrement ne réécrit que vos modifications, le fichier reste donc propre pour git. Nib recharge les fichiers modifiés par d’autres programmes, réunit tous les documents en onglets dans une seule fenêtre et cherche dans des dossiers entiers. App native, environ 8 Mo, macOS 15 ou plus récent.
+    Nib est une app gratuite et open source pour Mac qui réunit un document Markdown et un terminal dans une seule fenêtre. Les fichiers s’ouvrent comme une page mise en forme ; appuyez sur ⌘E pour éditer sur place, seule la ligne où vous êtes affichant son Markdown, comme dans Typora. À côté du document tourne un terminal basé sur le moteur de Ghostty, où Claude Code, Codex ou tout autre agent en ligne de commande fonctionne avec votre propre connexion. Nib parle le protocole d’éditeur de Claude Code, indique quels onglets de terminal vous attendent, recharge les fichiers dès qu’ils changent et affiche l’état et l’historique git dans sa barre latérale. App native, environ 27 Mo, macOS 15 ou plus récent sur puce Apple.
     
   </p>
 </section>
@@ -367,156 +395,243 @@
   <div class="wrap">
     <div class="split">
       <div>
-        <h2>Lire d’abord. Éditer sur place.</h2>
+        <h2>Pourquoi Nib</h2>
         <p class="section-lead">
           
-          Pendant que vous lisez, ce n’est qu’une page.
+          Une part croissante du Markdown sur votre Mac est écrite par des agents : spécifications, plans, notes, journaux des modifications. Vous le lisez, vous orientez, et vous corrigez une ligne de temps en temps. Nib met le document et le terminal de l’agent dans une seule fenêtre.
         </p>
         <ul class="points">
-          <li><b>S’ouvre mis en forme.</b> Titres, tableaux, listes de tâches et code, bien présentés. Les liens fonctionnent. Rien à modifier par mégarde.</li>
-          <li><b><kbd>⌘E</kbd> pour éditer.</b> Seule la ligne où vous êtes affiche son Markdown. Le reste reste mis en forme.</li>
-          <li><b>Les niveaux d’un coup d’œil.</b> De petites marques H1–H6 dans la marge pendant l’édition.</li>
-          <li><b><kbd>⌘/</kbd> pour la source.</b> Tout le fichier en chasse fixe, à une touche.</li>
+          <li><b>Il s’ouvre comme une page.</b> Titres, tableaux, listes de tâches, code et diagrammes Mermaid sont mis en forme dès l’ouverture du fichier.</li>
+          <li><b>Appuyez sur <kbd>⌘E</kbd> pour éditer, sur place.</b> Seule la ligne où vous êtes affiche son Markdown, comme dans Typora. <kbd>⌘/</kbd> affiche toute la source, avec coloration syntaxique.</li>
+          <li><b>Il ne touche pas à votre fichier.</b> L’enregistrement réécrit vos modifications et rien d’autre, à l’octet près : <code>git diff</code> ne montre que ce que vous avez changé.</li>
+          <li><b>Il suit le rythme.</b> Quand Claude Code, un script ou autre chose réécrit un fichier, la page se recharge en un dixième de seconde environ.</li>
         </ul>
       </div>
-      <div class="shot">
-        <img src="../images/en-edit.png" width="1600" height="1105" alt="Nib in edit mode, dark theme: the current line shows its # and the margin marks heading levels" loading="lazy">
+      <div class="diff" aria-label="git diff">
+        <div class="h">$ git diff plan.md</div>
+        <div class="h">@@ -19,3 +19,3 @@</div>
+        <div> - [x] Draft the API changes</div>
+        <div> - [x] Update the migration notes</div>
+        <div class="del">-- [ ] Ask for review before merging</div>
+        <div class="add">+- [x] Ask for review before merging</div>
       </div>
     </div>
   </div>
 </section>
 
-<section class="wrap">
-  <div class="split">
-    <div>
-      <h2>Votre fichier, intact.</h2>
-      <p class="section-lead">
-        
-        Changez un mot, et <code>git diff</code> montre un mot.
-      </p>
-      <ul class="points">
-        <li><b>Réécrit tel quel.</b> Fins de ligne, lignes vides, indentation et lignes non touchées restent identiques à l’octet près.</li>
-        <li><b>Rien d’ajouté.</b> Pas de métadonnées, pas de reformatage, pas de fichiers cachés.</li>
-        <li><b>Pas de scripts.</b> Le HTML brut n’est pas interprété : un fichier téléchargé s’ouvre sans risque.</li>
-      </ul>
+<section id="terminal" class="wrap">
+  <h2>Document et terminal, en mosaïque</h2>
+  <p class="section-lead">
+    
+    Le terminal se trouve à côté du document : lire, orienter et corriger se font sans changer d’app.
+  </p>
+  <div class="grid">
+    <div class="card">
+      <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 10 3 2-3 2"/><path d="M12 15h5"/></svg>
+      <h3>Un terminal à côté du document</h3>
+      <p><kbd>⌃`</kbd> l’ouvre à gauche, à droite ou en bas. C’est le moteur de Ghostty, qui dessine nativement avec Metal : les longues sessions d’agent restent fluides.</p>
     </div>
-    <div class="diff" aria-label="git diff">
-      <div class="h">$ git diff cheat-sheet.md</div>
-      <div class="h">@@ -19,3 +19,3 @@</div>
-      <div> - [x] Task lists start with `- [ ]`</div>
-      <div> - [x] Press Tab to nest a list item</div>
-      <div class="del">-- [ ] Wrap text in two asterisks for **bold**</div>
-      <div class="add">+- [x] Wrap text in two asterisks for **bold**</div>
+    <div class="card">
+      <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M8 6V4h8v2"/></svg>
+      <h3>Des onglets, autant qu’il en faut</h3>
+      <p><kbd>⌘T</kbd> ouvre un autre onglet de terminal ; double-cliquez sur un onglet pour le renommer. Faites glisser l’espace entre les tuiles pour redimensionner, ou agrandissez le terminal jusqu’en haut.</p>
+    </div>
+    <div class="card">
+      <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="13" height="11" rx="2"/><rect x="8" y="9" width="13" height="11" rx="2"/></svg>
+      <h3>Les terminaux survivent aux documents</h3>
+      <p>Fermez le dernier document : le terminal reste, dans sa propre fenêtre. Ouvrez-y un document et il revient à côté.</p>
+    </div>
+    <div class="card">
+      <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg>
+      <h3>Là où vous en étiez</h3>
+      <p>Quittez et rouvrez Nib : les onglets de terminal reviennent avec leurs noms et leurs dossiers, et les sessions Claude Code reprennent.</p>
+    </div>
+    <div class="card">
+      <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="18" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="14" width="8" height="7" rx="1.5"/></svg>
+      <h3>Des tuiles, pas des panneaux</h3>
+      <p>Document, terminal et barre latérale sont des cartes séparées par un espace. Celle où vous tapez a un contour de couleur d’accentuation.</p>
+    </div>
+    <div class="card">
+      <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg>
+      <h3>N’importe quel agent, votre propre connexion</h3>
+      <p>Claude Code, Codex ou tout autre agent en ligne de commande fonctionne ici comme dans n’importe quel terminal.</p>
     </div>
   </div>
 </section>
 
-<section id="tools" class="band">
+<section id="claude-code" class="band">
   <div class="wrap">
-    <h2>Pour le Markdown qu’écrivent vos outils.</h2>
+    <h2>Travailler avec Claude Code</h2>
     <p class="section-lead">
       
-      Plans des agents de code. Rapports de scripts. Docs des outils de build. Vous les lisez surtout, et corrigez une ligne de temps en temps.
+      Sachez quel onglet vous attend, et laissez Claude savoir ce que vous regardez.
     </p>
     <div class="grid">
       <div class="card">
-        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg>
-        <h3>Rechargé en 0,1 s</h3>
-        <p>Quand un terminal, un script ou un agent réécrit un fichier, la page ouverte se met à jour toute seule.</p>
+        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>
+        <h3>Une boîte de réception pour chaque onglet</h3>
+        <p>La cloche de la barre de titre indique quels onglets attendent votre approbation, lesquels ont terminé et lesquels travaillent encore, dans toutes les fenêtres. Cliquez sur l’un d’eux pour y aller.</p>
       </div>
       <div class="card">
-        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M8 6V4h8v2"/></svg>
-        <h3>Une fenêtre, plusieurs onglets</h3>
-        <p>Fichiers du Finder, du terminal ou d’un lien : tout rejoint une seule fenêtre. <kbd>⌘1</kbd>–<kbd>⌘9</kbd> pour passer de l’un à l’autre.</p>
+        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 1 1-8.5 8.5"/></svg>
+        <h3>Le voir travailler</h3>
+        <p>Un onglet où tourne Claude Code affiche un arc qui tourne.</p>
       </div>
       <div class="card">
-        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="9" r="2.2"/><path d="M6 8.2v7.6"/><path d="M18 11.2c0 3-4 3.3-10.2 5.6"/></svg>
-        <h3>Un espace de travail avec pastilles git</h3>
-        <p>Les fichiers modifiés ont une pastille orange, les nouveaux une verte. Elles disparaissent dès que vous faites un commit.</p>
+        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>
+        <h3>Claude voit ce que vous voyez</h3>
+        <p>Nib parle le protocole d’éditeur de Claude Code, celui qu’utilise <code>/ide</code> pour VS Code. <code>claude</code> lancé dans un terminal Nib connaît le document où vous êtes et ce que vous avez sélectionné.</p>
       </div>
       <div class="card">
-        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-        <h3>Tout retrouver</h3>
-        <p><kbd>⇧⌘O</kbd> ouvre par nom. <kbd>⇧⌘F</kbd> cherche dans tous les fichiers et saute à la ligne. 2 500 fichiers en moins de 0,25 s.</p>
+        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 20 4l-6 16-3-7z"/><path d="m11 13 9-9"/></svg>
+        <h3>Envoyer une sélection</h3>
+        <p>Sélectionnez des lignes et appuyez sur <kbd>⌥⌘K</kbd> : elles arrivent dans la saisie de Claude sous la forme <code>@file#L12-20</code>.</p>
       </div>
       <div class="card">
-        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg>
-        <h3>Toujours prêt</h3>
-        <p>Fermez la dernière fenêtre : Nib quitte le Dock mais reste prêt. Le fichier suivant s’ouvre en 0,15 s environ.</p>
+        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>
+        <h3>Les chemins sont des liens</h3>
+        <p><kbd>⌘</kbd>-cliquez sur un chemin affiché par Claude et le document s’ouvre dans Nib. Faites glisser des fichiers depuis la barre latérale ou le Finder dans le terminal pour coller leurs chemins.</p>
       </div>
       <div class="card">
-        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
-        <h3>Onglets en veille</h3>
-        <p>Les onglets que vous n’avez pas regardés depuis un moment libèrent leur mémoire et se réveillent là où vous les aviez laissés.</p>
+        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v5M15 3v5"/><path d="M6 8h12v3a6 6 0 0 1-12 0z"/><path d="M12 17v4"/></svg>
+        <h3>Connecter une fois</h3>
+        <p>L’état et la reprise des sessions utilisent des hooks Claude Code. Cliquez sur Connecter dans Réglages › Terminal et Nib les ajoute à <code>~/.claude/settings.json</code>. Ils n’agissent pas en dehors des terminaux de Nib.</p>
       </div>
     </div>
+  </div>
+</section>
+
+<section id="workspace" class="wrap">
+  <div class="split">
+    <div>
+      <h2>Espace de travail et git</h2>
+      <p class="section-lead">
+        
+        Fichiers, modifications et historique des commits, dans la barre latérale.
+      </p>
+      <ul class="points">
+        <li><b>Une barre latérale à épingler.</b> Épinglez-la comme une tuile à gauche ou à droite, ou laissez-la glisser depuis le bord quand vous en avez besoin.</li>
+        <li><b>Des fichiers avec pastilles git.</b> La vue Fichiers affiche les dossiers de votre espace de travail : orange pour modifié, vert pour nouveau.</li>
+        <li><b>Les commits en graphe.</b> La vue Commits dessine l’historique sous forme de graphe. Ouvrez un commit pour voir ses fichiers, ouvrir un fichier ou consulter son diff.</li>
+        <li><b>Tout retrouver.</b> <kbd>⇧⌘O</kbd> ouvre les fichiers par nom, pinyin compris. <kbd>⇧⌘F</kbd> cherche dans tous les fichiers Markdown de l’espace de travail et saute à la ligne.</li>
+      </ul>
+    </div>
     <div class="shot">
-      <img src="../images/en-search.png" width="1600" height="1000" alt="Nib searching every Markdown file in the workspace" loading="lazy">
+      <img src="../images/en-commits.png" width="1600" height="1000" alt="La vue Commits de la barre latérale : le graphe des commits, un commit ouvert et ses fichiers modifiés" loading="lazy">
     </div>
   </div>
 </section>
 
 <section id="writing" class="band">
   <div class="wrap">
-    <h2>Bon pour écrire, aussi.</h2>
+    <h2>Écriture</h2>
     <p class="section-lead">
       
-      Ce que les utilisateurs de Typora cherchent est là.
+      GitHub Flavored Markdown, avec ce que les utilisateurs de Typora attendent.
     </p>
     <div class="grid">
       <div class="card">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-8 8"/></svg>
         <h3>Collez une capture d’écran</h3>
-        <p>Enregistrée dans <code>name.assets/</code> à côté du fichier, liée par un chemin relatif. Respecte <code>typora-copy-images-to</code>.</p>
+        <p>Elle est enregistrée à côté du document dans <code>name.assets/</code> et liée par un chemin relatif.</p>
       </div>
       <div class="card">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 10h6M9 13.5h6M9 17h3"/></svg>
-        <h3>Le collage web devient du Markdown</h3>
-        <p>Le texte enrichi des navigateurs, de Google Docs et de Lark devient du Markdown propre.</p>
+        <h3>Coller depuis le web</h3>
+        <p>Le texte enrichi des navigateurs, de Google Docs et de Feishu devient du Markdown propre.</p>
       </div>
       <div class="card">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14.5h18M10 4v16"/></svg>
-        <h3>Tableaux et listes de tâches</h3>
-        <p>CommonMark et GitHub Flavored Markdown. <kbd>Tab</kbd> indente les listes.</p>
+        <h3>Tableaux, tâches et diagrammes</h3>
+        <p>Tableaux, listes de tâches et blocs de code GitHub Flavored Markdown, avec des diagrammes Mermaid mis en forme.</p>
       </div>
       <div class="card">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M8 12h12M8 18h12"/><circle cx="4.5" cy="12" r=".6"/><circle cx="4.5" cy="18" r=".6"/></svg>
         <h3>Plan, concentration, machine à écrire</h3>
-        <p><kbd>⇧⌘L</kbd> pour le plan. <kbd>F8</kbd> estompe tout sauf ce paragraphe. <kbd>F9</kbd> garde votre ligne au centre.</p>
+        <p><kbd>⇧⌘L</kbd> affiche le plan. <kbd>F8</kbd> estompe tout sauf le paragraphe en cours. <kbd>F9</kbd> garde la ligne que vous tapez au milieu.</p>
+      </div>
+      <div class="card">
+        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/><path d="m13.5 4-3 16"/></svg>
+        <h3>Mode source en couleurs</h3>
+        <p><kbd>⌘/</kbd> affiche la source. Titres, citations, liens, emphase et code ont chacun leur couleur ; activez les numéros de ligne si vous le souhaitez.</p>
       </div>
       <div class="card">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 19h14"/></svg>
-        <h3>Exporter et imprimer</h3>
-        <p>En PDF, ou en un seul fichier HTML avec images intégrées, prêt à envoyer.</p>
+        <h3>Exporter</h3>
+        <p>Imprimez, ou exportez en PDF ou en un seul fichier HTML avec les images intégrées.</p>
       </div>
-      <div class="card">
-        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17" fill="currentColor" stroke="none" opacity=".25"/></svg>
-        <h3>Votre style</h3>
-        <p>Clair, sombre ou papier chaud, ou n’importe quel thème Typora. Polices, espacements et raccourcis sont à votre main.</p>
-      </div>
+    </div>
+    <div class="shot">
+      <img src="../images/en-source.png" width="1600" height="1000" alt="Mode source : Markdown avec coloration syntaxique, à côté de la liste des commits et du terminal" loading="lazy">
     </div>
   </div>
 </section>
 
-<section id="compare" class="wrap">
-  <h2>Nib face à Typora, MarkEdit et Obsidian</h2>
+<section id="customize" class="wrap">
+  <h2>À votre façon</h2>
   <p class="section-lead">
-    Typora a fixé la référence de l’édition sur place. MarkEdit est un éditeur de source natif et rapide. Obsidian est tout un système de notes. Nib sert à lire du Markdown, et à le corriger au besoin.
     
+    Thèmes, typographie, raccourcis et langue de l’interface.
   </p>
-  <div class="table-scroll">
-  <table class="compare">
-    <thead><tr><th></th><th>Nib</th><th>Typora</th><th>MarkEdit</th><th>Obsidian</th></tr></thead>
-    <tbody>
-      <tr><td>Ouvre un fichier en</td><td>Page mise en forme</td><td>Éditeur avec aperçu en direct</td><td>Source colorée</td><td>Éditeur avec aperçu en direct</td></tr>
-      <tr><td>Emplacement des fichiers</td><td>N’importe où</td><td>N’importe où</td><td>N’importe où</td><td>Dans un coffre (vault)</td></tr>
-      <tr><td>État git dans la barre latérale</td><td>✓</td><td>—</td><td>—</td><td>Avec un plug-in</td></tr>
-      <tr><td>Interface</td><td>Interface native, cœur CodeMirror</td><td>Electron</td><td>Interface native, cœur CodeMirror</td><td>Electron</td></tr>
-      <tr><td>Plateformes</td><td>Mac</td><td>Mac · Windows · Linux</td><td>Mac</td><td>Mac · Windows · Linux · iOS · Android</td></tr>
-      <tr><td>Prix · Licence</td><td>Gratuit · GPL-3.0</td><td>Payant · propriétaire</td><td>Gratuit · MIT</td><td>Gratuit · propriétaire</td></tr>
-    </tbody>
-  </table>
+  <div class="grid four">
+    <div class="card">
+      <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17" fill="currentColor" stroke="none" opacity=".25"/></svg>
+      <h3>Thèmes</h3>
+      <p>Clair, sombre, papier, ou celui du système. Nib lit aussi les thèmes Typora.</p>
+    </div>
+    <div class="card">
+      <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19 10 5l6 14"/><path d="M6.5 14h7"/><path d="M17 11v8"/><path d="M15 11h4"/></svg>
+      <h3>Typographie</h3>
+      <p>Polices du texte et du code, taille et espacement des paragraphes. Le terminal utilise votre police de code.</p>
+    </div>
+    <div class="card">
+      <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h1M10 10h1M14 10h1M18 10h0M8 14h8"/></svg>
+      <h3>Raccourcis</h3>
+      <p>Changez les touches des commandes dans Réglages › Raccourcis.</p>
+    </div>
+    <div class="card">
+      <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.4 2.4 3.5 5.2 3.5 8.5s-1.1 6.1-3.5 8.5c-2.4-2.4-3.5-5.2-3.5-8.5s1.1-6.1 3.5-8.5z"/></svg>
+      <h3>Huit langues</h3>
+      <p>Anglais, chinois simplifié, chinois traditionnel, japonais, coréen, français, allemand et espagnol.</p>
+    </div>
   </div>
+</section>
+
+<section id="compare" class="band">
+  <div class="wrap">
+    <h2>Nib face à Typora, VS Code, Ghostty et Obsidian</h2>
+    <p class="section-lead">
+      Typora est le modèle de l’édition sur place, mais n’a pas de terminal. VS Code a un terminal, mais le Markdown y est du code source avec un aperçu à côté. Les apps de terminal font bien tourner Claude Code, mais les documents qu’il écrit s’ouvrent ailleurs. Obsidian est construit autour d’un coffre et de plug-ins.
+      
+    </p>
+    <div class="table-scroll">
+    <table class="compare">
+      <thead><tr><th></th><th>Nib</th><th>Typora</th><th>VS Code</th><th>Ghostty</th><th>Obsidian</th></tr></thead>
+      <tbody>
+        <tr><td>Ouvre un .md comme</td><td>Page mise en forme, édition sur place</td><td>Éditeur avec aperçu en direct</td><td>Source, aperçu à côté</td><td>—</td><td>Éditeur avec aperçu en direct</td></tr>
+        <tr><td>Terminal</td><td>Intégré, moteur Ghostty</td><td>—</td><td>Intégré</td><td>✓</td><td>Avec un plug-in</td></tr>
+        <tr><td>Emplacement des fichiers</td><td>N’importe où</td><td>N’importe où</td><td>N’importe où</td><td>—</td><td>Dans un coffre (vault)</td></tr>
+        <tr><td>Interface</td><td>Interface native, cœur CodeMirror</td><td>Electron</td><td>Electron</td><td>Native</td><td>Electron</td></tr>
+        <tr><td>Plateformes</td><td>Mac (puce Apple)</td><td>Mac · Windows · Linux</td><td>Mac · Windows · Linux</td><td>Mac · Linux</td><td>Mac · Windows · Linux · iOS · Android</td></tr>
+        <tr><td>Prix · Licence</td><td>Gratuit · GPL-3.0</td><td>Payant · propriétaire</td><td>Gratuit · source MIT</td><td>Gratuit · MIT</td><td>Gratuit · propriétaire</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<section id="limits" class="wrap narrow">
+  <h2>Ce qu’il ne fait pas</h2>
+  <p class="section-lead">
+    
+    Ce que Nib laisse de côté, volontairement.
+  </p>
+  <ul class="points">
+    <li><b>Pas d’IA intégrée, de compte ni de clé API.</b> Claude Code, Codex ou tout autre agent en ligne de commande tourne dans le terminal avec votre propre connexion.</li>
+    <li><b>Pas d’écriture git.</b> Nib montre l’historique et les diffs ; les commits et les push se font dans le terminal.</li>
+    <li><b>Pas de plug-ins ni de synchronisation.</b> Vos fichiers restent là où vous les rangez.</li>
+    <li><b>Pas de HTML brut.</b> Le HTML d’un fichier n’est pas interprété : un fichier téléchargé ne doit pas pouvoir exécuter de scripts.</li>
+  </ul>
 </section>
 
 <section id="install" class="band">
@@ -547,7 +662,7 @@
     </div>
     <p class="note">
       
-      Requiert macOS 15 ou plus récent. App universelle pour Apple silicon et Intel.
+      Nécessite macOS 15 ou plus récent sur puce Apple. Les Mac Intel ne sont pas pris en charge.
     </p>
   </div>
 </section>
@@ -561,13 +676,19 @@
   <table class="keys">
     <tr><td>Édition / lecture</td><td><kbd>⌘E</kbd></td></tr>
     <tr><td>Source</td><td><kbd>⌘/</kbd></td></tr>
+    <tr><td>Afficher, activer ou masquer le terminal</td><td><kbd>⌃`</kbd></td></tr>
+    <tr><td>Nouvel onglet de terminal (ou ⌘T dans le terminal)</td><td><kbd>⇧⌃`</kbd></td></tr>
+    <tr><td>Fermer l’onglet de terminal (dans le terminal)</td><td><kbd>⌘W</kbd></td></tr>
+    <tr><td>Envoyer la sélection à Claude</td><td><kbd>⌥⌘K</kbd></td></tr>
     <tr><td>Ouverture rapide</td><td><kbd>⇧⌘O</kbd></td></tr>
     <tr><td>Rechercher dans l’espace de travail</td><td><kbd>⇧⌘F</kbd></td></tr>
+    <tr><td>Rechercher dans le document</td><td><kbd>⌘F</kbd></td></tr>
     <tr><td>Barre latérale</td><td><kbd>⌃⌘S</kbd></td></tr>
     <tr><td>Plan</td><td><kbd>⇧⌘L</kbd></td></tr>
     <tr><td>Concentration / machine à écrire</td><td><kbd>F8</kbd><kbd>F9</kbd></td></tr>
     <tr><td>Changer d’onglet</td><td><kbd>⌘1</kbd>–<kbd>⌘9</kbd></td></tr>
     <tr><td>Rouvrir l’onglet fermé</td><td><kbd>⇧⌘T</kbd></td></tr>
+    <tr><td>Taille du texte</td><td><kbd>⌘=</kbd><kbd>⌘-</kbd><kbd>⌘0</kbd></td></tr>
   </table>
 </section>
 
@@ -576,13 +697,16 @@
     <h2>FAQ</h2>
     <p class="section-lead">Les questions les plus fréquentes.</p>
     <div class="faq">
-      <details><summary>Existe-t-il une alternative gratuite et open source à Typora sur Mac ?</summary><p>Nib édite le Markdown sur place comme Typora : seule la ligne où vous êtes affiche sa syntaxe. Il est gratuit, open source sous GPL-3.0 et natif sur Mac. Contrairement à Typora, il ouvre d’abord les fichiers en lecture ; appuyez sur ⌘E pour éditer. Il accepte aussi les thèmes Typora.</p></details>
-      <details><summary>Comment lire les fichiers Markdown écrits par des agents de code comme Claude Code ou Codex ?</summary><p>Faites de Nib l’app par défaut pour les fichiers .md, puis cliquez sur le chemin du fichier dans votre terminal ou ouvrez-le depuis le Finder. Il s’ouvre mis en forme, dans un onglet de la fenêtre déjà ouverte, et se recharge tout seul quand l’agent réécrit le fichier. Ajoutez le dossier du projet à la barre latérale pour voir quels fichiers ont changé depuis le dernier commit.</p></details>
-      <details><summary>Nib modifie-t-il mes fichiers Markdown ?</summary><p>Seulement là où vous éditez. L’enregistrement réécrit vos modifications et garde tout le reste à l’octet près, fins de ligne et lignes vides comprises. Nib n’ajoute aucune métadonnée et ne crée aucun fichier caché.</p></details>
-      <details><summary>Puis-je utiliser des thèmes Typora ?</summary><p>Oui. Placez le fichier CSS du thème et son dossier dans ~/Library/Application Support/Nib/themes, puis choisissez-le dans les Réglages. La vue lecture utilise tout le thème ; l’éditeur reprend ses couleurs et ses polices. Nib lit ce format mais n’inclut aucun thème Typora.</p></details>
+      <details><summary>Nib intègre-t-il une IA, ou faut-il un compte ou une clé API ?</summary><p>Non. Nib n’a ni IA intégrée, ni compte, ni clé API. Claude Code, Codex ou tout autre agent en ligne de commande tourne dans le terminal de Nib avec votre propre connexion, comme dans n’importe quel terminal.</p></details>
+      <details><summary>Nib fonctionne-t-il avec Claude Code ?</summary><p>Oui. Lancez claude dans un terminal Nib : il se connecte à Nib par le protocole d’éditeur de Claude Code et connaît le document où vous êtes et ce que vous avez sélectionné. ⌥⌘K envoie les lignes sélectionnées à Claude. Cliquez sur Connecter dans Réglages › Terminal pour ajouter les hooks qui alimentent la boîte de réception et la reprise des sessions ; ils n’agissent pas en dehors des terminaux de Nib.</p></details>
+      <details><summary>Nib fonctionne-t-il sur les Mac Intel ?</summary><p>Non. Nib nécessite un Mac à puce Apple et macOS 15 ou plus récent.</p></details>
       <details><summary>Nib est-il gratuit ?</summary><p>Oui. Nib est gratuit et open source sous GPL-3.0. Pas de compte, rien à acheter.</p></details>
+      <details><summary>Nib modifie-t-il mes fichiers Markdown ?</summary><p>Seulement là où vous éditez. L’enregistrement réécrit vos modifications et garde tout le reste à l’octet près, fins de ligne et lignes vides comprises. Nib n’ajoute aucune métadonnée et ne crée aucun fichier caché.</p></details>
+      <details><summary>Nib peut-il faire des commits ou des push ?</summary><p>Non. Nib affiche l’état git, l’historique et les diffs, mais n’écrit pas dans git. Faites vos commits et vos push dans le terminal, vous-même ou via votre agent.</p></details>
+      <details><summary>Existe-t-il une alternative gratuite et open source à Typora sur Mac ?</summary><p>Nib édite le Markdown sur place comme Typora : seule la ligne où vous êtes affiche sa syntaxe. Il est gratuit, open source sous GPL-3.0 et natif sur Mac. Contrairement à Typora, il ouvre d’abord les fichiers comme une page (appuyez sur ⌘E pour éditer) et a un terminal à côté du document. Il peut aussi utiliser les thèmes Typora.</p></details>
+      <details><summary>Puis-je utiliser des thèmes Typora ?</summary><p>Oui. Placez le fichier CSS du thème et son dossier dans ~/Library/Application Support/Nib/themes, puis choisissez-le dans les Réglages. La vue lecture utilise tout le thème ; l’éditeur reprend ses couleurs et ses polices. Nib lit ce format mais n’inclut aucun thème Typora.</p></details>
       <details><summary>Pourquoi macOS dit-il qu’il ne peut pas vérifier le développeur ?</summary><p>Nib n’est pas notarisé par Apple. Ouvrez-le une fois, fermez l’avertissement, puis allez dans Réglages Système › Confidentialité et sécurité et cliquez sur Ouvrir quand même. Une seule fois suffit.</p></details>
-      <details><summary>Nib prend-il en charge les maths ou les diagrammes Mermaid ?</summary><p>Pas encore. Les blocs de code marqués math ou mermaid s’affichent comme du code.</p></details>
+      <details><summary>Nib affiche-t-il les diagrammes Mermaid ou les formules mathématiques ?</summary><p>Les diagrammes Mermaid, oui : ils sont mis en forme à l’ouverture du fichier. Les formules ne sont pas encore prises en charge ; les blocs mathématiques s’affichent comme du code.</p></details>
     </div>
   </div>
 </section>
@@ -591,11 +715,11 @@
   <div class="wrap">
     <p>
       
-      Nib est open source sous GPL-3.0 · Édition par <a href="https://codemirror.net/">CodeMirror</a>, vue lecture par <a href="https://github.com/markdown-it/markdown-it">markdown-it</a> · Sans lien avec Typora
+      Nib est open source sous GPL-3.0 · Terminal par libghostty de <a href="https://ghostty.org">Ghostty</a>, édition par <a href="https://codemirror.net/">CodeMirror</a>, vue lecture par <a href="https://github.com/markdown-it/markdown-it">markdown-it</a> · Sans lien avec Typora, Ghostty ni Anthropic
     </p>
     <p><a href="https://github.com/chengffei/nib">github.com/chengffei/nib</a></p>
     <p>
-      Conçu par <a href="https://github.com/chengffei">Felix Atelier</a> · Version 0.7.0 · Mis à jour le <time datetime="2026-12-04">4 décembre 2026</time>
+      Conçu par <a href="https://github.com/chengffei">Felix Atelier</a> · Version 0.8.0 · Mis à jour le <time datetime="2026-12-09">9 décembre 2026</time>
       
     </p>
   </div>

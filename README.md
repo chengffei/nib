@@ -5,9 +5,9 @@
 <h1 align="center">Nib</h1>
 
 <p align="center">
-  Open a Markdown file. Read it as a page.<br>
-  A native Mac app that opens <code>.md</code> files rendered, lets you edit them in place,<br>
-  and saves back only what you changed. Free and open source.
+  Markdown, a terminal and Claude Code, side by side.<br>
+  A native Mac app that opens <code>.md</code> files as a page, lets you edit them in place,<br>
+  and keeps a fast terminal next to the document. Free and open source.
 </p>
 
 <p align="center">
@@ -21,57 +21,78 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/en-read.png" width="800" alt="Nib showing a rendered Markdown cheat sheet, with the workspace sidebar and git change dots">
+  <img src="docs/images/en-tiled.png" width="800" alt="Nib with the workspace sidebar, a rendered document and a terminal tiled below it">
 </p>
 
 ## Why Nib
 
-More and more Markdown is written by something other than you: coding agents, scripts, build tools, the notes app on your phone. You mostly read it, and now and then fix a line. Nib is made for that.
+More and more of the Markdown on your Mac is written by agents: specs, plans, notes, changelogs. You read it, steer it, and fix a line now and then. Nib puts the document and the agent's terminal in one window, so you can do all three without switching apps.
 
-- **It opens as a page.** Headings, tables, checklists and code are rendered the moment the file opens. Links are clickable. Nothing to type into by accident.
-- **Press `⌘E` to edit, right there.** Only the line you're on shows its Markdown. Everything else stays rendered, the way Typora works. `⌘/` shows the whole source.
-- **It leaves your file alone.** Saving writes back your edits and nothing else. Line endings, blank lines and untouched lines stay byte for byte, so `git diff` shows only what you changed.
-- **It keeps up.** When a terminal, script or agent rewrites a file, Nib reloads it in about a tenth of a second.
+- **It opens as a page.** Headings, tables, checklists, code and Mermaid diagrams are rendered the moment the file opens.
+- **Press `⌘E` to edit, right there.** Only the line you're on shows its Markdown, the way Typora works. `⌘/` shows the whole source, with syntax colours.
+- **It leaves your file alone.** Saving writes back your edits and nothing else, byte for byte, so `git diff` shows only what you changed.
+- **It keeps up.** When Claude Code, a script or anything else rewrites a file, the page reloads in about a tenth of a second.
 
-## For the Markdown your tools write
+## Document and terminal, tiled
 
-- **One window, many tabs.** Every file you open, from Finder, the terminal or a link, joins the same window as a tab. `⌘1`–`⌘9` jumps between them.
-- **A workspace with git dots.** Add folders to the sidebar (`⌃⌘S`). Files changed since the last commit get an orange dot, new files a green one. The dots update as soon as something commits.
-- **Find anything.** `⇧⌘O` opens files by name. `⇧⌘F` searches every Markdown file in the workspace and jumps to the line. A folder of 2,500 files takes under a quarter of a second.
-- **Always ready.** Close the last window and Nib steps out of the Dock but stays ready. The next file opens in about 0.15 s.
-- **Light on memory.** Tabs you haven't looked at in a while go to sleep and wake up where you left them.
+- **A terminal beside the document.** ``⌃` `` opens it on the left, right or bottom. It's [Ghostty](https://ghostty.org)'s engine drawing natively with Metal, so long agent sessions stay smooth.
+- **Tabs, many of them.** `⌘T` opens another terminal tab while you're typing in one; rename a tab with a double-click. Drag the gap to resize, or maximize the terminal to the top.
+- **Terminals outlive documents.** Close the last document and the terminal stays, in a window of its own. Open a document there and it moves back beside it.
+- **Back where you left off.** Quit and reopen Nib: terminal tabs come back with their names and folders, and Claude Code sessions resume.
+- **Tiles, not panels.** Document, terminal and sidebar sit as cards with a gap between them; the one you're typing in has an accent outline.
 
-## For writing
+## Working with Claude Code
 
-- **Paste a screenshot.** It's saved next to the document in `name.assets/` and linked with a relative path. Typora's `typora-copy-images-to` is honored.
-- **Paste from the web.** Rich text from browsers, Google Docs and Feishu becomes clean Markdown. `⌥⇧⌘V` pastes plain text.
-- **Tables and task lists.** CommonMark and GitHub Flavored Markdown. `Tab` indents lists, and nested ordered lists number 1, a, i.
-- **Outline, focus and typewriter.** `⇧⌘L` shows the outline. `F8` dims everything but the current paragraph. `F9` keeps the line you're typing in the middle.
-- **Headings you can tell apart.** In edit mode, small H1–H6 marks sit in the margin.
-- **Word count** in the title bar, counted the way Typora counts.
+- **An inbox for every tab.** The bell in the title bar shows which tabs need your approval, which have finished and which are still working, across all windows. Click one to go there.
+- **See it at work.** A tab running Claude Code shows a turning arc.
+- **Claude sees what you see.** Nib speaks Claude Code's editor protocol: `claude` started in a Nib terminal knows the document you're on and what you've selected.
+- **Send a selection.** Select lines and press `⌥⌘K`; they arrive in Claude's input as `@file#L12-20`.
+- **Paths are links.** `⌘`-click a path Claude prints and the document opens in Nib. Drag files from the sidebar or Finder into the terminal to paste their paths.
+
+Status and session restore use Claude Code hooks, which Nib adds to `~/.claude/settings.json` when you click **Connect** in Settings › Terminal. They do nothing outside Nib's terminals.
+
+## Workspace and git
+
+<p align="center">
+  <img src="docs/images/en-commits.png" width="800" alt="The sidebar's Commits view: the commit graph, an opened commit and its changed files">
+</p>
+
+- **A sidebar you can pin.** Pin it as a tile on the left or right, or let it slide out from the edge when you need it.
+- **Files and commits.** The Files view shows your workspace folders with git dots: orange for modified, green for new. The Commits view draws the history as a graph; open a commit to see its files, open a file, or look at its diff.
+- **Find anything.** `⇧⌘O` opens files by name, pinyin included. `⇧⌘F` searches every Markdown file in the workspace and jumps to the line.
+
+## Writing
+
+- **Paste a screenshot.** It's saved next to the document in `name.assets/` and linked with a relative path.
+- **Paste from the web.** Rich text from browsers, Google Docs and Feishu becomes clean Markdown.
+- **Tables, task lists, outline.** GitHub Flavored Markdown. `⇧⌘L` shows the outline, `F8` dims everything but the current paragraph, `F9` keeps the line you're typing in the middle.
+- **Source mode with colours.** Headings, quotes, links, emphasis and code each have their own colour; turn on line numbers if you like.
 - **Export.** Print, or export a PDF or a single-file HTML with images embedded.
-- **Terminal drawer.** ⌃` opens a terminal on the left, right or bottom of the window, in the document's folder. It's [Ghostty](https://ghostty.org)'s engine drawing natively, so Claude Code or any other command-line tool runs in it at full speed.
+
+<p align="center">
+  <img src="docs/images/en-source.png" width="800" alt="Source mode: Markdown with syntax colours beside the commit list and the terminal">
+</p>
 
 ## Make it yours
 
-- **Themes.** Light, dark, warm paper, or follow the system. Nib also reads [Typora themes](Nib/Resources/docs/themes.md): drop a theme's CSS into `~/Library/Application Support/Nib/themes`.
-- **Type.** Body and code fonts, size, line height and paragraph spacing.
-- **Shortcuts.** Change the keys for 13 commands in Settings.
+- **Themes.** Light, dark, warm paper, or follow the system. Nib also reads [Typora themes](Nib/Resources/docs/themes.md).
+- **Type.** Body and code fonts, size and paragraph spacing. The terminal uses your code font.
+- **Shortcuts.** Change the keys for the commands in Settings › Shortcuts.
 - **Eight languages.** English, Simplified Chinese, Traditional Chinese, Japanese, Korean, French, German and Spanish.
 
 ## How it compares
 
-- **Typora** is the model for editing in place. It's paid, built on Electron, and opens files in edit mode.
-- **MarkEdit** is native and open source too, but it's a source editor: you see Markdown with highlighting, not the rendered page.
-- **Obsidian** is built around a vault, plugins and links between notes. Nib opens any `.md` where it is.
-
-Nib is for people who read more Markdown than they write.
+- **Typora** is the model for editing in place. It's paid, built on Electron, and has no terminal.
+- **VS Code** has a terminal and Claude Code's extension, but it's an IDE: Markdown is source text with a preview beside it.
+- **Terminal apps** such as Ghostty or Otty run Claude Code well, but the documents it writes open somewhere else.
+- **Obsidian** is built around a vault and plugins. Nib opens any `.md` where it is.
 
 ## What it doesn't do
 
-- No plugins, sync or account.
-- No math or Mermaid diagrams yet.
-- Raw HTML in a file isn't rendered. The view is a web view, and a file you downloaded shouldn't be able to run scripts.
+- No built-in AI, account or API key. Claude Code, Codex or any other command-line agent runs in the terminal with your own login.
+- No git writing: Nib shows history and diffs; commits and pushes stay in the terminal.
+- No plugins or sync.
+- Raw HTML in a file isn't rendered. A file you downloaded shouldn't be able to run scripts.
 
 ## Install
 
@@ -79,7 +100,7 @@ Nib is for people who read more Markdown than they write.
 2. Nib isn't notarized by Apple, so macOS blocks it the first time. Open it and click **Done**. Then go to **System Settings › Privacy & Security**, scroll down and click **Open Anyway**.
 3. To make Nib the default for Markdown, select any `.md` file in Finder, press `⌘I`, choose Nib under **Open with**, and click **Change All**.
 
-Requires macOS 15 or later. Universal app for Apple silicon and Intel.
+Requires macOS 15 or later on Apple silicon.
 
 ## Shortcuts
 
@@ -87,6 +108,10 @@ Requires macOS 15 or later. Universal app for Apple silicon and Intel.
 |---|---|
 | Edit / read | `⌘E` |
 | Source | `⌘/` |
+| Show, focus or hide the terminal | ``⌃` `` |
+| New terminal tab | ``⇧⌃` ``, or `⌘T` in the terminal |
+| Close terminal tab | `⌘W` in the terminal |
+| Send selection to Claude | `⌥⌘K` |
 | Quick open | `⇧⌘O` |
 | Search the workspace | `⇧⌘F` |
 | Find in document | `⌘F` |
@@ -107,11 +132,11 @@ xcodegen generate
 xcodebuild -project Nib.xcodeproj -scheme Nib -configuration Release -derivedDataPath .build/DerivedData build
 ```
 
-The app is in `.build/DerivedData/Build/Products/Release/Nib.app`. The shell is SwiftUI and AppKit in `Nib/`; the editor core is [CodeMirror 6](https://codemirror.net/) in `Web/src/`.
+The app is in `.build/DerivedData/Build/Products/Release/Nib.app`. The shell is SwiftUI and AppKit in `Nib/`; the editor core is [CodeMirror 6](https://codemirror.net/) in `Web/src/`; the terminal view is `Packages/GhosttyTerminal`, whose prebuilt libghostty engine SwiftPM downloads on the first build.
 
 ## Credits
 
-Editing by [CodeMirror 6](https://codemirror.net/). Reading view and export by [markdown-it](https://github.com/markdown-it/markdown-it). Web paste by [Turndown](https://github.com/mixmark-io/turndown). All bundled packages and their licenses are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Nib reads the Typora theme format but ships no Typora code or themes, and isn't affiliated with Typora.
+Terminal by [Ghostty](https://ghostty.org)'s libghostty, through a fork of [GhosttyTerminal](https://github.com/oesoll/GhosttyTerminal). Editing by [CodeMirror 6](https://codemirror.net/). Reading view and export by [markdown-it](https://github.com/markdown-it/markdown-it). Web paste by [Turndown](https://github.com/mixmark-io/turndown). All bundled packages and their licenses are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Nib reads the Typora theme format but ships no Typora code or themes, and isn't affiliated with Typora, Ghostty or Anthropic.
 
 ## Contributing
 

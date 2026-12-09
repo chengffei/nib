@@ -41,15 +41,21 @@ DATES = {
 # 英文与简中的标题、描述写在这里；其余六种在 i18n/<lang>.json 的 "__meta__" 里。
 PAGES = {
     "en": dict(dir="", html_lang="en", og_locale="en_US", name="English",
-        title="Nib — Free Markdown Reader and Editor for Mac, Typora-Style",
-        description="A free, open-source Markdown app for Mac. Files open rendered, like a page; press ⌘E to edit in place with syntax shown only on the current line. Saves back only your edits. Reloads files that agents and scripts rewrite. Native, macOS 15+.",
-        og_description="Open a .md. Read it as a page. Edit in place, Typora-style. A native Mac app, free and open source.",
-        app_description="A free, open-source Markdown reader and editor for Mac. Opens files rendered, edits in place, and saves back only what you changed."),
+        title="Nib — Markdown, a Terminal and Claude Code, Side by Side, for Mac",
+        description="A free, open-source Mac app that opens .md files as a rendered page, edits them in place Typora-style, and keeps a Ghostty-based terminal beside the document. Works with Claude Code: tab inbox, editor protocol, send selection with ⌥⌘K. Git history in the sidebar. macOS 15+, Apple silicon.",
+        og_description="Markdown, a terminal and Claude Code, side by side. A native Mac app, free and open source.",
+        app_description="A free, open-source Mac app that shows Markdown as a page you can edit in place, with a fast terminal beside it for Claude Code and other command-line agents.",
+        tiled_alt="Nib with the workspace sidebar, a rendered document and a terminal tiled below it",
+        commits_alt="The sidebar’s Commits view: the commit graph, an opened commit and its changed files",
+        source_alt="Source mode: Markdown with syntax colours beside the commit list and the terminal"),
     "zh": dict(dir="zh/", html_lang="zh-Hans", og_locale="zh_CN", name="简体中文",
-        title="Nib — 免费开源的 Mac Markdown 阅读编辑器，Typora 式就地编辑",
-        description="免费开源的 Mac Markdown 应用。打开即渲染成排好版的文档，⌘E 就地编辑，只有光标所在行露出语法。存盘只写回你的改动。Agent 和脚本改写文件后自动刷新。原生应用，macOS 15+。",
-        og_description="打开 .md，看到的就是成品。Typora 式就地编辑，原生 Mac 应用，免费开源。",
-        app_description="免费开源的 Mac Markdown 阅读编辑器。打开即渲染，就地编辑，存盘只写回你改过的地方。"),
+        title="Nib — Markdown、终端和 Claude Code 平铺在一个窗口的 Mac 应用",
+        description="免费开源的 Mac 应用：打开 .md 就是排好版的一页，Typora 式就地编辑，文档旁边常驻基于 Ghostty 的终端。配合 Claude Code：标签收件箱、编辑器连接协议、⌥⌘K 发送选区。侧边栏看 git 提交历史。macOS 15+，Apple 芯片。",
+        og_description="Markdown、终端和 Claude Code，在同一个窗口里平铺。原生 Mac 应用，免费开源。",
+        app_description="免费开源的 Mac 应用：Markdown 打开就是可就地编辑的一页，旁边是流畅的终端，给 Claude Code 等命令行工具用。",
+        tiled_alt="Nib：左侧工作区，中间是排好版的文档，下方平铺着终端",
+        commits_alt="侧边栏的提交视图：提交图、展开的提交和它改动的文件",
+        source_alt="源码模式：带语法着色的 Markdown，旁边是提交列表和终端"),
     "zh-Hant": dict(dir="zh-hant/", html_lang="zh-Hant", og_locale="zh_TW", name="繁體中文"),
     "ja": dict(dir="ja/", html_lang="ja", og_locale="ja_JP", name="日本語"),
     "ko": dict(dir="ko/", html_lang="ko", og_locale="ko_KR", name="한국어"),
@@ -61,23 +67,13 @@ PAGES = {
 import os
 if os.environ.get("NIB_SITE_ONLY"):
     PAGES = {k: v for k, v in PAGES.items() if k in os.environ["NIB_SITE_ONLY"].split(",")}
-# 截图：中文两种页面用中文界面截图，其余用英文
-SHOTS = {
-    "en": dict(shot=("en-read.png", "Nib showing a rendered Markdown cheat sheet, with the workspace sidebar, tabs and git change dots"),
-               edit=("en-edit.png", "Nib in edit mode, dark theme: the current line shows its # and the margin marks heading levels"),
-               search=("en-search.png", "Nib searching every Markdown file in the workspace")),
-    "zh": dict(shot=("zh-read.png", "Nib 打开一份排好版的 Markdown 速查，左侧是工作区与 git 改动圆点"),
-               edit=("zh-edit.png", "Nib 编辑模式（深色）：当前行露出 #，左侧标出标题层级"),
-               search=("zh-search.png", "Nib 搜索工作区里的全部 Markdown")),
-}
+# 截图：所有语言都用这三张英文界面截图（1600×1000）；说明文字（alt）英文、简中写在上面，其余六种在 __meta__ 里
+SHOTS = dict(tiled="en-tiled.png", commits="en-commits.png", source="en-source.png")
 for lang, page in PAGES.items():
     if "title" not in page:
         meta = json.loads((HERE / "i18n" / f"{lang}.json").read_text())["__meta__"]
         page.update(meta)
-    shots = SHOTS["zh" if lang in ("zh", "zh-Hant") else "en"]
-    page["shot"], page["shot_alt"] = shots["shot"]
-    page["edit_shot"], page["edit_shot_alt"] = shots["edit"]
-    page["search_shot"], page["search_shot_alt"] = shots["search"]
+    page["shot"] = SHOTS["tiled"]
     page["url"] = SITE + page["dir"]
     page["out"] = ROOT / "docs" / page["dir"] / "index.html"
     page["base"] = "../" if page["dir"] else ""
@@ -134,14 +130,15 @@ def head(lang, page, faq):
         "name": "Nib",
         "description": page["app_description"],
         "applicationCategory": "DeveloperApplication",
-        "applicationSubCategory": "Markdown editor",
-        "operatingSystem": "macOS 15 or later",
+        "applicationSubCategory": "Markdown editor and terminal",
+        "operatingSystem": "macOS 15 or later (Apple silicon)",
         "softwareVersion": VERSION,
         "dateModified": TODAY.isoformat(),
         "inLanguage": page["html_lang"],
         "url": page["url"],
         "downloadUrl": DOWNLOAD,
         "fileFormat": ["text/markdown"],
+        "processorRequirements": "Apple silicon (arm64)",
         "screenshot": SITE + "images/" + page["shot"],
         "image": SITE + "images/icon.png",
         "license": "https://www.gnu.org/licenses/gpl-3.0.html",
@@ -178,7 +175,7 @@ def head(lang, page, faq):
         f'<meta property="og:image" content="{SITE}images/og.png">',
         '<meta property="og:image:width" content="1200">',
         '<meta property="og:image:height" content="630">',
-        '<meta property="og:image:alt" content="Nib showing a rendered Markdown document">',
+        '<meta property="og:image:alt" content="Nib with a rendered Markdown document and a terminal side by side">',
         f'<meta property="og:locale" content="{page["og_locale"]}">',
         *locales,
         '<meta name="twitter:card" content="summary_large_image">',
@@ -208,12 +205,12 @@ def main():
                .replace("{{HTML_LANG}}", page["html_lang"])
                .replace("{{BASE}}", page["base"])
                .replace("{{LANG_TOGGLE}}", language_menu(lang))
-               .replace("{{SHOT}}", page["shot"])
-               .replace("{{SHOT_ALT}}", html.escape(page["shot_alt"], quote=True))
-               .replace("{{EDIT_SHOT}}", page["edit_shot"])
-               .replace("{{EDIT_SHOT_ALT}}", html.escape(page["edit_shot_alt"], quote=True))
-               .replace("{{SEARCH_SHOT}}", page["search_shot"])
-               .replace("{{SEARCH_SHOT_ALT}}", html.escape(page["search_shot_alt"], quote=True))
+               .replace("{{TILED_SHOT}}", SHOTS["tiled"])
+               .replace("{{TILED_SHOT_ALT}}", html.escape(page["tiled_alt"], quote=True))
+               .replace("{{COMMITS_SHOT}}", SHOTS["commits"])
+               .replace("{{COMMITS_SHOT_ALT}}", html.escape(page["commits_alt"], quote=True))
+               .replace("{{SOURCE_SHOT}}", SHOTS["source"])
+               .replace("{{SOURCE_SHOT_ALT}}", html.escape(page["source_alt"], quote=True))
                .replace("{{VERSION}}", VERSION)
                .replace("{{UPDATED}}", TODAY.isoformat())
                .replace("{{UPDATED_L}}", page["updated"]))

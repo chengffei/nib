@@ -118,7 +118,18 @@ private struct CommitRow: View {
     static let laneWidth: CGFloat = 12
     static let height: CGFloat = 22
 
+    /// A plain button, not a tap gesture: VoiceOver and other accessibility clients can open it too.
     var body: some View {
+        Button(action: toggle) { row }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 4)
+            .onHover { hovering = $0 }
+            // The system tooltip: author, when, and the message without trailers, as the Otty page's hover card had.
+            .help(tooltip)
+            .accessibilityAddTraits(isOpen ? [.isSelected] : [])
+    }
+
+    private var row: some View {
         HStack(spacing: 4) {
             if let lanes {
                 LaneGraph(lanes: lanes, sha: commit.sha, isHead: isHead)
@@ -128,8 +139,11 @@ private struct CommitRow: View {
                 .font(.system(size: 12, weight: isHead ? .semibold : .regular))
                 .lineLimit(1)
                 .truncationMode(.tail)
-                .layoutPriority(1)
-            ForEach(Array(GitLog.labels(commit.refs).enumerated()), id: \.offset) { _, ref in RefPill(ref: ref) }
+            // Labels keep their size and the subject gives way: squeezed, a label shrank to an unreadable dot (12-09).
+            // At most two in the row; the rest are in the commit's details.
+            ForEach(Array(GitLog.labels(commit.refs).prefix(2).enumerated()), id: \.offset) { _, ref in
+                RefPill(ref: ref).fixedSize().layoutPriority(1)
+            }
             Spacer(minLength: 0)
         }
         .padding(.leading, 6)
@@ -137,14 +151,7 @@ private struct CommitRow: View {
         .frame(height: Self.height)
         .background(RoundedRectangle(cornerRadius: 5, style: .continuous)
             .fill(isOpen ? Color.accentColor.opacity(0.14) : Color.primary.opacity(hovering ? 0.05 : 0)))
-        .padding(.horizontal, 4)
         .contentShape(Rectangle())
-        .onHover { hovering = $0 }
-        .onTapGesture(perform: toggle)
-        // The system tooltip: author, when, and the message without trailers, as the Otty page's hover card had.
-        .help(tooltip)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
     }
 
     private var tooltip: String {
@@ -315,6 +322,7 @@ private struct FileChangeRow: View {
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .onTapGesture { history.open(change, in: sha) }
+        .accessibilityAction { history.open(change, in: sha) }
         .help(change.from.map { "\($0) → \(change.path)" } ?? change.path)
     }
 

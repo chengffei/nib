@@ -305,7 +305,8 @@ function makeState(doc) {
         ...searchKeymap,
         ...historyKeymap,
         ...listIndentKeymap,
-        ...defaultKeymap,
+        // ⌘/ is the shell's Source Mode: CodeMirror's own binding (toggle comment) took it in edit mode and wrapped the line in <!-- -->.
+        ...defaultKeymap.filter((binding) => binding.key !== 'Mod-/'),
       ]),
       EditorView.domEventHandlers({
         mousedown(event) {

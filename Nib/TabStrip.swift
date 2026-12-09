@@ -307,7 +307,7 @@ final class TabStripModel: ObservableObject {
         pendingRename?.cancel()
         pendingRename = nil
         guard let target = windows[id], let window else { return }
-        let clicks = NSApp.currentEvent?.clickCount ?? 1
+        let clicks = NSApp.currentEvent.clickCountIfMouse
         NibApp.log("tab click count=\(clicks) selected=\(target === window)")
         guard target === window else {
             if clicks == 1 { select(id) }
@@ -693,8 +693,9 @@ private struct TabButton: View {
                 .padding(.trailing, 4)
             }
             if renaming {
-                RenameField(initial: tab.title, finish: finish)
-                    .padding(.horizontal, 22)
+                // Same font and margins as the label, so the name stays where it was.
+                RenameField(initial: tab.title, font: .systemFont(ofSize: 12, weight: .medium), finish: finish)
+                    .padding(.horizontal, max(min(24, width * 0.2) - RenameField.padding, 18))
             } else {
             Text(tab.title)
                 .font(.system(size: 12, weight: tab.selected ? .medium : .regular))
@@ -744,7 +745,8 @@ private struct DocumentTitle: View {
         HStack(spacing: 5) {
             Image(nsImage: icon).resizable().frame(width: 15, height: 15)
             if renaming {
-                RenameField(initial: tab.title, finish: finish).frame(width: 220)
+                RenameField(initial: tab.title, font: .systemFont(ofSize: 13, weight: .semibold), finish: finish, hugging: 360)
+                    .padding(.horizontal, -RenameField.padding - 2)
             } else {
             Text(tab.title)
                 .font(.system(size: 13, weight: .semibold))

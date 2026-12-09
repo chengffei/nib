@@ -329,7 +329,7 @@ private struct BarButton: View {
     }
 }
 
-/// One terminal tab. Click selects, double-click renames, the close button appears on hover (as in Safari and Finder tabs);
+/// One terminal tab. Click selects; clicking the selected tab and waiting renames it, as in Finder (TerminalStore.click); the close button appears on hover (as in Safari and Finder tabs);
 /// the context menu holds rename and close. What Claude Code is doing in each tab is in the inbox (InboxButton).
 private struct TerminalTabItem: View {
     let session: TerminalSession
@@ -338,8 +338,6 @@ private struct TerminalTabItem: View {
     let canClose: Bool
     @ObservedObject private var store = TerminalStore.shared
     @State private var hovering = false
-    @State private var draft = ""
-    @FocusState private var fieldFocused: Bool
 
     var body: some View {
         let renaming = store.renaming == session.id
@@ -349,14 +347,12 @@ private struct TerminalTabItem: View {
                 WorkingArc().frame(width: 12, height: 12)
             }
             if renaming {
-                TextField("", text: $draft)
-                    .textFieldStyle(.plain)
-                    .focused($fieldFocused)
-                    .frame(width: 110)
-                    .onSubmit(commit)
-                    .onExitCommand { store.renaming = nil }
-                    .onChange(of: fieldFocused) { if !fieldFocused, store.renaming == session.id { commit() } }
-                    .onAppear { draft = session.displayName; fieldFocused = true }
+                RenameField(initial: session.displayName, font: .systemFont(ofSize: 12), alignment: .leading,
+                            selectsBaseName: false) { name in
+                    if let name { store.rename(session, to: name) }
+                    store.renaming = nil
+                    if let window { window.makeFirstResponder(session.view) }
+                }
             } else {
                 Text(verbatim: session.displayName).lineLimit(1).truncationMode(.tail)
             }
@@ -371,7 +367,8 @@ private struct TerminalTabItem: View {
                 .accessibilityLabel(Text("Close Tab"))
             }
         }
-        .padding(.leading, 10)
+        // Renaming: the edit box starts a little left of the label so the text inside stays where it was.
+        .padding(.leading, renaming ? 10 - RenameField.padding - 2 : 10)
         .padding(.trailing, canClose ? 4 : 10)
         .frame(height: 24)
         .frame(maxWidth: .infinity)
@@ -380,8 +377,8 @@ private struct TerminalTabItem: View {
         .foregroundStyle(selected ? .primary : .secondary)
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
-        .onTapGesture(count: 2) { store.renaming = session.id }
-        .onTapGesture { store.select(session, in: window) }
+        // One gesture, the click count read from the event: a separate double-click gesture would delay every single click.
+        .onTapGesture { store.click(session, in: window) }
         .contextMenu {
             Button("Rename Tab…") { store.renaming = session.id }
             Divider()
@@ -394,11 +391,6 @@ private struct TerminalTabItem: View {
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
 
-    private func commit() {
-        store.rename(session, to: draft)
-        store.renaming = nil
-        if let window { window.makeFirstResponder(session.view) }
-    }
 }
 
 extension TerminalPosition {

@@ -238,6 +238,17 @@ struct EditorView: NSViewRepresentable {
                                     }
                                 }
                             }
+                            // NIB_RENAME=terminal|document: click the selected terminal tab (as a single click does) or start renaming the document tab.
+                            if let target = ProcessInfo.processInfo.environment["NIB_RENAME"] {
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                                    if target == "terminal", let session = TerminalStore.shared.selected(in: window) {
+                                        TerminalStore.shared.click(session, in: window)
+                                    } else {
+                                        TerminalStore.shared.hide(window)
+                                        WindowTabs.shared.renaming = window
+                                    }
+                                }
+                            }
                             // NIB_TABS=n: n terminal tabs in all, to look at the tab bar.
                             for _ in 1..<max(1, Int(ProcessInfo.processInfo.environment["NIB_TABS"] ?? "") ?? 1) { TerminalStore.shared.newTab(in: window) }
                         }

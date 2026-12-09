@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Rename a file from its tab: double-click the tab or right-click "Rename…".
+/// Rename a file from its tab: click the selected tab's name and wait (as in Finder), or right-click "Rename…".
 /// A saved document is renamed in place (via NSDocument.move, so file coordination, recents and the window title all update);
 /// an unsaved "Untitled" has no file to rename, so a save panel is presented with the new name.
 @MainActor
@@ -39,66 +39,127 @@ enum DocumentRename {
     }
 }
 
-/// Rename text field: focuses as soon as it appears and selects the part without the extension (like Finder). Return confirms; Esc or clicking elsewhere abandons.
-struct RenameField: NSViewRepresentable {
+/// In-place rename, as in Finder (12-09): the name turns into an edit box at the same place and in the same font, a white
+/// box with an accent outline hugging the text and growing as you type; the name is selected (a document's without its
+/// extension). Return or clicking elsewhere keeps the new name; Esc puts the old one back.
+struct RenameField: View {
     let initial: String
+    var font: NSFont = .systemFont(ofSize: 12, weight: .medium)
+    var alignment: Alignment = .center
+    /// Select the name without its extension (files); otherwise all of it.
+    var selectsBaseName = true
     let finish: (String?) -> Void
+    @State private var text: String?
 
-    func makeCoordinator() -> Coordinator { Coordinator(finish: finish) }
+    /// Inner padding of the box: the text inside sits where the label was, the box reaches a little past it.
+    static let padding: CGFloat = 4
 
-    func makeNSView(context: Context) -> NSTextField {
-        let field = NSTextField(string: initial)
-        field.isBordered = false
-        field.drawsBackground = false
-        field.focusRingType = .none
-        field.alignment = .center
-        field.font = .systemFont(ofSize: 12, weight: .medium)
-        field.lineBreakMode = .byTruncatingMiddle
-        field.cell?.isScrollable = true
-        field.delegate = context.coordinator
-        // The second click of a double-click lands on the just-appeared text field on release and turns the selection into a caret; wait for it to pass, then select.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-            // Every window in the same group has a tab strip; only the one on screen takes over the keyboard.
-            guard let window = field.window, window.isVisible, window.makeFirstResponder(field) else { return }
-            context.coordinator.focused = true
-            let base = (initial as NSString).deletingPathExtension
-            field.currentEditor()?.selectedRange = NSRange(location: 0, length: (base as NSString).length)
+    /// Take only the box's own width (up to this), instead of filling the space offered: for a title centred with its icon.
+    var hugging: CGFloat? = nil
+
+    var body: some View {
+        let measured = max(40, ceil(((text ?? initial) as NSString).size(withAttributes: [.font: font]).width) + 6 + Self.padding * 2)
+        if let hugging {
+            box.frame(width: min(hugging, measured), height: font.pointSize + 8)
+        } else {
+            GeometryReader { geometry in
+                box.frame(width: min(geometry.size.width, measured), height: font.pointSize + 8)
+                    .frame(width: geometry.size.width, height: geometry.size.height, alignment: alignment)
+            }
         }
-        return field
     }
 
-    func updateNSView(_ field: NSTextField, context: Context) {
-        context.coordinator.finish = finish
+    private var box: some View {
+        Editor(initial: initial, font: font, selectsBaseName: selectsBaseName, finish: finish) { text = $0 }
+            .padding(.horizontal, Self.padding)
+            .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color(nsColor: .textBackgroundColor)))
+            .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(Color.accentColor.opacity(0.7), lineWidth: 1.5))
     }
 
-    @MainActor
-    final class Coordinator: NSObject, NSTextFieldDelegate {
-        var finish: (String?) -> Void
-        var focused = false
-        private var done = false
+    private struct Editor: NSViewRepresentable {
+        let initial: String
+        let font: NSFont
+        let selectsBaseName: Bool
+        let finish: (String?) -> Void
+        let changed: (String) -> Void
 
-        init(finish: @escaping (String?) -> Void) { self.finish = finish }
+        func makeCoordinator() -> Coordinator { Coordinator(initial: initial, finish: finish, changed: changed) }
 
-        func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
-            if selector == #selector(NSResponder.insertNewline(_:)) {
-                end(control.stringValue)
-                return true
+        func makeNSView(context: Context) -> NSTextField {
+            let field = NSTextField(string: initial)
+            field.isBordered = false
+            field.drawsBackground = false
+            field.focusRingType = .none
+            field.font = font
+            field.lineBreakMode = .byClipping
+            field.cell?.isScrollable = true
+            field.delegate = context.coordinator
+            // Rename starts a double-click interval after the click (or from a menu), so no click is still on its way: take the keyboard on the next turn of the run loop.
+            DispatchQueue.main.async {
+                // Every window in the same group has a tab strip; only the one on screen takes over the keyboard.
+                guard let window = field.window, window.isVisible, window.makeFirstResponder(field) else { return }
+                context.coordinator.focused = true
+                let name = selectsBaseName ? (initial as NSString).deletingPathExtension : initial
+                field.currentEditor()?.selectedRange = NSRange(location: 0, length: (name as NSString).length)
             }
-            if selector == #selector(NSResponder.cancelOperation(_:)) {
-                end(nil)
-                return true
-            }
-            return false
+            return field
         }
 
-        /// Focus lost by clicking elsewhere: abandon, do not rename silently.
-        func controlTextDidEndEditing(_ obj: Notification) { if focused { end(nil) } }
-
-        private func end(_ value: String?) {
-            guard focused, !done else { return }
-            done = true
-            let finish = finish
-            DispatchQueue.main.async { MainActor.assumeIsolated { finish(value) } }
+        func updateNSView(_ field: NSTextField, context: Context) {
+            context.coordinator.finish = finish
         }
+
+        @MainActor
+        final class Coordinator: NSObject, NSTextFieldDelegate {
+            let initial: String
+            var finish: (String?) -> Void
+            let changed: (String) -> Void
+            var focused = false
+            private var done = false
+
+            init(initial: String, finish: @escaping (String?) -> Void, changed: @escaping (String) -> Void) {
+                self.initial = initial
+                self.finish = finish
+                self.changed = changed
+            }
+
+            func controlTextDidChange(_ obj: Notification) {
+                if let field = obj.object as? NSTextField { changed(field.stringValue) }
+            }
+
+            func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+                if selector == #selector(NSResponder.insertNewline(_:)) {
+                    end(control.stringValue)
+                    return true
+                }
+                if selector == #selector(NSResponder.cancelOperation(_:)) {
+                    end(nil)
+                    return true
+                }
+                return false
+            }
+
+            /// Clicking elsewhere keeps the new name, as in Finder.
+            func controlTextDidEndEditing(_ obj: Notification) {
+                if focused, let field = obj.object as? NSTextField { end(field.stringValue) }
+            }
+
+            private func end(_ value: String?) {
+                guard focused, !done else { return }
+                // Unchanged is no rename (an untitled document would otherwise ask where to save).
+                let value = value == initial ? nil : value
+                done = true
+                let finish = finish
+                DispatchQueue.main.async { MainActor.assumeIsolated { finish(value) } }
+            }
+        }
+    }
+}
+
+extension Optional where Wrapped == NSEvent {
+    /// The click count of a mouse event, else 1 (clickCount raises on other events, e.g. when called from a menu or a script).
+    var clickCountIfMouse: Int {
+        guard let event = self, [.leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp].contains(event.type) else { return 1 }
+        return event.clickCount
     }
 }

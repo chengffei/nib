@@ -140,6 +140,7 @@ final class TerminalStore: ObservableObject {
     var quitting = false
 
     private init() {
+        watchKeyWindows()
         NotificationCenter.default.addObserver(forName: WindowTabs.groupClosed, object: nil, queue: .main) { note in
             guard let id = note.object as? ObjectIdentifier else { return }
             let frame = note.userInfo?["frame"] as? NSRect
@@ -262,6 +263,40 @@ final class TerminalStore: ObservableObject {
         guard let id = Self.owner(of: window), let tabs = owners[id], tabs.sessions.count > 1 else { return }
         let count = tabs.sessions.count
         select(tabs.sessions[(tabs.selected + offset + count) % count], in: window)
+    }
+
+    private var pendingRename: DispatchWorkItem?
+    private var keySince: [ObjectIdentifier: Date] = [:]
+
+    /// A click on a terminal tab, as Finder treats a click on a file name: an unselected tab is selected; the selected one,
+    /// clicked once in a window that was already in front, turns into a rename box after a double-click interval with no
+    /// second click. A double-click, another click, or the window going to the back cancels it.
+    func click(_ session: TerminalSession, in window: NSWindow?) {
+        pendingRename?.cancel()
+        pendingRename = nil
+        guard let window else { return }
+        let clicks = NSApp.currentEvent.clickCountIfMouse
+        guard session === selected(in: window) else {
+            if clicks == 1 { select(session, in: window) }
+            return
+        }
+        window.makeFirstResponder(session.view)
+        let since = keySince[ObjectIdentifier(window)] ?? .distantPast
+        guard clicks == 1, renaming == nil, window.isKeyWindow, Date().timeIntervalSince(since) > 0.3 else { return }
+        let work = DispatchWorkItem { [weak self, weak session, weak window] in
+            guard let self, let session, let window, window.isKeyWindow else { return }
+            self.renaming = session.id
+        }
+        pendingRename = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + NSEvent.doubleClickInterval, execute: work)
+    }
+
+    /// When each window last came to the front: the click that brings it there does not rename.
+    private func watchKeyWindows() {
+        NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { note in
+            guard let window = note.object as? NSWindow else { return }
+            MainActor.assumeIsolated { TerminalStore.shared.keySince[ObjectIdentifier(window)] = Date() }
+        }
     }
 
     func rename(_ session: TerminalSession, to name: String) {

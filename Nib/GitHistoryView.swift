@@ -1,0 +1,389 @@
+import SwiftUI
+
+/// The sidebar's Commits view: the history of the document's repository as a graph, newest first. Click a commit to see
+/// its files and details in place; click a file to open it, Diff to see what the commit changed in it. Read-only.
+/// Brought over from the git-graph page Felix used in Otty (12-09), as native views.
+struct GitHistoryView: View {
+    let documentURL: URL?
+    @ObservedObject private var settings = AppSettings.shared
+    @State private var repositories: [URL] = []
+    @State private var chosen: URL?
+    @State private var documentRepo: URL?
+
+    private var repo: URL? { chosen ?? documentRepo ?? repositories.first }
+
+    var body: some View {
+        Group {
+            if let repo {
+                GitHistoryList(history: GitHistory.of(repo), repositories: repositories) { chosen = $0 }
+                    .id(repo)
+            } else {
+                VStack(spacing: 8) {
+                    Image(systemName: "clock.arrow.circlepath").font(.system(size: 22, weight: .light)).foregroundStyle(.tertiary)
+                    Text("No git repository in the workspace").font(.system(size: 12)).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .task(id: documentURL) { await locate() }
+        .task(id: settings.workspaceFolders) { await locate() }
+    }
+
+    private func locate() async {
+        let document = documentURL, workspace = settings.workspaceFolders
+        let (found, all) = await Task.detached {
+            (GitHistory.repository(for: document, workspace: workspace), GitHistory.repositories(in: workspace))
+        }.value
+        documentRepo = found
+        repositories = all
+        // A repository picked by hand gives way when the document moves to another repository.
+        if let chosen, chosen != found, documentURL != nil { self.chosen = nil }
+    }
+}
+
+private struct GitHistoryList: View {
+    @ObservedObject var history: GitHistory
+    let repositories: [URL]
+    let choose: (URL) -> Void
+    @State private var open: String?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(history.commits.enumerated()), id: \.element.id) { index, commit in
+                        CommitRow(commit: commit, lanes: index < history.lanes.count ? history.lanes[index] : nil,
+                                  isHead: commit.sha == history.head, isOpen: open == commit.sha) {
+                            open = open == commit.sha ? nil : commit.sha
+                            if open != nil { history.loadDetail(commit.sha) }
+                        }
+                        if open == commit.sha {
+                            CommitDetailView(history: history, commit: commit,
+                                             indent: CGFloat((index < history.lanes.count ? history.lanes[index].width : 1)) * CommitRow.laneWidth + 14)
+                        }
+                        if index == history.commits.count - 1, !history.reachedEnd {
+                            Color.clear.frame(height: 1).onAppear { history.loadMore() }
+                        }
+                    }
+                }
+                .padding(.bottom, 8)
+            }
+            .floatingScrollbar()
+        }
+        .onAppear { history.activate() }
+    }
+
+    private var header: some View {
+        HStack(spacing: 4) {
+            Menu {
+                ForEach(repositories, id: \.self) { repo in
+                    Button(repo.lastPathComponent) { choose(repo) }
+                }
+            } label: {
+                Text(verbatim: history.repo.lastPathComponent).fontWeight(.semibold).lineLimit(1)
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .disabled(repositories.count < 2)
+            if !history.branch.isEmpty {
+                Text(verbatim: "· \(history.branch)").foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            if history.loading { ProgressView().controlSize(.mini) }
+            Button { history.reload() } label: {
+                Image(systemName: "arrow.clockwise").frame(width: 20, height: 20).contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .help("Refresh")
+            .accessibilityLabel(Text("Refresh"))
+        }
+        .font(.system(size: 12))
+        .padding(.horizontal, 12)
+        .frame(height: 28)
+    }
+}
+
+/// Lane colours: the system's own, so they follow light and dark.
+private let laneColors: [Color] = [.accentColor, .purple, .orange, .green, .pink, .teal]
+
+private struct CommitRow: View {
+    let commit: GitLog.Commit
+    let lanes: GitLog.Lanes?
+    let isHead: Bool
+    let isOpen: Bool
+    let toggle: () -> Void
+    @State private var hovering = false
+
+    static let laneWidth: CGFloat = 12
+    static let height: CGFloat = 22
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if let lanes {
+                LaneGraph(lanes: lanes, sha: commit.sha, isHead: isHead)
+                    .frame(width: CGFloat(lanes.width) * Self.laneWidth + 6, height: Self.height)
+            }
+            Text(verbatim: commit.subject)
+                .font(.system(size: 12, weight: isHead ? .semibold : .regular))
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .layoutPriority(1)
+            ForEach(Array(GitLog.labels(commit.refs).enumerated()), id: \.offset) { _, ref in RefPill(ref: ref) }
+            Spacer(minLength: 0)
+        }
+        .padding(.leading, 6)
+        .padding(.trailing, 8)
+        .frame(height: Self.height)
+        .background(RoundedRectangle(cornerRadius: 5, style: .continuous)
+            .fill(isOpen ? Color.accentColor.opacity(0.14) : Color.primary.opacity(hovering ? 0.05 : 0)))
+        .padding(.horizontal, 4)
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+        .onTapGesture(perform: toggle)
+        // The system tooltip: author, when, and the message without trailers, as the Otty page's hover card had.
+        .help(tooltip)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private var tooltip: String {
+        let when = commit.time.formatted(date: .abbreviated, time: .shortened)
+        let body = commit.bodyWithoutTrailers
+        return "\(commit.author) · \(when)\n\n\(commit.subject)" + (body.isEmpty ? "" : "\n\n\(body)")
+    }
+}
+
+/// One row of the commit graph: lanes from above curve into the dot when they wait for this commit, lanes below leave it
+/// for its parents. A hollow dot marks HEAD.
+private struct LaneGraph: View {
+    let lanes: GitLog.Lanes
+    let sha: String
+    let isHead: Bool
+
+    var body: some View {
+        Canvas { context, size in
+            let mid = size.height / 2
+            func x(_ lane: Int) -> CGFloat { CGFloat(lane) * CommitRow.laneWidth + 8 }
+            for (lane, waiting) in lanes.before.enumerated() where waiting != nil {
+                let to = waiting == sha ? x(lanes.column) : x(lane)
+                var path = Path()
+                path.move(to: CGPoint(x: x(lane), y: 0))
+                path.addCurve(to: CGPoint(x: to, y: mid), control1: CGPoint(x: x(lane), y: mid), control2: CGPoint(x: to, y: 0))
+                context.stroke(path, with: .color(laneColors[lane % laneColors.count]), lineWidth: 1.5)
+            }
+            for (lane, waiting) in lanes.after.enumerated() where waiting != nil {
+                let from = lanes.merges.contains(lane) || lane == lanes.column ? x(lanes.column) : x(lane)
+                var path = Path()
+                path.move(to: CGPoint(x: from, y: mid))
+                path.addCurve(to: CGPoint(x: x(lane), y: size.height), control1: CGPoint(x: from, y: size.height), control2: CGPoint(x: x(lane), y: mid))
+                context.stroke(path, with: .color(laneColors[lane % laneColors.count]), lineWidth: 1.5)
+            }
+            let color = laneColors[lanes.column % laneColors.count]
+            let center = CGPoint(x: x(lanes.column), y: mid)
+            if isHead {
+                let ring = Path(ellipseIn: CGRect(x: center.x - 4.5, y: center.y - 4.5, width: 9, height: 9))
+                context.fill(ring, with: .color(Color(nsColor: .textBackgroundColor)))
+                context.stroke(ring, with: .color(color), lineWidth: 2)
+            } else {
+                context.fill(Path(ellipseIn: CGRect(x: center.x - 3.5, y: center.y - 3.5, width: 7, height: 7)), with: .color(color))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+private struct RefPill: View {
+    let ref: GitLog.Ref
+    var body: some View {
+        Text(verbatim: ref.name)
+            .font(.system(size: 10.5, weight: .medium))
+            .lineLimit(1)
+            .padding(.horizontal, 6)
+            .frame(height: 16)
+            .foregroundStyle(.white)
+            .background(Capsule().fill(color))
+            .help(ref.name)
+    }
+
+    private var color: Color {
+        switch ref.kind {
+        case .local: .accentColor
+        case .remote: .purple
+        case .tag: .gray
+        }
+    }
+}
+
+private struct CommitDetailView: View {
+    @ObservedObject var history: GitHistory
+    let commit: GitLog.Commit
+    let indent: CGFloat
+    @State private var copied = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let detail = history.details[commit.sha] {
+                HStack(spacing: 6) {
+                    Text("Changed Files").font(.system(size: 11, weight: .semibold))
+                    Text(verbatim: "\(detail.files.count)").font(.system(size: 11)).foregroundStyle(.secondary)
+                }
+                .padding(.top, 4)
+                ForEach(detail.files) { change in
+                    FileChangeRow(history: history, change: change, sha: commit.sha)
+                }
+                if detail.files.isEmpty { Text("No file changes").font(.system(size: 11)).foregroundStyle(.secondary) }
+                Text("Commit Details").font(.system(size: 11, weight: .semibold)).padding(.top, 8)
+                info(detail)
+            } else {
+                ProgressView().controlSize(.small).padding(.vertical, 6)
+            }
+        }
+        .padding(.leading, indent)
+        .padding(.trailing, 10)
+        .padding(.bottom, 8)
+    }
+
+    private func info(_ detail: GitHistory.Detail) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 4) {
+                Text(verbatim: commit.author).fontWeight(.semibold)
+                Text(verbatim: "· \(commit.time.formatted(.relative(presentation: .named)))").foregroundStyle(.secondary)
+            }
+            .help(commit.time.formatted(date: .complete, time: .standard))
+            Text(verbatim: commit.body.isEmpty ? commit.subject : "\(commit.subject)\n\n\(commit.body)")
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+            if !detail.stat.isEmpty {
+                Text(verbatim: detail.stat).foregroundStyle(.secondary)
+            }
+            let labels = GitLog.labels(commit.refs)
+            if !labels.isEmpty {
+                HStack(spacing: 4) { ForEach(Array(labels.enumerated()), id: \.offset) { _, ref in RefPill(ref: ref) } }
+            }
+            HStack(spacing: 12) {
+                Button {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(commit.sha, forType: .string)
+                    copied = true
+                } label: {
+                    Label(copied ? String(localized: "Copied") : commit.short, systemImage: copied ? "checkmark" : "doc.on.doc")
+                }
+                .help("Copy the full SHA")
+                if let web = history.webURL {
+                    Link("Open on GitHub", destination: web.appendingPathComponent("commit").appendingPathComponent(commit.sha))
+                }
+            }
+            .buttonStyle(.link)
+        }
+        .font(.system(size: 11.5))
+        .padding(10)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.04)))
+    }
+}
+
+private struct FileChangeRow: View {
+    @ObservedObject var history: GitHistory
+    let change: GitLog.FileChange
+    let sha: String
+    @State private var hovering = false
+    @State private var showingDiff = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(verbatim: String(change.name.split(separator: ".").last ?? "").prefix(4).uppercased())
+                .font(.system(size: 8.5, weight: .medium))
+                .foregroundStyle(.secondary)
+                .frame(width: 24, height: 13)
+                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color.primary.opacity(0.15)))
+            Text(verbatim: change.name).font(.system(size: 12)).lineLimit(1).layoutPriority(1)
+            Text(verbatim: change.folder).font(.system(size: 11)).foregroundStyle(.tertiary).lineLimit(1).truncationMode(.head)
+            Spacer(minLength: 4)
+            Button("Diff") { showingDiff = true }
+                .buttonStyle(.link)
+                .font(.system(size: 11))
+                .opacity(hovering ? 1 : 0)
+                .popover(isPresented: $showingDiff, arrowEdge: .trailing) { DiffPanel(history: history, sha: sha, path: change.path) }
+            Text(verbatim: change.status)
+                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .foregroundStyle(statusColor)
+                .help(statusHelp)
+        }
+        .frame(height: 20)
+        .padding(.horizontal, 4)
+        .background(RoundedRectangle(cornerRadius: 4).fill(Color.primary.opacity(hovering ? 0.05 : 0)))
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+        .onTapGesture { history.open(change, in: sha) }
+        .help(change.from.map { "\($0) → \(change.path)" } ?? change.path)
+    }
+
+    private var statusColor: Color {
+        switch change.status {
+        case "A": .green
+        case "D": .red
+        case "R", "C": .blue
+        default: .orange
+        }
+    }
+
+    private var statusHelp: LocalizedStringKey {
+        switch change.status {
+        case "A": "Added"
+        case "D": "Deleted"
+        case "R": "Renamed"
+        case "C": "Copied"
+        default: "Modified"
+        }
+    }
+}
+
+/// What one commit changed in one file: a read-only unified diff, added lines green, removed lines red.
+private struct DiffPanel: View {
+    @ObservedObject var history: GitHistory
+    let sha: String
+    let path: String
+    @State private var lines: [Substring]?
+
+    var body: some View {
+        Group {
+            if let lines {
+                ScrollView([.vertical, .horizontal]) {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                            Text(verbatim: line.isEmpty ? " " : String(line))
+                                .font(.system(size: 11.5, design: .monospaced))
+                                .foregroundStyle(color(line))
+                                .padding(.horizontal, 10)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(background(line))
+                        }
+                    }
+                    .padding(.vertical, 8)
+                    .textSelection(.enabled)
+                }
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .frame(width: 620, height: 460)
+        .task {
+            let text = await history.diff(sha, path: path)
+            lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+        }
+    }
+
+    private func color(_ line: Substring) -> Color {
+        if line.hasPrefix("+++") || line.hasPrefix("---") || line.hasPrefix("diff ") || line.hasPrefix("index ") { return .secondary }
+        if line.hasPrefix("@@") { return .purple }
+        if line.hasPrefix("+") { return .green }
+        if line.hasPrefix("-") { return .red }
+        return .primary
+    }
+
+    private func background(_ line: Substring) -> Color {
+        if line.hasPrefix("+"), !line.hasPrefix("+++") { return Color.green.opacity(0.08) }
+        if line.hasPrefix("-"), !line.hasPrefix("---") { return Color.red.opacity(0.08) }
+        return .clear
+    }
+}

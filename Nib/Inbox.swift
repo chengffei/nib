@@ -1,0 +1,152 @@
+import SwiftUI
+
+/// The inbox: what Claude Code is doing in every terminal tab, across windows, as Otty's inbox shows it. A bell among the
+/// title-bar tools, with a count of tabs waiting for you (approval asked, or an answer finished or failed that you have not
+/// looked at); click a line to go to that tab. Fed by the Claude Code hooks (AgentStatus).
+struct InboxButton: View {
+    @ObservedObject private var store = TerminalStore.shared
+    @State private var open = false
+
+    var body: some View {
+        let count = store.inboxCount
+        TitlebarItem(active: open, help: "Inbox — what each terminal tab is doing", action: { open.toggle() }) {
+            Image(systemName: count > 0 ? "bell.badge" : "bell")
+                .font(.system(size: 13))
+                .foregroundStyle(count > 0 ? Color.accentColor : (open ? .primary : .secondary))
+                .overlay(alignment: .topTrailing) {
+                    if count > 0 {
+                        Text(verbatim: "\(count)")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 3.5)
+                            .frame(minWidth: 14, minHeight: 14)
+                            .background(Capsule().fill(Color.red))
+                            .offset(x: 9, y: -6)
+                    }
+                }
+        }
+        .accessibilityLabel(Text("Inbox"))
+        .accessibilityValue(Text(verbatim: "\(count)"))
+        .popover(isPresented: $open, arrowEdge: .bottom) {
+            InboxPanel { session in
+                open = false
+                store.reveal(session)
+            }
+        }
+    }
+}
+
+private struct InboxPanel: View {
+    @ObservedObject private var store = TerminalStore.shared
+    let go: (TerminalSession) -> Void
+
+    var body: some View {
+        let items = store.inbox
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Inbox").font(.system(size: 13, weight: .semibold)).padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 8)
+            if items.isEmpty {
+                Text("Nothing needs you right now.")
+                    .font(.system(size: 12)).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 80)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForEach(Self.sections(items), id: \.title) { section in
+                            Text(section.title).font(.system(size: 11)).foregroundStyle(.tertiary)
+                                .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 2)
+                            ForEach(section.items) { item in InboxRow(item: item) { go(item.session) } }
+                        }
+                    }
+                    .padding(.bottom, 10)
+                }
+                .floatingScrollbar()
+            }
+        }
+        .frame(width: 340)
+        .frame(maxHeight: 460)
+    }
+
+    /// Today, Yesterday, Earlier, by the last thing that happened in each tab.
+    static func sections(_ items: [TerminalStore.InboxItem]) -> [(title: String, items: [TerminalStore.InboxItem])] {
+        let calendar = Calendar.current
+        let groups: [(String, (Date) -> Bool)] = [
+            (String(localized: "Today"), { calendar.isDateInToday($0) }),
+            (String(localized: "Yesterday"), { calendar.isDateInYesterday($0) }),
+            (String(localized: "Earlier"), { _ in true }),
+        ]
+        var rest = items
+        return groups.compactMap { title, test in
+            let picked = rest.filter { test($0.state.updated) }
+            rest.removeAll { test($0.state.updated) }
+            return picked.isEmpty ? nil : (title, picked)
+        }
+    }
+}
+
+private struct InboxRow: View {
+    let item: TerminalStore.InboxItem
+    let go: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: go) {
+            HStack(alignment: .top, spacing: 10) {
+                icon.frame(width: 16, height: 16).padding(.top, 1)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(verbatim: item.session.displayName)
+                            .font(.system(size: 13, weight: item.unread ? .semibold : .regular))
+                            .lineLimit(1)
+                        Text(verbatim: (item.session.workingDirectory as NSString).lastPathComponent)
+                            .font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    Text(verbatim: line).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(2)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(hovering ? 0.06 : 0)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 6)
+        .onHover { hovering = $0 }
+        .help(item.state.updated.formatted(date: .abbreviated, time: .shortened))
+    }
+
+    @ViewBuilder private var icon: some View {
+        switch item.state.phase {
+        case .working:
+            ProgressView().controlSize(.small).scaleEffect(0.7)
+        case .needsApproval:
+            Image(systemName: "hand.raised.fill").foregroundStyle(.orange)
+        case .failed:
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
+        case .finished where item.state.backgroundTasks > 0:
+            ProgressView().controlSize(.small).scaleEffect(0.7)
+        case .finished:
+            Image(systemName: item.unread ? "circle.fill" : "checkmark.circle")
+                .font(.system(size: item.unread ? 8 : 13))
+                .foregroundStyle(item.unread ? Color.accentColor : Color.secondary)
+        case .waiting:
+            Image(systemName: "circle").font(.system(size: 11)).foregroundStyle(.tertiary)
+        }
+    }
+
+    /// What happened last, in a few words.
+    private var line: String {
+        let state = item.state
+        if !state.alive { return String(localized: "Session ended") }
+        switch state.phase {
+        case .needsApproval:
+            return state.approval.map { String(format: String(localized: "Waiting for your approval: %@"), $0) } ?? String(localized: "Waiting for your approval")
+        case .working: return String(localized: "Working")
+        case .failed: return String(localized: "Finished with an error")
+        case .finished where state.backgroundTasks > 0:
+            return String(format: String(localized: "%lld background tasks running"), state.backgroundTasks)
+        case .finished: return item.unread ? String(localized: "Finished — not read yet") : String(localized: "Finished")
+        case .waiting: return String(localized: "Waiting for your input")
+        }
+    }
+}

@@ -34,5 +34,24 @@ check(sizes.count == 1, "remote and missing images skipped")
 check(ImageSizes.resolve("../x.png", base: "/a/b") == "/a/x.png", "relative paths normalised")
 try? FileManager.default.removeItem(at: tmp)
 
+
+// GitLog
+let us = GitLog.unitSeparator, rs = GitLog.recordSeparator
+let raw = ["c3\(us)c3s\(us)Ann\(us)1700000000\(us)HEAD -> main, origin/main, tag: v1\(us)c2 m1\(us)Merge\(us)line\nCo-Authored-By: X <x@y>\(rs)",
+           "c2\(us)c2s\(us)Bo\(us)1600000000\(us)\(us)c1\(us)Two\(us)\(rs)",
+           "m1\(us)m1s\(us)Cy\(us)1600000000\(us)origin/HEAD\(us)c1\(us)Side\(us)\(rs)",
+           "c1\(us)c1s\(us)Di\(us)1500000000\(us)\(us)\(us)Root\(us)\(rs)"].joined(separator: "\n")
+let commits = GitLog.parse(raw)
+check(commits.count == 4 && commits[0].parents == ["c2", "m1"], "log parsed with parents")
+check(commits[0].bodyWithoutTrailers == "line", "trailers left out of the summary")
+check(GitLog.labels(commits[0].refs) == [GitLog.Ref(name: "main", kind: .local), GitLog.Ref(name: "origin/main", kind: .remote), GitLog.Ref(name: "v1", kind: .tag)], "labels")
+check(GitLog.labels(commits[2].refs).isEmpty, "remote HEAD pointer hidden")
+let lanes = GitLog.lanes(commits)
+check(lanes[0].column == 0 && lanes[0].merges == [1], "merge opens a lane for its second parent")
+check(lanes[1].column == 0 && lanes[2].column == 1 && lanes[3].column == 0, "first parent keeps the lane, side branch in its own")
+check(GitLog.parseNameStatus("M\ta.md\nR100\told.md\tnew.md\n") == [GitLog.FileChange(status: "M", path: "a.md", from: nil), GitLog.FileChange(status: "R", path: "new.md", from: "old.md")], "name-status with renames")
+check(GitLog.webURL(remote: "git@github-personal:chengffei/nib.git")?.absoluteString == "https://github.com/chengffei/nib", "ssh alias remote")
+check(GitLog.webURL(remote: "https://github.com/a/b.git")?.absoluteString == "https://github.com/a/b", "https remote")
+
 print(failures == 0 ? "unit checks passed" : "\(failures) failed")
 exit(failures == 0 ? 0 : 1)

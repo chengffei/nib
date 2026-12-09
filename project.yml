@@ -4,6 +4,9 @@ options:
   deploymentTarget:
     macOS: "15.0"
   createIntermediateGroups: true
+packages:
+  GhosttyTerminal:
+    path: Packages/GhosttyTerminal
 targets:
   Nib:
     type: application
@@ -17,6 +20,8 @@ targets:
       - path: Nib/Resources/docs
         type: folder
         buildPhase: resources
+    dependencies:
+      - package: GhosttyTerminal
     entitlements:
       path: Nib/Nib.entitlements
       properties:

@@ -19,7 +19,11 @@ for f in json.load(open(meta))['inputs']:
     m = re.match(r'node_modules/((?:@[^/]+/)?[^/]+)', f)
     if m: pkgs.add(m.group(1))
 
-out = ['# Third-Party Notices', '', 'Nib bundles the following open-source packages into `Nib/Editor/editor.js` and `Nib/Editor/mermaid.min.js`.', '']
+out = ['# Third-Party Notices', '',
+       'The terminal drawer is [Packages/GhosttyTerminal](Packages/GhosttyTerminal), a fork of oesoll/GhosttyTerminal (MIT) on libghostty (MIT). '
+       'Its licence is in [Packages/GhosttyTerminal/LICENSE](Packages/GhosttyTerminal/LICENSE); the libraries and fonts inside its engine are listed in '
+       '[Packages/GhosttyTerminal/THIRD_PARTY_LICENSES.md](Packages/GhosttyTerminal/THIRD_PARTY_LICENSES.md).', '',
+       'Nib bundles the following open-source packages into `Nib/Editor/editor.js` and `Nib/Editor/mermaid.min.js`.', '']
 for p in sorted(pkgs):
     d = os.path.join(web, 'node_modules', p)
     info = json.load(open(os.path.join(d, 'package.json')))

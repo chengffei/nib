@@ -1,5 +1,7 @@
 # Third-Party Notices
 
+The terminal drawer is [Packages/GhosttyTerminal](Packages/GhosttyTerminal), a fork of oesoll/GhosttyTerminal (MIT) on libghostty (MIT). Its licence is in [Packages/GhosttyTerminal/LICENSE](Packages/GhosttyTerminal/LICENSE); the libraries and fonts inside its engine are listed in [Packages/GhosttyTerminal/THIRD_PARTY_LICENSES.md](Packages/GhosttyTerminal/THIRD_PARTY_LICENSES.md).
+
 Nib bundles the following open-source packages into `Nib/Editor/editor.js` and `Nib/Editor/mermaid.min.js`.
 
 ## @braintree/sanitize-url 7.1.2

@@ -49,7 +49,7 @@ final class AppSettings: ObservableObject {
     }
     /// Theme background colour as measured by the web page.
     var typoraBackground: NSColor? {
-        didSet { if oldValue != typoraBackground { Self.applyChrome() } }
+        didSet { if oldValue != typoraBackground { Self.applyChrome(); TerminalStore.shared.refreshTheme() } }
     }
 
     /// Title bar colour: same as the body background, not the default system grey.
@@ -93,11 +93,24 @@ final class AppSettings: ObservableObject {
     @Published var paragraphSpacing: Double { didSet { changed("paragraphSpacing", paragraphSpacing) } }
     @Published var focusMode: Bool { didSet { changed("focusMode", focusMode) } }
     @Published var typewriterMode: Bool { didSet { changed("typewriterMode", typewriterMode) } }
+    /// Line numbers in the left margin, in source mode only (pushed to the web page).
+    @Published var lineNumbers: Bool { didSet { changed("lineNumbers", lineNumbers) } }
+    /// Terminal drawer: which side of the window it sits on, its height at the bottom and its width at the sides.
+    @Published var terminalPosition: TerminalPosition { didSet { UserDefaults.standard.set(terminalPosition.rawValue, forKey: "terminalPosition") } }
+    @Published var terminalHeight: Double { didSet { UserDefaults.standard.set(terminalHeight, forKey: "terminalHeight") } }
+    @Published var terminalWidth: Double { didSet { UserDefaults.standard.set(terminalWidth, forKey: "terminalWidth") } }
     /// File tree sidebar: whether it is open, and its width.
     @Published var showSidebar: Bool { didSet { UserDefaults.standard.set(showSidebar, forKey: "showSidebar") } }
     @Published var sidebarWidth: Double { didSet { UserDefaults.standard.set(sidebarWidth, forKey: "sidebarWidth") } }
+    /// Which side the sidebar sits on, pinned or peeking.
+    @Published var sidebarSide: SidebarSide { didSet { UserDefaults.standard.set(sidebarSide.rawValue, forKey: "sidebarSide") } }
     /// Workspace: folders pinned in the sidebar (like VS Code multi-root workspaces), shared by all windows. Empty shows an empty state in the sidebar.
-    @Published var workspaceFolders: [String] { didSet { UserDefaults.standard.set(workspaceFolders, forKey: "workspaceFolders") } }
+    @Published var workspaceFolders: [String] {
+        didSet {
+            UserDefaults.standard.set(workspaceFolders, forKey: "workspaceFolders")
+            IDEServer.shared.writeLock()
+        }
+    }
     /// Tools on the right of the title bar (word count, mode switch) always visible; when off, they appear only when the mouse moves onto the title bar.
     @Published var alwaysShowTools: Bool { didSet { UserDefaults.standard.set(alwaysShowTools, forKey: "alwaysShowTools") } }
     /// Reading speed in words per minute (one Chinese character counts as one word), used to compute reading time.
@@ -127,6 +140,21 @@ final class AppSettings: ObservableObject {
         ("en", "English"), ("zh-Hans", "简体中文"), ("zh-Hant", "繁體中文"), ("ja", "日本語"),
         ("ko", "한국어"), ("de", "Deutsch"), ("fr", "Français"), ("es", "Español"),
     ]
+    /// The language setting this launch started with: a different value is waiting for a restart.
+    static let launchLanguage = UserDefaults.standard.string(forKey: "language") ?? systemLanguage
+
+    /// Quit and open Nib again (for a new UI language). The usual quit questions (unsaved documents, running terminals)
+    /// still come first; a helper waits up to 30 s for this process to end and then opens the app, so a cancelled quit
+    /// does not bring a second Nib later.
+    static func relaunch() {
+        let script = "for i in $(seq 1 150); do kill -0 \(getpid()) 2>/dev/null || { /usr/bin/open \"$0\"; exit 0; }; sleep 0.2; done"
+        let helper = Process()
+        helper.executableURL = URL(fileURLWithPath: "/bin/sh")
+        helper.arguments = ["-c", script, Bundle.main.bundlePath]
+        try? helper.run()
+        NSApp.terminate(nil)
+    }
+
     /// The UI language actually used for this launch.
     static let currentLanguage = Bundle.main.preferredLocalizations.first ?? "en"
 
@@ -151,8 +179,14 @@ final class AppSettings: ObservableObject {
         paragraphSpacing = store.object(forKey: "paragraphSpacing") as? Double ?? 0.75
         focusMode = store.bool(forKey: "focusMode")
         typewriterMode = store.bool(forKey: "typewriterMode")
-        showSidebar = store.bool(forKey: "showSidebar")
+        lineNumbers = store.bool(forKey: "lineNumbers")
+        // Pinned unless turned off: the workspace is where documents and terminals start from.
+        showSidebar = store.object(forKey: "showSidebar") as? Bool ?? true
+        terminalPosition = store.string(forKey: "terminalPosition").flatMap(TerminalPosition.init) ?? .bottom
+        terminalHeight = store.object(forKey: "terminalHeight") as? Double ?? 280
+        terminalWidth = store.object(forKey: "terminalWidth") as? Double ?? 520
         sidebarWidth = store.object(forKey: "sidebarWidth") as? Double ?? 240
+        sidebarSide = store.string(forKey: "sidebarSide").flatMap(SidebarSide.init) ?? .left
         // Previously only a single root folder (sidebarRoot) was possible; if present, merge it into the workspace.
         let legacyRoot = store.string(forKey: "sidebarRoot") ?? ""
         workspaceFolders = store.stringArray(forKey: "workspaceFolders") ?? (legacyRoot.isEmpty ? [] : [legacyRoot])
@@ -223,6 +257,7 @@ final class AppSettings: ObservableObject {
     func apply() {
         applyAppearance()
         Self.applyChrome()
+        TerminalStore.shared.refreshTheme()
         let payload = javascriptPayload
         for webView in EditorWebView.all.allObjects { webView.send("nib.applySettings(s)", ["s": payload]) }
     }
@@ -260,6 +295,7 @@ final class AppSettings: ObservableObject {
             "paragraphSpacing": paragraphSpacing,
             "focusMode": focusMode,
             "typewriterMode": typewriterMode,
+            "lineNumbers": lineNumbers,
         ]
     }
 
@@ -302,15 +338,77 @@ struct SettingsView: View {
 
     // Keep only the items that get changed (the full page was too busy): line height, text width and code font are fine at defaults;
     // UI language is left to "App Language" in System Settings; with so few items there is no need for "Restore Defaults".
+    /// Four tabs, as Mac apps group their settings (HIG): what Nib does, how it looks, the terminal, the keys.
     var body: some View {
         TabView {
             general.tabItem { Label("General", systemImage: "gearshape") }
+            appearance.tabItem { Label("Appearance", systemImage: "paintpalette") }
+            terminal.tabItem { Label("Terminal", systemImage: "apple.terminal") }
             ShortcutsSettingsView().tabItem { Label("Shortcuts", systemImage: "keyboard") }
         }
+        .onAppear { themes = TyporaThemes.all() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in themes = TyporaThemes.all() }
+    }
+
+    private func page(@ViewBuilder _ content: () -> some View) -> some View {
+        Form { content() }
+            .formStyle(.grouped)
+            .frame(width: 480)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var general: some View {
-        Form {
+        page {
+            Section {
+                Picker("Open documents in", selection: $settings.openMode) {
+                    Text("Reading mode").tag("read")
+                    Text("Editing mode").tag("edit")
+                    Text("Source mode").tag("source")
+                }
+                Toggle("Remember recent documents", isOn: $settings.rememberRecents)
+                Toggle("Reopen windows when Nib starts", isOn: $settings.restoreWindows)
+            }
+            Section {
+                Toggle("Keep running after all windows close", isOn: $settings.keepRunning)
+            } footer: {
+                Text("Documents then open in about 0.15 seconds instead of 0.8. Nib stays out of the Dock while no window is open and uses about 100 MB of memory.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section {
+                Stepper(value: $settings.readingSpeed, in: AppSettings.readingSpeedRange, step: 50) {
+                    LabeledContent("Reading speed") { Text("\(settings.readingSpeed) words/min").monospacedDigit() }
+                }
+            } footer: {
+                Text("Used for the reading time in word count. One Chinese character counts as one word.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section {
+                Picker("Language", selection: $settings.language) {
+                    Text("Follow System").tag(AppSettings.systemLanguage)
+                    Divider()
+                    // Each language uses its own name, so it can still be recognised if switched by mistake
+                    ForEach(AppSettings.languages, id: \.code) { Text(verbatim: $0.name).tag($0.code) }
+                }
+            } footer: {
+                // The UI language is chosen by the system at launch: say so right where it was changed, and offer the restart.
+                if settings.language != AppSettings.launchLanguage {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Label("The new language is used after Nib restarts.", systemImage: "arrow.clockwise.circle")
+                            .foregroundStyle(.orange)
+                        Spacer()
+                        Button("Restart Now") { AppSettings.relaunch() }
+                            .controlSize(.small)
+                    }
+                    .font(.footnote)
+                } else {
+                    Text("Takes effect after you reopen Nib.").font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private var appearance: some View {
+        page {
             Section {
                 Picker("Theme", selection: themeChoice) {
                     ForEach(AppSettings.Theme.allCases) { Text($0.label).tag("nib:" + $0.rawValue) }
@@ -340,45 +438,21 @@ struct SettingsView: View {
                 slider("Paragraph spacing", $settings.paragraphSpacing, 0.25...1.5, 0.25) { String(format: "%.2g×", $0) }
             }
             Section {
-                Picker("Open documents in", selection: $settings.openMode) {
-                    Text("Reading mode").tag("read")
-                    Text("Editing mode").tag("edit")
-                    Text("Source mode").tag("source")
-                }
-                Toggle("Remember recent documents", isOn: $settings.rememberRecents)
-                Toggle("Reopen windows when Nib starts", isOn: $settings.restoreWindows)
+                Toggle("Show line numbers in source mode", isOn: $settings.lineNumbers)
                 Toggle("Always show word count and modes in title bar", isOn: $settings.alwaysShowTools)
             }
-            Section {
-                Toggle("Keep running after all windows close", isOn: $settings.keepRunning)
-            } footer: {
-                Text("Documents then open in about 0.15 seconds instead of 0.8. Nib stays out of the Dock while no window is open and uses about 100 MB of memory.")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
-            Section {
-                Stepper(value: $settings.readingSpeed, in: AppSettings.readingSpeedRange, step: 50) {
-                    LabeledContent("Reading speed") { Text("\(settings.readingSpeed) words/min").monospacedDigit() }
-                }
-            } footer: {
-                Text("Used for the reading time in word count. One Chinese character counts as one word.")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
-            Section {
-                Picker("Language", selection: $settings.language) {
-                    Text("Follow System").tag(AppSettings.systemLanguage)
-                    Divider()
-                    // Each language uses its own name, so it can still be recognised if switched by mistake
-                    ForEach(AppSettings.languages, id: \.code) { Text(verbatim: $0.name).tag($0.code) }
-                }
-            } footer: {
-                Text("Takes effect after you reopen Nib.").font(.footnote).foregroundStyle(.secondary)
-            }
         }
-        .formStyle(.grouped)
-        .onAppear { themes = TyporaThemes.all() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in themes = TyporaThemes.all() }
-        .frame(width: 480)
-        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var terminal: some View {
+        page {
+            Section {
+                Picker("Terminal position", selection: $settings.terminalPosition) {
+                    ForEach(TerminalPosition.allCases) { Text($0.label).tag($0) }
+                }
+            }
+            ClaudeCodeSection()
+        }
     }
 
     private func slider(_ title: LocalizedStringKey, _ value: Binding<Double>, _ range: ClosedRange<Double>, _ step: Double,
@@ -388,6 +462,40 @@ struct SettingsView: View {
                 Slider(value: value, in: range, step: step).frame(width: 190)
                 Text(format(value.wrappedValue)).monospacedDigit().foregroundStyle(.secondary).frame(width: 52, alignment: .trailing)
             }
+        }
+    }
+}
+
+/// Settings › Claude Code: connect the terminal tabs to Claude Code's hooks (AgentStatus). Changing a file of another app,
+/// so it is a button the user presses, says which file, and can be undone.
+private struct ClaudeCodeSection: View {
+    @State private var installed = AgentStatus.isInstalled
+    @State private var failure: String?
+
+    var body: some View {
+        Section {
+            LabeledContent {
+                Button(installed ? "Disconnect" : "Connect") {
+                    do {
+                        if installed { try AgentStatus.uninstall() } else { try AgentStatus.install() }
+                        failure = nil
+                    } catch {
+                        failure = error.localizedDescription
+                    }
+                    installed = AgentStatus.isInstalled
+                }
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Claude Code")
+                    Text(installed ? "Connected" : "Not connected").font(.footnote).foregroundStyle(installed ? .green : .secondary)
+                }
+            }
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Connected, the inbox shows when Claude Code needs your approval, is working or has finished, tabs show it at work, and its sessions resume after Nib restarts. Connecting adds hooks to ~/.claude/settings.json (a backup is kept next to it); they do nothing outside Nib’s terminals.")
+                if let failure { Text(verbatim: failure).foregroundStyle(.red) }
+            }
+            .font(.footnote).foregroundStyle(.secondary)
         }
     }
 }

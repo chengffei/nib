@@ -50,6 +50,7 @@ More and more Markdown is written by something other than you: coding agents, sc
 - **Headings you can tell apart.** In edit mode, small H1–H6 marks sit in the margin.
 - **Word count** in the title bar, counted the way Typora counts.
 - **Export.** Print, or export a PDF or a single-file HTML with images embedded.
+- **Terminal drawer.** ⌃` opens a terminal on the left, right or bottom of the window, in the document's folder. It's [Ghostty](https://ghostty.org)'s engine drawing natively, so Claude Code or any other command-line tool runs in it at full speed.
 
 ## Make it yours
 

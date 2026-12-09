@@ -1,6 +1,6 @@
 // Nib editor core: CodeMirror 6. The document is the text itself; all rendering is a decoration layer.
 import { Annotation, Compartment, EditorSelection, EditorState } from '@codemirror/state'
-import { EditorView, keymap } from '@codemirror/view'
+import { EditorView, keymap, lineNumbers } from '@codemirror/view'
 import { defaultKeymap, history, historyKeymap, redo, undo } from '@codemirror/commands'
 import { listIndentKeymap } from './listIndent.js'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
@@ -22,7 +22,7 @@ import { java } from '@codemirror/lang-java'
 import { cpp } from '@codemirror/lang-cpp'
 import { shell } from '@codemirror/legacy-modes/mode/shell'
 import { swift } from '@codemirror/legacy-modes/mode/swift'
-import { imageSizes, links, livePreview, mermaidPreview, post, reading, resolveImage } from './livePreview.js'
+import { imageSizes, isLoneDash, links, livePreview, mermaidPreview, post, reading, resolveImage } from './livePreview.js'
 import { refreshMermaid } from './mermaid.js'
 import { createReadView } from './readView.js'
 import { createTyporaTheme } from './typoraTheme.js'
@@ -93,6 +93,23 @@ const highlight = HighlightStyle.define([
   { tag: [t.number, t.bool, t.null, t.atom], color: 'var(--c-number)' },
   { tag: [t.typeName, t.className, t.tagName, t.namespace], color: 'var(--c-type)' },
   { tag: [t.function(t.variableName), t.function(t.propertyName), t.attributeName], color: 'var(--c-func)' },
+])
+
+// Source mode colours Markdown by construct. Class-only rules, so edit mode is unaffected: the colours live in style.css under [data-mode="source"].
+// Rules on a container (heading, quote, link…) cover its marks too, so a mark carries both classes and is drawn as a fainter shade of its construct.
+const sourceTokens = HighlightStyle.define([
+  { tag: t.heading, class: 'nib-t-heading' },
+  { tag: t.quote, class: 'nib-t-quote' },
+  { tag: t.list, class: 'nib-t-list' },
+  { tag: t.link, class: 'nib-t-link' },
+  { tag: t.url, class: 'nib-t-url' },
+  { tag: t.strong, class: 'nib-t-strong' },
+  { tag: t.emphasis, class: 'nib-t-em' },
+  { tag: t.strikethrough, class: 'nib-t-del' },
+  { tag: t.monospace, class: 'nib-t-code' },
+  { tag: t.contentSeparator, class: 'nib-t-hr' },
+  { tag: [t.labelName, t.string], class: 'nib-t-label' },
+  { tag: t.processingInstruction, class: 'nib-t-mark' },
 ])
 
 // ---- Bridge to the Swift shell ----
@@ -175,6 +192,8 @@ function applySettings(s) {
   reader.scroller.style.zoom = s.fontSize ? String(s.fontSize / 16) : ''
   if (typora.setCSS(s.typoraCSS)) syncReader()
   setFocusModes(typeof view !== 'undefined' ? view : null, { focus: s.focusMode, typewriter: s.typewriterMode })
+  showLineNumbers = !!s.lineNumbers
+  if (typeof view !== 'undefined') view.dispatch({ effects: lineNumbersPart.reconfigure(lineNumbersFor(mode)) })
   if (typeof view !== 'undefined') view.requestMeasure()
   // Font and theme changes alter natural column widths without resizing the containers.
   requestAnimationFrame(() => refitAll())
@@ -196,6 +215,11 @@ function measureMono() {
 // Three modes: read renders the whole document read-only (default); edit reveals source on the cursor line; source shows the whole document as monospace source.
 const previewPart = new Compartment()
 const readPart = new Compartment()
+// Line numbers (a setting) only in source mode: there every line has the same height, so the numbers line up with the text.
+// Edit mode's headings, code blocks and tables have their own heights and spacing, and read mode is for reading.
+const lineNumbersPart = new Compartment()
+let showLineNumbers = false
+const lineNumbersFor = (mode) => (showLineNumbers && mode === 'source' ? lineNumbers() : [])
 const previewFor = (mode) => (mode === 'source' ? [] : [livePreview, mermaidPreview, tables])
 const readFor = (mode) =>
   mode === 'read' ? [reading.of(true), EditorView.editable.of(false), EditorState.readOnly.of(true)] : []
@@ -205,11 +229,12 @@ function setMode(next) {
   if (!['read', 'edit', 'source'].includes(next) || next === mode) return true
   mode = next
   document.body.dataset.mode = mode
-  view.dispatch({ effects: [previewPart.reconfigure(previewFor(mode)), readPart.reconfigure(readFor(mode))] })
+  view.dispatch({ effects: [previewPart.reconfigure(previewFor(mode)), readPart.reconfigure(readFor(mode)), lineNumbersPart.reconfigure(lineNumbersFor(mode))] })
   syncReader()
   if (mode !== 'read') view.focus()
   post({ type: 'mode', mode })
   wordCounter.schedule()
+  outline.schedule()
   requestAnimationFrame(() => outline.track())
   return true
 }
@@ -267,10 +292,12 @@ function makeState(doc) {
       EditorState.tabSize.of(4),
       markdown({ base: markdownLanguage, codeLanguages, extensions: [frontmatter] }),
       syntaxHighlighting(highlight),
+      syntaxHighlighting(sourceTokens),
       search({ top: true, createPanel: createFindPanel }),
       highlightSelectionMatches(),
       previewPart.of(previewFor(mode)),
       readPart.of(readFor(mode)),
+      lineNumbersPart.of(lineNumbersFor(mode)),
       focusModes,
       keymap.of([
         { key: 'Mod-b', run: toggleWrap('**') },
@@ -316,8 +343,13 @@ function makeState(doc) {
             if (tr.docChanged) post({ type: 'log', text: `tr ${tr.annotation(external) ? 'external' : 'user'} len=${tr.newDoc.length}` })
           }
         }
-        if (update.docChanged || update.selectionSet) wordCounter.schedule()
-        if (update.docChanged) outline.schedule()
+        if (update.docChanged || update.selectionSet) {
+          wordCounter.schedule()
+          scheduleSelection()
+        }
+        // The outline also changes when the cursor enters or leaves a lone "-" line under a paragraph (typingListUnder).
+        const onDash = (st) => isLoneDash(st.doc.lineAt(st.selection.main.head).text)
+        if (update.docChanged || (update.selectionSet && (onDash(update.startState) || onDash(update.state)))) outline.schedule()
         if (!update.docChanged) return
         if (update.transactions.some((tr) => tr.annotation(external))) return
         scheduleFlush()
@@ -330,6 +362,33 @@ function makeState(doc) {
 let reader = createReadView({ codeLanguages, resolveImage, openLink: (href) => links.open(href), attachScrollbar })
 let typora = createTyporaTheme({ post })
 // Word count: when text is selected, the selection is reported separately. The read layer is a plain web page, so the selection comes from the DOM.
+// Caret and selection for Claude Code's editor connection (IDEServer in the shell): lines from 0, characters in UTF-16 units
+// (CodeMirror positions are UTF-16), the end just past the selection. Reported once it settles for 150 ms, and only when it changed.
+let selectionTimer = 0
+let lastSelection = ''
+function scheduleSelection() {
+  clearTimeout(selectionTimer)
+  selectionTimer = setTimeout(reportSelection, 150)
+}
+function reportSelection() {
+  if (reader.visible) return
+  const { state } = view
+  const range = state.selection.main
+  const start = state.doc.lineAt(range.from)
+  const end = state.doc.lineAt(range.to)
+  const selection = {
+    startLine: start.number - 1,
+    startCharacter: range.from - start.from,
+    endLine: end.number - 1,
+    endCharacter: range.to - end.from,
+    text: state.sliceDoc(range.from, Math.min(range.to, range.from + 200000)),
+  }
+  const key = JSON.stringify(selection)
+  if (key === lastSelection) return
+  lastSelection = key
+  post({ type: 'selection', ...selection })
+}
+
 const wordCounter = createWordCounter({
   post,
   getText: () => currentText(),

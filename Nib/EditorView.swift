@@ -45,6 +45,11 @@ final class EditorController: ObservableObject {
     @Published private var watchedURL: URL?
     private var plainTextDefaulted: URL?
     deinit { NibApp.log("controller deinit") }
+    /// Caret or selection in the editor, for Claude Code's editor connection (IDEServer).
+    var selection: EditorSelection?
+    private static let registry = NSHashTable<EditorController>.weakObjects()
+    static var all: [EditorController] { registry.allObjects }
+    init() { Self.registry.add(self) }
     var fileURL: URL? { watchedURL }
 
     func setMode(_ newMode: EditorMode) {
@@ -234,6 +239,12 @@ struct EditorView: NSViewRepresentable {
                 if caret != controller.caret { controller.caret = caret }
                 let crlf = body["crlf"] as? Bool ?? false
                 if crlf != controller.crlf { controller.crlf = crlf }
+            case "selection":
+                let selection = EditorSelection(startLine: body["startLine"] as? Int ?? 0, startCharacter: body["startCharacter"] as? Int ?? 0,
+                                                endLine: body["endLine"] as? Int ?? 0, endCharacter: body["endCharacter"] as? Int ?? 0,
+                                                text: body["text"] as? String ?? "")
+                controller.selection = selection
+                IDEServer.shared.selectionChanged(selection, in: controller)
             case "log":
                 NibApp.log("js \(body["text"] as? String ?? "")")
             default:
@@ -342,6 +353,20 @@ final class EditorWebView: WKWebView {
     private var queue: [(String, [String: Any])] = []
 
     deinit { NibApp.log("webview deinit") }
+
+    /// Right-click in the document: with a claude connected (IDEServer), the first item hands the selection to it.
+    override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
+        super.willOpenMenu(menu, with: event)
+        guard IDEServer.shared.hasClients else { return }
+        let item = NSMenuItem(title: String(localized: "Send Selection to Claude"), action: #selector(sendSelectionToClaude), keyEquivalent: "")
+        item.target = self
+        menu.insertItem(item, at: 0)
+        menu.insertItem(.separator(), at: 1)
+    }
+
+    @objc private func sendSelectionToClaude() {
+        IDEServer.shared.sendSelectionToClaude(from: window)
+    }
 
     static func make() -> EditorWebView {
         NibApp.log("webview create")

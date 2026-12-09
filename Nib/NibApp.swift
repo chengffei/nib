@@ -1,3 +1,4 @@
+import GhosttyTerminal
 import SwiftUI
 
 @main
@@ -83,6 +84,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         AppSettings.applyHistory()
+        MainActor.assumeIsolated {
+            TerminalKeys.install()
+            // ⌘-click on a path in a terminal: Markdown and text open in Nib, anything else as Finder would open it.
+            GhosttyLinkOpener.openFile = { url in
+                let ext = url.pathExtension.lowercased()
+                guard ["md", "markdown", "txt"].contains(ext) else { return false }
+                NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in
+                    if let error { NSApp.presentError(error) }
+                }
+                return true
+            }
+            IDEServer.shared.start()
+            AgentStatus.start()
+            AgentStatus.upgradeIfConnected()
+            TerminalRestore.restoreAtLaunch()
+        }
+    }
+
+    /// A program still running in a terminal drawer (Claude Code mid-task) would be killed by quitting: ask first.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        MainActor.assumeIsolated { TerminalGuard.confirmQuit() ? .terminateNow : .terminateCancel }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        MainActor.assumeIsolated {
+            IDEServer.shared.stop()
+            TerminalStore.shared.endAll()
+        }
     }
 }
 
@@ -92,6 +121,7 @@ struct EditorCommands: Commands {
     @FocusedObject private var controller: EditorController?
     /// Shortcuts can be changed in Settings; the menu refreshes accordingly.
     @ObservedObject private var shortcuts = ShortcutStore.shared
+    @ObservedObject private var terminal = TerminalStore.shared
     @ObservedObject private var settings = AppSettings.shared
 
     var body: some Commands {
@@ -153,6 +183,9 @@ struct EditorCommands: Commands {
                 set: { on in
                     if let controller, controller.sidebarVisible != on { controller.toggleSidebar() } else if controller == nil { settings.showSidebar = on }
                 }))
+            Picker(selection: $settings.sidebarSide) {
+                ForEach(SidebarSide.allCases) { Text($0.label).tag($0) }
+            } label: { Label("Sidebar Position", systemImage: settings.sidebarSide == .left ? "sidebar.left" : "sidebar.right") }
             Button { controller?.showOutline.toggle() } label: { Label("Show Outline", systemImage: "list.bullet.indent") }
                 .keyboardShortcut(shortcuts.shortcut("Show Outline"))
                 .disabled(controller == nil)
@@ -164,6 +197,38 @@ struct EditorCommands: Commands {
             Button { AppSettings.shared.zoom(-1) } label: { Label("Zoom Out", systemImage: "minus.magnifyingglass") }
                 .keyboardShortcut(shortcuts.shortcut("Zoom Out"))
             Divider()
+        }
+        // Terminal commands get their own menu (HIG: every command is reachable from the menu bar, with its key shown).
+        CommandMenu("Terminal") {
+            let window = NSApp.keyWindow
+            let open = terminal.isOpen(window)
+            Toggle(isOn: Binding(get: { open }, set: { _ in terminal.toggle(window) })) {
+                Label("Show Terminal", systemImage: "apple.terminal")
+            }
+            .keyboardShortcut(shortcuts.shortcut("Show Terminal"))
+            Button { terminal.newTab(in: window) } label: { Label("New Terminal Tab", systemImage: "plus") }
+                .keyboardShortcut(shortcuts.shortcut("New Terminal Tab"))
+            Button { TerminalStore.shared.newWindow() } label: { Label("New Terminal Window", systemImage: "macwindow.badge.plus") }
+                .keyboardShortcut(shortcuts.shortcut("New Terminal Window"))
+            Divider()
+            Button { IDEServer.shared.sendSelectionToClaude(from: controller?.webView?.window ?? window) } label: {
+                Label("Send Selection to Claude", systemImage: "arrow.up.forward.square")
+            }
+            .keyboardShortcut(shortcuts.shortcut("Send Selection to Claude"))
+            .disabled(controller?.fileURL == nil)
+            Divider()
+            Button("Show Previous Terminal Tab") { terminal.selectAdjacent(-1, in: window) }
+                .disabled(!open || terminal.tabs(of: window).count < 2)
+            Button("Show Next Terminal Tab") { terminal.selectAdjacent(1, in: window) }
+                .disabled(!open || terminal.tabs(of: window).count < 2)
+            Button("Rename Terminal Tab…") { terminal.renaming = terminal.selected(in: window)?.id }
+                .disabled(!open || terminal.selected(in: window) == nil)
+            Button("Close Terminal Tab") { if let session = terminal.selected(in: window) { terminal.close(session, in: window) } }
+                .disabled(!open || terminal.selected(in: window) == nil)
+            Divider()
+            Picker(selection: $settings.terminalPosition) {
+                ForEach(TerminalPosition.allCases) { Text($0.label).tag($0) }
+            } label: { Label("Terminal Position", systemImage: settings.terminalPosition.symbol) }
         }
         CommandGroup(before: .windowList) {
             // Like Safari: previous/next switching lives in the Window menu (⇧⌘[ ]; ⌃⇥ is swallowed by the web view as a focus change and was observed not to fire), and ⌘1 to ⌘9 go into a submenu so the Window menu does not grow long.
@@ -216,8 +281,12 @@ struct EditorCommands: Commands {
             .keyboardShortcut(shortcuts.shortcut(title))
     }
 
+    /// Undo, redo and find act on the document; while the terminal has the keyboard they would change the document out of sight, so they do nothing there.
     private func item(_ title: String, _ script: String, icon: String) -> some View {
-        Button { controller?.run(script) } label: { Label(LocalizedStringKey(title), systemImage: icon) }
+        Button {
+            if NSApp.keyWindow?.firstResponder is GhosttyTerminalView { return }
+            controller?.run(script)
+        } label: { Label(LocalizedStringKey(title), systemImage: icon) }
             .keyboardShortcut(shortcuts.shortcut(title))
             .disabled(controller == nil)
     }
@@ -238,18 +307,27 @@ extension DocumentView {
     /// it slides back 0.16 s after the pointer leaves it.
     /// One hover region that grows from a 6 pt edge strip to the panel's width, so the pointer never "leaves" while it opens.
     var peekLayer: some View {
-        ZStack(alignment: .leading) {
+        let side = settings.sidebarSide
+        let alignment: Alignment = side == .left ? .leading : .trailing
+        // Floats as a card, as the pinned sidebar is one: inset from the window edges, all corners rounded.
+        return ZStack(alignment: alignment) {
             if peeking {
-                FileSidebar(documentURL: fileURL, tree: tree)
+                // Pinning from here also brings back a sidebar this window had folded away for lack of room.
+                FileSidebar(documentURL: fileURL, tree: tree, pinned: false) {
+                    peeking = false
+                    controller.toggleSidebar()
+                }
                     .frame(width: settings.sidebarWidth)
                     .frame(maxHeight: .infinity)
                     .background(.regularMaterial)
-                    .clipShape(UnevenRoundedRectangle(bottomTrailingRadius: 10, topTrailingRadius: 10))
-                    .shadow(color: .black.opacity(0.18), radius: 12, x: 2)
-                    .transition(.move(edge: .leading).combined(with: .opacity))
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.primary.opacity(0.1)))
+                    .shadow(color: .black.opacity(0.18), radius: 12, x: side == .left ? 2 : -2)
+                    .padding(TileLayout.inset)
+                    .transition(.move(edge: side.edge).combined(with: .opacity))
             }
         }
-        .frame(width: peeking ? settings.sidebarWidth : 6, alignment: .leading)
+        .frame(width: peeking ? settings.sidebarWidth + TileLayout.inset * 2 : 6, alignment: alignment)
         .frame(maxHeight: .infinity)
         .contentShape(Rectangle())
         .onHover { inside in peek(inside) }
@@ -280,26 +358,25 @@ struct DocumentView: View {
     @State private var peeking = false
     @State private var peekClose: DispatchWorkItem?
 
+    @State private var window: NSWindow?
+
     /// Below this window width an open sidebar folds away; it comes back only once there is room for it plus a margin,
     /// so unfolding never makes the document narrower than the width that folded it.
-    static let foldWidth: CGFloat = 900
+    /// 640 (was 900): a window of half a 13-inch screen keeps its pinned sidebar, with about 360 pt left for the document (12-09).
+    static let foldWidth: CGFloat = 640
 
     var body: some View {
         let shown = settings.showSidebar && !controller.sidebarFolded
-        HStack(spacing: 0) {
-            if shown {
-                FileSidebar(documentURL: fileURL, tree: tree)
-                    .frame(width: settings.sidebarWidth)
-                    .transition(.move(edge: .leading).combined(with: .opacity))
-                SidebarDivider()
-            }
+        TileArea(window: window, sidebarShown: shown) {
             EditorView(text: $text, baseDirectory: fileURL?.deletingLastPathComponent().path, controller: controller)
                 .overlay(alignment: .bottom) { StatusBarLayer(controller: controller, fileURL: fileURL) }
+        } sidebar: {
+            FileSidebar(documentURL: fileURL, tree: tree, pinned: true) { controller.toggleSidebar() }
         }
-        .animation(.easeOut(duration: 0.2), value: shown)
+        .background(HostWindowReader(window: $window))
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { old, width in fold(from: old, to: width) }
         .onChange(of: settings.showSidebar) { if !settings.showSidebar { controller.sidebarFolded = false } }
-        .overlay(alignment: .leading) { if !shown { peekLayer } }
+        .overlay(alignment: settings.sidebarSide == .left ? .leading : .trailing) { if !shown { peekLayer } }
             .overlay(alignment: .top) {
                 if let kind = controller.finder {
                     FinderPanel(kind: kind, current: fileURL) {

@@ -147,6 +147,54 @@ img:not(.nib-img-pending) { transition: opacity 0.15s ease-out; }
 
 /* Source mode: whole document in monospace */
 .nib[data-mode="source"] .cm-scroller { font-family: var(--mono); font-size: 0.9em; }
+/* Line numbers fill the left margin and end just before the text, so the page keeps its width and the numbers sit next to their lines. */
+.nib .cm-gutters { background: transparent; border: none; color: var(--text3); }
+.nib .cm-gutters:has(.cm-lineNumbers) + .cm-content { padding-left: 0; }
+.nib .cm-lineNumbers { min-width: var(--gutter); box-sizing: border-box; }
+.nib .cm-lineNumbers .cm-gutterElement { padding: 0 1.6em 0 0; font-size: 0.85em; line-height: calc(var(--lh) / 0.85); text-align: right; font-variant-numeric: tabular-nums; }
+.nib .cm-lineNumbers .cm-gutterElement.cm-activeLineGutter { color: var(--text2); }
+
+/* Source mode syntax colours. Colour only: no size, weight or background is added (bold and italic keep the weight and slant they
+   already have everywhere). Each construct has its own hue; its marks (#, >, **, `, [](…)) are the same hue, fainter, so the text reads first.
+   Palettes: light, dark, warm paper; Typora themes pick light or dark by their background. */
+:root {
+  --md-heading: #b8441e; --md-quote: #2f68a6; --md-list: #b03a7e; --md-link: #0a69c7; --md-url: #6f7f94;
+  --md-strong: #9a5f00; --md-em: #7a4cc2; --md-code: #227a4b; --md-label: #8a6d3b; --md-mark-alpha: 0.55;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --md-heading: #ff8f6b; --md-quote: #85b4ec; --md-list: #f27ebd; --md-link: #5cb1ff; --md-url: #8e9cb0;
+    --md-strong: #e8b553; --md-em: #c4a2f7; --md-code: #7fd39e; --md-label: #cfb27a; --md-mark-alpha: 0.6;
+  }
+}
+:root[data-theme="paper"] {
+  --md-heading: #a63d1a; --md-quote: #3a6690; --md-list: #a33a6e; --md-link: #2c6aa3; --md-url: #8a7a66;
+  --md-strong: #8a5600; --md-em: #74479f; --md-code: #3b7436; --md-label: #8a6d3b;
+}
+:root[data-typora-dark="false"] body.typora-active {
+  --md-heading: #b8441e; --md-quote: #2f68a6; --md-list: #b03a7e; --md-link: #0a69c7; --md-url: #6f7f94;
+  --md-strong: #9a5f00; --md-em: #7a4cc2; --md-code: #227a4b; --md-label: #8a6d3b; --md-mark-alpha: 0.55;
+}
+:root[data-typora-dark="true"] body.typora-active {
+  --md-heading: #ff8f6b; --md-quote: #85b4ec; --md-list: #f27ebd; --md-link: #5cb1ff; --md-url: #8e9cb0;
+  --md-strong: #e8b553; --md-em: #c4a2f7; --md-code: #7fd39e; --md-label: #cfb27a; --md-mark-alpha: 0.6;
+}
+/* Later rules win where constructs nest: bold inside a quote is amber, code inside a heading is green. */
+.nib[data-mode="source"] .nib-t-mark { color: var(--text3); }
+.nib[data-mode="source"] .nib-t-quote { color: var(--md-quote); }
+.nib[data-mode="source"] .nib-t-heading { color: var(--md-heading); }
+.nib[data-mode="source"] .nib-t-link { color: var(--md-link); }
+.nib[data-mode="source"] .nib-t-strong { color: var(--md-strong); }
+.nib[data-mode="source"] .nib-t-em { color: var(--md-em); }
+.nib[data-mode="source"] .nib-t-del { color: var(--text2); }
+.nib[data-mode="source"] .nib-t-code { color: var(--md-code); }
+.nib[data-mode="source"] .nib-t-url { color: var(--md-url); }
+.nib[data-mode="source"] .nib-t-label { color: var(--md-label); }
+.nib[data-mode="source"] .nib-t-hr { color: var(--text3); }
+/* Marks inside a construct: its hue, fainter. List bullets and numbers stay at full strength so the list's shape stands out. */
+.nib[data-mode="source"] .nib-t-mark:is(.nib-t-quote, .nib-t-heading, .nib-t-link, .nib-t-strong, .nib-t-em, .nib-t-code) { opacity: var(--md-mark-alpha); }
+/* Inline marks inside a list item also carry the list class; only the bullet or number itself (no inline construct) takes the list colour. */
+.nib[data-mode="source"] .nib-t-list.nib-t-mark:not(.nib-t-link, .nib-t-strong, .nib-t-em, .nib-t-code, .nib-t-del, .nib-t-heading) { color: var(--md-list); opacity: 1; }
 
 /* Read mode: links are directly clickable */
 .nib[data-mode="read"] .nib-link { cursor: pointer; }

@@ -2,6 +2,7 @@
 // on scroll it reports the section currently being read; clicking an item in the panel scrolls to that heading. The read layer (Typora theme) maps by heading index.
 import { ensureSyntaxTree } from '@codemirror/language'
 import { EditorView } from '@codemirror/view'
+import { typingListUnder } from './livePreview.js'
 
 export function headings(state) {
   const tree = ensureSyntaxTree(state, state.doc.length, 200)
@@ -11,6 +12,7 @@ export function headings(state) {
     enter(n) {
       const m = /^(ATX|Setext)Heading(\d)$/.exec(n.name)
       if (!m) return n.name === 'Document' || n.name === 'Blockquote' || n.name === 'ListItem' || n.name.endsWith('List')
+      if (typingListUnder(state, n)) return false
       const line = state.doc.lineAt(n.from)
       const text = m[1] === 'ATX'
         ? line.text.replace(/^\s{0,3}#{1,6}\s*/, '').replace(/\s+#+\s*$/, '')

@@ -7,6 +7,8 @@ import SwiftUI
 final class WindowTabs {
     static let shared = WindowTabs()
     static let changed = Notification.Name("NibTabsChanged")
+    /// A tab group went away (its last tab closed); the object is the group's id (see groupID).
+    static let groupClosed = Notification.Name("NibTabGroupClosed")
 
     private final class Group {
         var windows: [NSWindow] = []
@@ -33,7 +35,10 @@ final class WindowTabs {
         // A tucked-away tab brought to the front from the Window menu or elsewhere also counts as switching to it.
         center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { note in
             guard let window = note.object as? NSWindow else { return }
-            MainActor.assumeIsolated { WindowTabs.shared.didActivate(window) }
+            MainActor.assumeIsolated {
+                WindowTabs.shared.didActivate(window)
+                TerminalWindow.noteKey(window)
+            }
         }
     }
 
@@ -48,6 +53,19 @@ final class WindowTabs {
         // The document just opened is added to Recents; cleared if that is turned off in Settings. Window restoration is also aligned with the setting here.
         AppSettings.applyHistory(window: window)
         AppSettings.applyChrome(window)
+        // Opened from a terminal window: the document takes that window's place and its terminal, in a group of its own.
+        if let host = TerminalWindow.claimant, host.isVisible {
+            let group = Group()
+            group.windows = [window]
+            group.selected = window
+            groups.append(group)
+            lastActive = group
+            window.setFrame(host.frame, display: false)
+            TerminalStore.shared.transfer(from: ObjectIdentifier(host), to: ObjectIdentifier(group))
+            host.closeWithoutAsking()
+            post()
+            return
+        }
         guard let target = activeGroup(), let current = target.selected, current !== window else {
             let group = Group()
             group.windows = [window]
@@ -88,6 +106,11 @@ final class WindowTabs {
     func tabs(for window: NSWindow) -> (windows: [NSWindow], selected: NSWindow?) {
         guard let group = group(of: window) else { return ([window], window) }
         return (group.windows, group.selected)
+    }
+
+    /// Identifies the tab group the window is in (the terminal drawer belongs to the group, not to one tab).
+    func groupID(of window: NSWindow) -> ObjectIdentifier? {
+        group(of: window).map(ObjectIdentifier.init)
     }
 
     /// Whether this window is the one currently shown in its group.
@@ -205,6 +228,7 @@ final class WindowTabs {
         group.windows.remove(at: index)
         if group.windows.isEmpty {
             groups.removeAll { $0 === group }
+            NotificationCenter.default.post(name: Self.groupClosed, object: ObjectIdentifier(group), userInfo: ["frame": window.frame])
             if groups.isEmpty { AppDelegate.hideFromDockIfIdle() }
         } else if group.selected === window || group.selected == nil {
             // The tab being closed is the visible one: bring its neighbour to the front before it disappears, so a window is always on screen and the app does not conclude everything was closed.
@@ -464,10 +488,13 @@ struct TitlebarTools: View {
     @ObservedObject var controller: EditorController
     @ObservedObject var hover: TitlebarHover
     @ObservedObject private var settings = AppSettings.shared
+    @ObservedObject private var terminals = TerminalStore.shared
 
     var body: some View {
-        let visible = settings.alwaysShowTools || hover.inside || controller.showOutline || controller.showWordCount
+        // Kept on screen while a terminal tab waits for you, so the inbox's count is seen without hovering.
+        let visible = settings.alwaysShowTools || hover.inside || controller.showOutline || controller.showWordCount || terminals.inboxCount > 0
         HStack(spacing: 2) {
+            InboxButton()
             WordCountButton(controller: controller)
             OutlineButton(controller: controller)
             EditToggle(controller: controller)
@@ -519,6 +546,38 @@ struct EditToggle: View {
         }
         .accessibilityLabel(Text("Edit"))
         .accessibilityAddTraits(editing ? [.isButton, .isSelected] : .isButton)
+        .contextMenu { ModeItems(controller: controller) }
+        // Click keeps the quick read/edit flip; the chevron (or a right-click) lists all three modes, so source mode is reachable from the title bar too.
+        Menu { ModeItems(controller: controller) } label: {
+            Image(systemName: "chevron.down")
+                .font(.system(size: 8, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: 14, height: TabMetrics.height)
+                .contentShape(Rectangle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Mode")
+        .accessibilityLabel(Text("Mode"))
+    }
+}
+
+/// The three modes as checkable items, the same titles and icons as in the View menu; shortcuts are shown there, not here, to avoid registering them twice.
+private struct ModeItems: View {
+    @ObservedObject var controller: EditorController
+
+    var body: some View {
+        item("Read", .read, icon: "book")
+        item("Editing", .edit, icon: "square.and.pencil")
+        item("Source Mode", .source, icon: "chevron.left.forwardslash.chevron.right")
+    }
+
+    private func item(_ title: String, _ mode: EditorMode, icon: String) -> some View {
+        Toggle(isOn: Binding(get: { controller.mode == mode }, set: { _ in controller.setMode(mode) })) {
+            Label(LocalizedStringKey(title), systemImage: icon)
+        }
     }
 }
 

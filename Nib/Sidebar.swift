@@ -204,18 +204,31 @@ final class FileTree: ObservableObject {
 struct FileSidebar: View {
     let documentURL: URL?
     @ObservedObject var tree: FileTree
+    /// Whether this sidebar is the pinned tile (true) or the one sliding out over the document (false), and what the pin does.
+    /// The setting alone is not enough: a window too narrow for the sidebar folds it away while the setting stays on.
+    var pinned = false
+    var togglePin: () -> Void = {}
     @ObservedObject private var settings = AppSettings.shared
     @State private var window: NSWindow?
     @State private var dropTargeted = false
+    /// The row just clicked. The list's own selection opens it (then clears): a tap gesture on the rows competed with
+    /// dragging them, so drags into the terminal often did not start and a click opened the file instead (12-09).
+    @State private var picked: FileTree.Entry?
 
     private var workspace: [URL] { settings.workspaceFolders.map { URL(fileURLWithPath: $0, isDirectory: true) } }
     private var documentFolder: URL? { documentURL?.deletingLastPathComponent() }
 
+    /// Files or Commits, shared by all windows (Finder-style segmented switch under the header).
+    @AppStorage("sidebarMode") private var mode = "files"
+
     var body: some View {
         VStack(spacing: 0) {
-            header
-            if !workspace.isEmpty {
-                List {
+            viewBar
+            if mode == "files" { header }
+            if mode == "commits" {
+                GitHistoryView(documentURL: documentURL)
+            } else if !workspace.isEmpty {
+                List(selection: $picked) {
                     ForEach(workspace, id: \.self) { root in
                         Section(isExpanded: tree.isRootExpanded(root)) {
                             ForEach(tree.entries(of: root)) { entry in
@@ -229,7 +242,15 @@ struct FileSidebar: View {
                     }
                 }
                 .listStyle(.sidebar)
+                .onChange(of: picked) {
+                    guard let entry = picked else { return }
+                    tree.open(entry)
+                    DispatchQueue.main.async { picked = nil }
+                }
                 .scrollContentBackground(.hidden)
+                // A thin glass scrollbar that shows while scrolling, as the document has (FloatingScrollbar); the system's
+                // own drew a thick bar with a grey track on the card outline whenever a mouse is attached (12-09).
+                .floatingScrollbar()
             } else {
                 VStack(spacing: 10) {
                     Text("No folder").foregroundStyle(.secondary)
@@ -257,6 +278,10 @@ struct FileSidebar: View {
                 }
                 Button("Close Workspace") { settings.workspaceFolders = [] }
             }
+            Divider()
+            Picker("Sidebar Position", selection: $settings.sidebarSide) {
+                ForEach(SidebarSide.allCases) { Text($0.label).tag($0) }
+            }
         } label: {
             HStack(spacing: 5) {
                 Image(systemName: "square.stack.3d.up").foregroundStyle(.secondary)
@@ -273,8 +298,36 @@ struct FileSidebar: View {
         .fixedSize()
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 14)
-        .padding(.top, 8)
+        .padding(.top, 2)
         .padding(.bottom, 4)
+    }
+
+    /// The sidebar's views as a row of icons at the top, as VS Code's activity bar and Otty's sidebar have it: the selected
+    /// one shows its name in a soft capsule, the others are icons (named in their tooltips). The pin sits at the end.
+    private var viewBar: some View {
+        HStack(spacing: 2) {
+            ViewTab(symbol: "folder", title: "Files", selected: mode == "files") { mode = "files" }
+            ViewTab(symbol: "arrow.triangle.branch", title: "Commits", selected: mode == "commits") { mode = "commits" }
+            Spacer(minLength: 4)
+            pinButton
+        }
+        .padding(.horizontal, 8)
+        .padding(.top, 8)
+        .padding(.bottom, 6)
+    }
+
+    /// Pinned, the sidebar is a tile beside the document; unpinned, it slides out over it from the window edge.
+    private var pinButton: some View {
+        return Button(action: togglePin) {
+            Image(systemName: pinned ? "pin.fill" : "pin")
+                .font(.system(size: 11))
+                .foregroundStyle(pinned ? Color.accentColor : Color.secondary)
+                .frame(width: 22, height: 22)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .help(pinned ? "Unpin Sidebar" : "Pin Sidebar")
+        .accessibilityLabel(Text(pinned ? "Unpin Sidebar" : "Pin Sidebar"))
     }
 
     @ViewBuilder
@@ -312,7 +365,9 @@ struct FileSidebar: View {
                 DispatchQueue.main.async {
                     var isFolder: ObjCBool = false
                     FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder)
-                    if isFolder.boolValue { add([url]) }
+                    // A folder dragged within the sidebar is already in the workspace: dropping it back adds nothing.
+                    let inside = workspace.contains { url.standardizedFileURL.path.hasPrefix($0.standardizedFileURL.path + "/") || url.standardizedFileURL == $0.standardizedFileURL }
+                    if isFolder.boolValue { if !inside { add([url]) } }
                     else { NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, _ in } }
                 }
             }
@@ -357,12 +412,14 @@ private struct FileRow: View {
             } label: {
                 label
             }
+            .tag(entry)
         } else {
-            label
+            label.tag(entry)
         }
     }
 
     private var isCurrent: Bool { current?.standardizedFileURL == entry.url.standardizedFileURL }
+    @State private var hovering = false
     @ObservedObject private var git = GitStatus.shared
 
     /// Git change dot: orange modified, green new, grey for a folder holding changes.
@@ -394,9 +451,14 @@ private struct FileRow: View {
         }
         .padding(.vertical, 1)
         .padding(.horizontal, 4)
-        .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(isCurrent ? Color.accentColor.opacity(0.18) : .clear))
+        .background(RoundedRectangle(cornerRadius: 5, style: .continuous)
+            .fill(isCurrent ? Color.accentColor.opacity(0.18) : Color.primary.opacity(hovering ? 0.06 : 0)))
         .contentShape(Rectangle())
-        .onTapGesture { tree.open(entry) }
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.1), value: hovering)
+        // Drag a file or folder out: into the terminal it becomes its path, into Finder or another app the file itself.
+        // Clicks open through the list's selection (FileSidebar.picked), so nothing here competes with the drag.
+        .onDrag { NSItemProvider(object: entry.url as NSURL) }
         .help(entry.name)
         .contextMenu {
             let folder = entry.isFolder ? entry.url : entry.url.deletingLastPathComponent()
@@ -412,31 +474,6 @@ private struct FileRow: View {
                 NSPasteboard.general.setString(entry.url.path, forType: .string)
             }
         }
-    }
-}
-
-/// The divider on the right of the sidebar; dragging changes the width (180 to 420 pt) and the width is remembered.
-struct SidebarDivider: View {
-    @ObservedObject private var settings = AppSettings.shared
-    @State private var start: Double?
-
-    var body: some View {
-        Rectangle()
-            .fill(Color.primary.opacity(0.08))
-            .frame(width: 1)
-            .overlay(
-                Color.clear
-                    .frame(width: 8)
-                    .contentShape(Rectangle())
-                    .onHover { inside in if inside { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() } }
-                    .gesture(DragGesture(minimumDistance: 1)
-                        .onChanged { value in
-                            let base = start ?? settings.sidebarWidth
-                            start = base
-                            settings.sidebarWidth = min(420, max(180, base + value.translation.width))
-                        }
-                        .onEnded { _ in start = nil })
-            )
     }
 }
 
@@ -475,5 +512,35 @@ enum Workspace {
             AppSettings.shared.showSidebar = true
         }
         if let window { panel.beginSheetModal(for: window, completionHandler: done) } else { done(panel.runModal()) }
+    }
+}
+
+
+/// One icon of the sidebar's view bar.
+private struct ViewTab: View {
+    let symbol: String
+    let title: LocalizedStringKey
+    let selected: Bool
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Image(systemName: symbol).font(.system(size: 13))
+                if selected { Text(title).font(.system(size: 12, weight: .medium)) }
+            }
+            .padding(.horizontal, selected ? 10 : 7)
+            .frame(height: 26)
+            .foregroundStyle(selected ? Color.primary : Color.secondary)
+            .background(Capsule(style: .continuous).fill(Color.primary.opacity(selected ? 0.08 : (hovering ? 0.05 : 0))))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(title)
+        .accessibilityLabel(Text(title))
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .animation(.easeOut(duration: 0.12), value: selected)
     }
 }

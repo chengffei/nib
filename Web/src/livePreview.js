@@ -9,6 +9,20 @@ import { isMermaid, mountMermaid } from './mermaid.js'
 /** Read mode: no line is "being edited"; the whole document is rendered. */
 export const reading = Facet.define({ combine: (values) => values.some(Boolean) })
 
+const LONE_DASH = /^ {0,3}-[ \t]*$/
+/** True when a line holds only "-": a setext underline by CommonMark, or a list item about to be typed. */
+export const isLoneDash = (text) => LONE_DASH.test(text)
+
+/**
+ * A lone "-" typed under a paragraph is a setext underline by CommonMark, but while the cursor is on it the user is
+ * almost always starting a list. Until the cursor leaves that line, the heading is neither styled nor listed in the outline.
+ */
+export function typingListUnder(state, node) {
+  if (!node.name.startsWith('SetextHeading') || state.facet(reading)) return false
+  const under = state.doc.lineAt(node.to)
+  return isLoneDash(under.text) && state.selection.ranges.some((r) => r.head >= under.from && r.head <= under.to)
+}
+
 /** The selection expanded to whole lines; nodes intersecting it count as "being edited". */
 export function activeRanges(state) {
   if (state.facet(reading)) return []
@@ -339,6 +353,7 @@ function build(view) {
 
         if (name.startsWith('ATXHeading') || name.startsWith('SetextHeading')) {
           const level = name[name.length - 1]
+          if (typingListUnder(state, n)) return
           lineDeco(doc.lineAt(n.from).from, `nib-h nib-h${level}`)
           if (!state.facet(reading)) decos.push(Decoration.widget({ widget: new LevelWidget(level), side: -1 }).range(doc.lineAt(n.from).from))
           return

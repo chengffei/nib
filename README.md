@@ -36,14 +36,14 @@ More and more of the Markdown on your Mac is written by agents: specs, plans, no
 ## Document and terminal, tiled
 
 - **A terminal beside the document.** ``⌃` `` opens it on the left, right or bottom. It's [Ghostty](https://ghostty.org)'s engine drawing natively with Metal, so long agent sessions stay smooth.
-- **Tabs, many of them.** `⌘T` opens another terminal tab while you're typing in one; rename a tab with a double-click. Drag the gap to resize, or maximize the terminal to the top.
+- **Tabs, many of them.** `⌘T` opens another terminal tab while you're typing in one; click the selected tab’s name to rename it, as in Finder. Drag the gap to resize, or maximize the terminal to the top.
 - **Terminals outlive documents.** Close the last document and the terminal stays, in a window of its own. Open a document there and it moves back beside it.
 - **Back where you left off.** Quit and reopen Nib: terminal tabs come back with their names and folders, and Claude Code sessions resume.
 - **Tiles, not panels.** Document, terminal and sidebar sit as cards with a gap between them; the one you're typing in has an accent outline.
 
 ## Working with Claude Code
 
-- **An inbox for every tab.** The bell in the title bar shows which tabs need your approval, which have finished and which are still working, across all windows. Click one to go there.
+- **An inbox for every tab.** The bell in the terminal’s tab bar shows which tabs need your approval, which have finished and which are still working, across all windows. Click one to go there.
 - **See it at work.** A tab running Claude Code shows a turning arc.
 - **Claude sees what you see.** Nib speaks Claude Code's editor protocol: `claude` started in a Nib terminal knows the document you're on and what you've selected.
 - **Send a selection.** Select lines and press `⌥⌘K`; they arrive in Claude's input as `@file#L12-20`.
@@ -58,7 +58,7 @@ Status and session restore use Claude Code hooks, which Nib adds to `~/.claude/s
 </p>
 
 - **A sidebar you can pin.** Pin it as a tile on the left or right, or let it slide out from the edge when you need it.
-- **Files and commits.** The Files view shows your workspace folders with git dots: orange for modified, green for new. The Commits view draws the history as a graph; open a commit to see its files, open a file, or look at its diff.
+- **Files and commits.** The Files view shows your workspace folders marked as in VS Code: M modified, U new, D deleted (struck through where it was). The Commits view draws the history as a graph; open a commit to see its files, open a file, or look at its diff.
 - **Find anything.** `⇧⌘O` opens files by name, pinyin included. `⇧⌘F` searches every Markdown file in the workspace and jumps to the line.
 
 ## Writing

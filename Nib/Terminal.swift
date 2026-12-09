@@ -622,7 +622,7 @@ extension NSView {
 
 /// Terminal keys. ⌃` and ⇧⌃` are matched by key position, not by the character: with a Chinese input source the ` key types "·",
 /// so a menu key equivalent never matched (12-09). While a terminal has the keyboard, the document tab commands act on terminal tabs
-/// instead: New Tab (⌘T) opens a terminal tab, ⌘W closes the terminal tab (not the document), Show Previous/Next Tab and ⌃⇥ switch.
+/// instead: New Tab (⌘T) and New (⌘N) open a terminal tab, ⌘W closes the terminal tab (not the document), Show Previous/Next Tab and ⌃⇥ switch.
 /// A local monitor sees keys before the input method and before the menus.
 @MainActor
 enum TerminalKeys {
@@ -649,7 +649,8 @@ enum TerminalKeys {
             if mods == [.control, .shift], store.current("New Terminal Tab") == Shortcut("$^`") { terminals.newTab(in: window); return true }
         }
         guard TerminalStore.terminalHasKeyboard(window), let pressed else { return false }
-        if pressed == store.current("New Tab") { terminals.newTab(in: window); return true }
+        // ⌘T and ⌘N follow the keyboard (12-09): in the terminal both open a terminal tab, as both open a document tab in a document.
+        if pressed == store.current("New Tab") || pressed == Shortcut("@n") { terminals.newTab(in: window); return true }
         if pressed == Shortcut("@w"), let session = terminals.selected(in: window) { terminals.close(session, in: window); return true }
         if pressed == store.current("Show Next Tab") || pressed == Shortcut("^\t") { terminals.selectAdjacent(1, in: window); return true }
         if pressed == store.current("Show Previous Tab") || pressed == Shortcut("$^\t") { terminals.selectAdjacent(-1, in: window); return true }

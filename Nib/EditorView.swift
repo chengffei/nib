@@ -222,6 +222,22 @@ struct EditorView: NSViewRepresentable {
                             if ProcessInfo.processInfo.environment["NIB_MAXIMIZE"] != nil, !TerminalSize.isMaximized(AppSettings.shared) {
                                 TerminalSize.toggleMaximized(AppSettings.shared)
                             }
+                            // NIB_KEYS=t,n: press ⌘ plus these keys in the terminal two seconds later, through the event queue.
+                            if let keys = ProcessInfo.processInfo.environment["NIB_KEYS"] {
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                                    for key in keys.split(separator: ",") {
+                                        let code: UInt16 = key == "t" ? 17 : key == "n" ? 45 : 0
+                                        if let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+                                                                        windowNumber: window.windowNumber, context: nil, characters: String(key),
+                                                                        charactersIgnoringModifiers: String(key), isARepeat: false, keyCode: code) {
+                                            NSApp.postEvent(event, atStart: false)
+                                        }
+                                    }
+                                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                                        NibApp.log("keys test: terminal tabs \(TerminalStore.shared.tabs(of: window).count), documents \(NSDocumentController.shared.documents.count)")
+                                    }
+                                }
+                            }
                             // NIB_TABS=n: n terminal tabs in all, to look at the tab bar.
                             for _ in 1..<max(1, Int(ProcessInfo.processInfo.environment["NIB_TABS"] ?? "") ?? 1) { TerminalStore.shared.newTab(in: window) }
                         }

@@ -218,6 +218,10 @@ struct EditorView: NSViewRepresentable {
                             if ProcessInfo.processInfo.environment["NIB_PASTE"] != nil {
                                 DispatchQueue.main.asyncAfter(deadline: .now() + 1) { NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: nil) }
                             }
+                            // NIB_MAXIMIZE=1: maximize the terminal (this writes the setting; put it back after).
+                            if ProcessInfo.processInfo.environment["NIB_MAXIMIZE"] != nil, !TerminalSize.isMaximized(AppSettings.shared) {
+                                TerminalSize.toggleMaximized(AppSettings.shared)
+                            }
                             // NIB_TABS=n: n terminal tabs in all, to look at the tab bar.
                             for _ in 1..<max(1, Int(ProcessInfo.processInfo.environment["NIB_TABS"] ?? "") ?? 1) { TerminalStore.shared.newTab(in: window) }
                         }

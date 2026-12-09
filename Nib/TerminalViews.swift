@@ -70,28 +70,45 @@ struct TileLayout: Layout {
             return
         }
         // The terminal can take the whole area: dragged to within `snap` of the far edge (or maximized from its tab bar),
-        // the document folds away and only the gap stays at that edge, to drag it back. Short of that the document keeps minMain.
+        // the document folds away and only the gap stays at that edge, to drag it back. At the bottom the gap moves into
+        // the window's top margin instead, so the terminal's top lines up with the sidebar (12-09: it sat 6 pt lower);
+        // at the sides the margin may hold the sidebar's own gap, so it stays in the area. Short of that the document keeps minMain.
         let snap: CGFloat = 80
-        func size(available: CGFloat) -> (terminal: CGFloat, full: Bool) {
-            if terminalSize >= available - snap { return (available, true) }
-            return (max(0, min(terminalSize, available - Self.minMain)), false)
+        let inset = Self.inset
+        func size(available: CGFloat) -> CGFloat? {
+            terminalSize >= available - snap ? nil : max(0, min(terminalSize, available - Self.minMain))
         }
         switch position {
         case .bottom:
-            let (height, full) = size(available: area.height - gap)
-            place(0, full ? CGRect(origin: area.origin, size: .zero) : CGRect(x: area.minX, y: area.minY, width: area.width, height: area.height - height - gap))
-            place(1, CGRect(x: area.minX, y: area.maxY - height - gap, width: area.width, height: gap))
-            place(2, CGRect(x: area.minX, y: area.maxY - height, width: area.width, height: height))
+            if let height = size(available: area.height - gap) {
+                place(0, CGRect(x: area.minX, y: area.minY, width: area.width, height: area.height - height - gap))
+                place(1, CGRect(x: area.minX, y: area.maxY - height - gap, width: area.width, height: gap))
+                place(2, CGRect(x: area.minX, y: area.maxY - height, width: area.width, height: height))
+            } else {
+                place(0, CGRect(origin: area.origin, size: .zero))
+                place(1, CGRect(x: area.minX, y: area.minY - inset, width: area.width, height: inset))
+                place(2, area)
+            }
         case .left:
-            let (width, full) = size(available: area.width - gap)
-            place(2, CGRect(x: area.minX, y: area.minY, width: width, height: area.height))
-            place(1, CGRect(x: area.minX + width, y: area.minY, width: gap, height: area.height))
-            place(0, full ? CGRect(origin: CGPoint(x: area.maxX, y: area.minY), size: .zero) : CGRect(x: area.minX + width + gap, y: area.minY, width: area.width - width - gap, height: area.height))
+            if let width = size(available: area.width - gap) {
+                place(2, CGRect(x: area.minX, y: area.minY, width: width, height: area.height))
+                place(1, CGRect(x: area.minX + width, y: area.minY, width: gap, height: area.height))
+                place(0, CGRect(x: area.minX + width + gap, y: area.minY, width: area.width - width - gap, height: area.height))
+            } else {
+                place(2, CGRect(x: area.minX, y: area.minY, width: area.width - gap, height: area.height))
+                place(1, CGRect(x: area.maxX - gap, y: area.minY, width: gap, height: area.height))
+                place(0, CGRect(origin: CGPoint(x: area.maxX, y: area.minY), size: .zero))
+            }
         case .right:
-            let (width, full) = size(available: area.width - gap)
-            place(0, full ? CGRect(origin: area.origin, size: .zero) : CGRect(x: area.minX, y: area.minY, width: area.width - width - gap, height: area.height))
-            place(1, CGRect(x: area.maxX - width - gap, y: area.minY, width: gap, height: area.height))
-            place(2, CGRect(x: area.maxX - width, y: area.minY, width: width, height: area.height))
+            if let width = size(available: area.width - gap) {
+                place(0, CGRect(x: area.minX, y: area.minY, width: area.width - width - gap, height: area.height))
+                place(1, CGRect(x: area.maxX - width - gap, y: area.minY, width: gap, height: area.height))
+                place(2, CGRect(x: area.maxX - width, y: area.minY, width: width, height: area.height))
+            } else {
+                place(0, CGRect(origin: area.origin, size: .zero))
+                place(1, CGRect(x: area.minX, y: area.minY, width: gap, height: area.height))
+                place(2, CGRect(x: area.minX + gap, y: area.minY, width: area.width - gap, height: area.height))
+            }
         }
     }
 }

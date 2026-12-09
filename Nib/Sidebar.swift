@@ -10,6 +10,8 @@ final class FileTree: ObservableObject {
     struct Entry: Identifiable, Hashable {
         let url: URL
         let isFolder: Bool
+        /// Deleted in git's working tree: shown struck through where it was, not openable.
+        var isDeleted = false
         var id: URL { url }
         var name: String { url.lastPathComponent }
         var isMarkdown: Bool { ["md", "markdown", "mdown", "mkd", "txt"].contains(url.pathExtension.lowercased()) }
@@ -45,10 +47,17 @@ final class FileTree: ObservableObject {
     }
 
     func entries(of folder: URL) -> [Entry] {
-        if let cached = children[folder] { return cached }
+        if let cached = children[folder] { return cached + ghosts(in: folder) }
         let list = Self.list(folder)
         DispatchQueue.main.async { self.children[folder] = list }
-        return list
+        return list + ghosts(in: folder)
+    }
+
+    /// Files deleted since the last commit, after the folder's real entries.
+    private func ghosts(in folder: URL) -> [Entry] {
+        GitStatus.shared.ghosts(in: folder).map {
+            Entry(url: folder.appendingPathComponent($0.name), isFolder: $0.isFolder, isDeleted: true)
+        }
     }
 
     /// Re-read the folders already expanded, leaving the expanded state unchanged.
@@ -89,6 +98,7 @@ final class FileTree: ObservableObject {
     // MARK: File operations
 
     func open(_ entry: Entry) {
+        if entry.isDeleted { return }
         if entry.isFolder {
             if expanded.contains(entry.url) { expanded.remove(entry.url) } else { expanded.insert(entry.url) }
         } else if entry.isMarkdown {
@@ -204,6 +214,8 @@ final class FileTree: ObservableObject {
 struct FileSidebar: View {
     let documentURL: URL?
     @ObservedObject var tree: FileTree
+    /// Deleted files are listed from git's status: redraw the top level when it changes.
+    @ObservedObject private var git = GitStatus.shared
     /// Whether this sidebar is the pinned tile (true) or the one sliding out over the document (false), and what the pin does.
     /// The setting alone is not enough: a window too narrow for the sidebar folds it away while the setting stays on.
     var pinned = false
@@ -402,7 +414,9 @@ private struct FileRow: View {
     let window: NSWindow?
 
     var body: some View {
-        if entry.isFolder {
+        if entry.isDeleted {
+            label
+        } else if entry.isFolder {
             DisclosureGroup(isExpanded: tree.isExpanded(entry.url)) {
                 if tree.expanded.contains(entry.url) {
                     ForEach(tree.entries(of: entry.url)) { child in
@@ -422,17 +436,47 @@ private struct FileRow: View {
     @State private var hovering = false
     @ObservedObject private var git = GitStatus.shared
 
-    /// Git change dot: orange modified, green new, grey for a folder holding changes.
-    @ViewBuilder private var changeDot: some View {
-        if entry.isFolder {
-            if git.hasChanges(in: entry.url) { dot(.secondary.opacity(0.6), "Contains changes") }
-        } else if let change = git.change(of: entry.url) {
-            change == .added ? dot(Color.green, "New file") : dot(Color.orange, "Modified")
+    /// The file's git change (deleted rows carry their own).
+    private var change: GitStatus.Change? {
+        entry.isDeleted ? .deleted : (entry.isFolder ? nil : git.change(of: entry.url))
+    }
+
+    private static func color(_ change: GitStatus.Change) -> Color {
+        switch change {
+        case .modified: Color.orange
+        case .added: Color.green
+        case .deleted: Color.red
         }
     }
 
-    private func dot(_ color: some ShapeStyle, _ help: LocalizedStringKey) -> some View {
-        Circle().fill(color).frame(width: 6, height: 6).padding(.trailing, 4).help(help)
+    /// As in VS Code: M, U or D for a file; for a folder a dot in the colour of its most important change, the counts in its tooltip.
+    @ViewBuilder private var changeMark: some View {
+        if entry.isFolder && !entry.isDeleted {
+            if let summary = git.summary(of: entry.url) {
+                Circle().fill(Self.color(summary.top).opacity(0.8)).frame(width: 6, height: 6).padding(.trailing, 5)
+                    .help(Self.describe(summary))
+            }
+        } else if let change {
+            Text(verbatim: change == .modified ? "M" : change == .added ? "U" : "D")
+                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .foregroundStyle(Self.color(change))
+                .frame(width: 14)
+                .help(change == .modified ? "Modified" : change == .added ? "New file" : "Deleted")
+        }
+    }
+
+    private static func describe(_ summary: GitStatus.Summary) -> String {
+        var parts: [String] = []
+        if summary.modified > 0 { parts.append(String(format: String(localized: "%lld modified"), summary.modified)) }
+        if summary.added > 0 { parts.append(String(format: String(localized: "%lld new"), summary.added)) }
+        if summary.deleted > 0 { parts.append(String(format: String(localized: "%lld deleted"), summary.deleted)) }
+        return parts.joined(separator: ", ")
+    }
+
+    /// Changed files take their change's colour, as in VS Code; other non-Markdown files stay grey.
+    private var nameStyle: AnyShapeStyle {
+        if let change { return AnyShapeStyle(Self.color(change).opacity(entry.isDeleted ? 0.7 : 0.9)) }
+        return entry.isFolder || entry.isMarkdown ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary)
     }
 
     private var label: some View {
@@ -443,11 +487,12 @@ private struct FileRow: View {
                 .frame(width: 16)
             Text(entry.isMarkdown ? (entry.name as NSString).deletingPathExtension : entry.name)
                 .font(.system(size: 13, weight: isCurrent ? .semibold : .regular))
-                .foregroundStyle(entry.isFolder || entry.isMarkdown ? .primary : .tertiary)
+                .strikethrough(entry.isDeleted)
+                .foregroundStyle(nameStyle)
                 .lineLimit(1)
                 .truncationMode(.middle)
             Spacer(minLength: 0)
-            changeDot
+            changeMark
         }
         .padding(.vertical, 1)
         .padding(.horizontal, 4)
@@ -465,10 +510,10 @@ private struct FileRow: View {
             Button("New File") { tree.newFile(in: folder) }
             Button("New Folder") { tree.newFolder(in: folder) }
             Divider()
-            Button("Rename…") { tree.rename(entry, in: window) }
-            Button("Move to Trash") { tree.trash(entry) }
+            Button("Rename…") { tree.rename(entry, in: window) }.disabled(entry.isDeleted)
+            Button("Move to Trash") { tree.trash(entry) }.disabled(entry.isDeleted)
             Divider()
-            Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([entry.url]) }
+            Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([entry.url]) }.disabled(entry.isDeleted)
             Button("Copy Path") {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(entry.url.path, forType: .string)

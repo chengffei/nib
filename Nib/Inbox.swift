@@ -1,29 +1,25 @@
 import SwiftUI
 
-/// The inbox: what Claude Code is doing in every terminal tab, across windows, as Otty's inbox shows it. A bell among the
-/// title-bar tools, with a count of tabs waiting for you (approval asked, or an answer finished or failed that you have not
+/// The inbox: what Claude Code is doing in every terminal tab, across windows, as Otty's inbox shows it. A bell in the
+/// terminal's tab bar (it reports on terminals, not on the document; 12-09), and in the title bar only while this window's
+/// terminal is hidden and a tab waits, with a count of tabs waiting for you (approval asked, or an answer finished or failed that you have not
 /// looked at); click a line to go to that tab. Fed by the Claude Code hooks (AgentStatus).
 struct InboxButton: View {
+    /// In the terminal's tab bar (small, borderless); otherwise a title-bar tool.
+    var inTerminalBar = false
     @ObservedObject private var store = TerminalStore.shared
     @State private var open = false
 
     var body: some View {
         let count = store.inboxCount
-        TitlebarItem(active: open, help: "Inbox — what each terminal tab is doing", action: { open.toggle() }) {
-            Image(systemName: count > 0 ? "bell.badge" : "bell")
-                .font(.system(size: 13))
-                .foregroundStyle(count > 0 ? Color.accentColor : (open ? .primary : .secondary))
-                .overlay(alignment: .topTrailing) {
-                    if count > 0 {
-                        Text(verbatim: "\(count)")
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 3.5)
-                            .frame(minWidth: 14, minHeight: 14)
-                            .background(Capsule().fill(Color.red))
-                            .offset(x: 9, y: -6)
-                    }
-                }
+        Group {
+            if inTerminalBar {
+                Button { open.toggle() } label: { bell(count, size: 12).frame(width: 22, height: 22).contentShape(Rectangle()) }
+                    .buttonStyle(.borderless)
+                    .help("Inbox — what each terminal tab is doing")
+            } else {
+                TitlebarItem(active: open, help: "Inbox — what each terminal tab is doing", action: { open.toggle() }) { bell(count, size: 13) }
+            }
         }
         .accessibilityLabel(Text("Inbox"))
         .accessibilityValue(Text(verbatim: "\(count)"))
@@ -33,6 +29,23 @@ struct InboxButton: View {
                 store.reveal(session)
             }
         }
+    }
+
+    private func bell(_ count: Int, size: CGFloat) -> some View {
+        Image(systemName: count > 0 ? "bell.badge" : "bell")
+            .font(.system(size: size))
+            .foregroundStyle(count > 0 ? Color.accentColor : (open ? .primary : .secondary))
+            .overlay(alignment: .topTrailing) {
+                if count > 0 {
+                    Text(verbatim: "\(count)")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 3.5)
+                        .frame(minWidth: 14, minHeight: 14)
+                        .background(Capsule().fill(Color.red))
+                        .offset(x: 9, y: -6)
+                }
+            }
     }
 }
 

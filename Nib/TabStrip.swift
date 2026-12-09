@@ -491,10 +491,12 @@ struct TitlebarTools: View {
     @ObservedObject private var terminals = TerminalStore.shared
 
     var body: some View {
-        // Kept on screen while a terminal tab waits for you, so the inbox's count is seen without hovering.
-        let visible = settings.alwaysShowTools || hover.inside || controller.showOutline || controller.showWordCount || terminals.inboxCount > 0
+        // The bell lives in the terminal's tab bar; here only while this window's terminal is hidden and a tab waits for you,
+        // and then the tools stay on screen so the count is seen without hovering.
+        let bell = terminals.inboxCount > 0 && !terminals.isOpen(controller.webView?.window)
+        let visible = settings.alwaysShowTools || hover.inside || controller.showOutline || controller.showWordCount || bell
         HStack(spacing: 2) {
-            InboxButton()
+            if bell { InboxButton() }
             WordCountButton(controller: controller)
             OutlineButton(controller: controller)
             EditToggle(controller: controller)

@@ -222,86 +222,80 @@ struct TerminalTile: View {
     }
 }
 
-/// Tabs on the left, as in Safari's compact tab bar; the document beside the terminal and the tile controls on the right.
+/// As in Otty (12-09): the tabs share the bar's width equally, each label at its left edge, the selected one filled; when
+/// they no longer fit at a minimum width the row scrolls. Then, on the right: new tab, the inbox bell (it reports on terminals,
+/// so it lives here rather than among the document's tools), a layout menu (position and maximize) and hide.
 private struct TerminalTabBar: View {
     let window: NSWindow?
     let inWindow: Bool
     @ObservedObject private var store = TerminalStore.shared
     @ObservedObject private var settings = AppSettings.shared
-    @State private var documentName: String?
+
+    static let minTabWidth: CGFloat = 96
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 2) {
             // Refreshed every second while shown: a tab is labelled by the program running in it, which changes without any event.
             TimelineView(.periodic(from: .now, by: 1)) { _ in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 2) {
-                        let tabs = store.tabs(of: window)
-                        let selected = store.selected(in: window)
-                        ForEach(tabs) { session in
-                            TerminalTabItem(session: session, selected: session === selected, window: window, canClose: tabs.count > 1 || !inWindow)
+                GeometryReader { geometry in
+                    let tabs = store.tabs(of: window)
+                    let selected = store.selected(in: window)
+                    let spacing: CGFloat = 2
+                    let fitted = (geometry.size.width - spacing * CGFloat(max(tabs.count - 1, 0))) / CGFloat(max(tabs.count, 1))
+                    let width = max(Self.minTabWidth, fitted)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: spacing) {
+                            ForEach(tabs) { session in
+                                TerminalTabItem(session: session, selected: session === selected, window: window,
+                                                canClose: tabs.count > 1 || !inWindow)
+                                    .frame(width: width)
+                            }
                         }
                     }
+                    .scrollDisabled(fitted >= Self.minTabWidth)
                 }
-                .fixedSize(horizontal: false, vertical: true)
             }
-            .layoutPriority(1)
+            .frame(height: 24)
             BarButton(symbol: "plus", help: "New Terminal Tab") { store.newTab(in: window) }
-            Spacer(minLength: 8)
-            if !inWindow, let documentName {
-                // The document the terminal sits beside: it follows the document tab that is shown. Left out when there is no room for its name.
-                ViewThatFits(in: .horizontal) {
-                    Label(documentName, systemImage: "doc.text")
-                        .labelStyle(.titleAndIcon)
-                        .lineLimit(1)
-                        .fixedSize()
-                        .foregroundStyle(.tertiary)
-                        .help(String(localized: "Current document"))
-                    Color.clear.frame(width: 0, height: 0)
-                }
-            }
-            if !inWindow {
-                let maximized = TerminalSize.isMaximized(settings)
-                BarButton(symbol: maximized ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
-                          help: maximized ? "Restore Terminal Size" : "Maximize Terminal") {
-                    TerminalSize.toggleMaximized(settings)
-                    if let window, let session = store.selected(in: window) { window.makeFirstResponder(session.view) }
-                }
-            }
-            Menu {
-                Picker(selection: $settings.terminalPosition) {
-                    ForEach(TerminalPosition.allCases) { Text($0.label).tag($0) }
-                } label: { EmptyView() }
-                    .pickerStyle(.inline)
-            } label: {
-                Image(systemName: settings.terminalPosition.symbol).frame(width: 22, height: 22)
-            }
-            .menuStyle(.button)
-            .buttonStyle(.borderless)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .help(String(localized: "Terminal Position"))
-            .accessibilityLabel(Text("Terminal Position"))
+            InboxButton(inTerminalBar: true)
+            layoutMenu
             if inWindow {
                 BarButton(symbol: "doc.badge.plus", help: "Open Document…") { NSDocumentController.shared.openDocument(nil) }
             } else {
                 BarButton(symbol: "xmark", help: "Hide Terminal") { store.hide(window) }
             }
         }
-        .font(.system(size: 11))
+        .font(.system(size: 12))
         .foregroundStyle(.secondary)
         .padding(.horizontal, 6)
-        .frame(height: 30)
+        .frame(height: 32)
         .overlay(alignment: .bottom) { Rectangle().fill(Color.primary.opacity(0.07)).frame(height: 1) }
-        .onAppear(perform: refreshDocument)
-        .onChange(of: window) { refreshDocument() }
-        .onReceive(NotificationCenter.default.publisher(for: WindowTabs.changed)) { _ in refreshDocument() }
     }
 
-    private func refreshDocument() {
-        guard let window, !(window is TerminalWindow) else { documentName = nil; return }
-        let shown = WindowTabs.shared.tabs(for: window).selected ?? window
-        documentName = NSDocumentController.shared.document(for: shown)?.displayName
+    /// Where the terminal sits, and (beside a document) maximize: one menu instead of two look-alike buttons.
+    private var layoutMenu: some View {
+        Menu {
+            Picker(selection: $settings.terminalPosition) {
+                ForEach(TerminalPosition.allCases) { Text($0.label).tag($0) }
+            } label: { EmptyView() }
+                .pickerStyle(.inline)
+            if !inWindow {
+                Divider()
+                let maximized = TerminalSize.isMaximized(settings)
+                Button(maximized ? "Restore Terminal Size" : "Maximize Terminal") {
+                    TerminalSize.toggleMaximized(settings)
+                    if let window, let session = store.selected(in: window) { window.makeFirstResponder(session.view) }
+                }
+            }
+        } label: {
+            Image(systemName: settings.terminalPosition.symbol).frame(width: 22, height: 22)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.borderless)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(String(localized: "Terminal Layout"))
+        .accessibilityLabel(Text("Terminal Layout"))
     }
 }
 
@@ -349,20 +343,21 @@ private struct TerminalTabItem: View {
             } else {
                 Text(verbatim: session.displayName).lineLimit(1).truncationMode(.tail)
             }
+            Spacer(minLength: 0)
             if canClose {
                 Button { store.close(session, in: window) } label: {
                     Image(systemName: "xmark").font(.system(size: 8, weight: .bold)).frame(width: 14, height: 14).contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
-                .opacity(hovering && !renaming ? 1 : 0)
+                .opacity((hovering || selected) && !renaming ? 1 : 0)
                 .help(String(localized: "Close Tab"))
                 .accessibilityLabel(Text("Close Tab"))
             }
         }
-        .padding(.leading, 8)
-        .padding(.trailing, canClose ? 3 : 8)
-        .frame(height: 22)
-        .frame(maxWidth: 200)
+        .padding(.leading, 10)
+        .padding(.trailing, canClose ? 4 : 10)
+        .frame(height: 24)
+        .frame(maxWidth: .infinity)
         .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
             .fill(Color.primary.opacity(selected ? 0.09 : (hovering ? 0.045 : 0))))
         .foregroundStyle(selected ? .primary : .secondary)

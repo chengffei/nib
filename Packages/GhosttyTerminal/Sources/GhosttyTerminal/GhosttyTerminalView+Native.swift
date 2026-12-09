@@ -97,7 +97,7 @@ extension GhosttyTerminalView {
     static let dropTypes: Set<NSPasteboard.PasteboardType> = [.string, .fileURL]
 
     /// 셸이 한 낱말로 읽게 경로의 특수 문자 앞에 역슬래시를 붙인다(Ghostty.Shell.escape).
-    static func shellEscaped(_ path: String) -> String {
+    public static func shellEscaped(_ path: String) -> String {
         var result = path
         for character in "\\ ()[]{}<>\"'`!#$&;|*?\t" {
             result = result.replacingOccurrences(of: String(character), with: "\\\(character)")
@@ -176,7 +176,8 @@ extension GhosttyTerminalView: NSMenuItemValidation {
     public func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
         case #selector(copy(_:)): hasSelection
-        case #selector(paste(_:)): NSPasteboard.general.string(forType: .string) != nil
+        // Nib: images and copied files paste too (see GhosttyRuntime.readClipboard and onPasteWithoutText).
+        case #selector(paste(_:)): NSPasteboard.general.canReadObject(forClasses: [NSString.self, NSURL.self, NSImage.self], options: nil)
         default: true
         }
     }

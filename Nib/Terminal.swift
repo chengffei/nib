@@ -54,13 +54,49 @@ final class TerminalSession: Identifiable {
         return Self.shells.contains(name) ? nil : name
     }
 
+    /// Claude Code runs in the foreground (its process is named after its version, "2.1.340").
+    var runsClaude: Bool {
+        guard let program = runningProgram else { return false }
+        return agent?.alive == true || program == "claude" || program.range(of: #"^\d+\.\d+"#, options: .regularExpression) != nil
+    }
+
+    /// ⌘V with an image and no text on the clipboard. Claude Code reads the clipboard itself on ⌃V and attaches the image,
+    /// as in Terminal.app; anything else gets the path of a PNG copy, as a dropped file would.
+    func pasteImage(from pasteboard: NSPasteboard) -> Bool {
+        guard pasteboard.canReadObject(forClasses: [NSImage.self], options: nil) else { return false }
+        if runsClaude { return view.write(Data([0x16])) }
+        guard let image = NSImage(pasteboard: pasteboard), let tiff = image.tiffRepresentation,
+              let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { return false }
+        let folder = Self.pastedImages
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let format = DateFormatter()
+        format.dateFormat = "yyyyMMdd-HHmmss"
+        let stamp = format.string(from: Date())
+        let file = folder.appendingPathComponent("image-\(stamp).png")
+        guard (try? png.write(to: file)) != nil else { return false }
+        view.pasteText(GhosttyTerminalView.shellEscaped(file.path))
+        return true
+    }
+
+    /// Pasted images kept for the programs that read them; cleared after a week.
+    nonisolated static let pastedImages = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("Nib/Pasted Images", isDirectory: true)
+
+    nonisolated static func clearOldPastedImages() {
+        let fm = FileManager.default
+        let cutoff = Date().addingTimeInterval(-7 * 86_400)
+        for url in (try? fm.contentsOfDirectory(at: pastedImages, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [] {
+            if let date = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate, date < cutoff {
+                try? fm.removeItem(at: url)
+            }
+        }
+    }
+
     /// The tab's label: the user's name, else the running program, else the folder the shell started in.
     var displayName: String {
         if let customName, !customName.isEmpty { return customName }
         if let program = runningProgram {
-            // Claude Code's process is named after its version ("2.1.340").
-            if agent?.alive == true || program.range(of: #"^\d+\.\d+"#, options: .regularExpression) != nil { return "claude" }
-            return program
+            return runsClaude ? "claude" : program
         }
         let folder = (workingDirectory as NSString).lastPathComponent
         return workingDirectory == NSHomeDirectory() ? "~" : folder
@@ -262,6 +298,7 @@ final class TerminalStore: ObservableObject {
         let tabs = owners[id] ?? TerminalTabs()
         owners[id] = tabs
         let session = TerminalSession(workingDirectory: workingDirectory, id: sessionID)
+        if owners.values.allSatisfy({ $0.sessions.isEmpty }) { DispatchQueue.global(qos: .utility).async { TerminalSession.clearOldPastedImages() } }
         session.view.onExit = { [weak self, weak session] _ in
             guard let self, let session else { return }
             self.remove(session)
@@ -285,6 +322,7 @@ final class TerminalStore: ObservableObject {
             session.needsAttention = true
             self.changed()
         }
+        session.view.onPasteWithoutText = { [weak session] pasteboard in session?.pasteImage(from: pasteboard) ?? false }
         session.view.onBell = { attention() }
         session.view.onNotification = { _, _ in attention() }
         tabs.sessions.append(session)
@@ -515,7 +553,7 @@ final class TerminalStore: ObservableObject {
         colors["foreground"] = !dark && !paper ? "#3d4247" : foreground.hex
         colors["cursor"] = (NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .systemBlue).hex
         // Padding comes from the tile (TerminalTile), not from Ghostty: a surface keeps the padding it was created with.
-        return GhosttyTheme(colors: colors, extraConfig: fontConfig() + ["cursor-style-blink = false"])
+        return GhosttyTheme(colors: colors, extraConfig: fontConfig() + ["cursor-style = block", "cursor-style-blink = false"])
     }
 
     /// The terminal font, matched to Otty's (12-09, side by side): Menlo at 14 pt, 20% more line height, macOS's own
@@ -530,8 +568,14 @@ final class TerminalStore: ObservableObject {
                 "font-size = 14", "adjust-cell-height = 20%", "alpha-blending = native",
                 // Light thickening: Ghostty draws thinner than Terminal.app; full strength (255) read heavy and blurred
                 // (iGhostVT measured a third more ink), 50 evens the strokes out (option C, chosen 12-09).
-                "font-thicken = true", "font-thicken-strength = 50"]
+                "font-thicken = true", "font-thicken-strength = 50",
+                // Chinese in PingFang SC. Left to the system, Menlo's fallback picked a font with Japanese glyph forms
+                // and punctuation set in the middle of the cell (12-09). A codepoint map keeps Ghostty's fallback sizing.
+                "font-codepoint-map = \(cjkRanges)=PingFang SC"]
     }
+
+    /// CJK ideographs (with extension A and compatibility), CJK punctuation, full-width forms.
+    private static let cjkRanges = "U+3000-U+303F,U+3400-U+4DBF,U+4E00-U+9FFF,U+F900-U+FAFF,U+FF00-U+FFEF"
 
     /// Nord (Otty's dark theme here).
     private static let darkPalette: [String: String] = [

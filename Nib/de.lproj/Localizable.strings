@@ -233,3 +233,8 @@
 "Connected, the inbox shows when Claude Code needs your approval, is working or has finished, tabs show it at work, and its sessions resume after Nib restarts. Connecting adds hooks to ~/.claude/settings.json (a backup is kept next to it); they do nothing outside Nib’s terminals." = "Verbunden zeigt der Eingang, ob Claude Code eine Freigabe braucht, arbeitet oder fertig ist, Tabs zeigen, wenn es arbeitet, und Sitzungen werden nach einem Neustart von Nib fortgesetzt. Beim Verbinden werden Hooks zu ~/.claude/settings.json hinzugefügt (eine Sicherung bleibt daneben); außerhalb der Terminals von Nib tun sie nichts.";
 "The new language is used after Nib restarts." = "Die neue Sprache gilt nach einem Neustart von Nib.";
 "Restart Now" = "Jetzt neu starten";
+"Terminal Layout" = "Terminal-Layout";
+"%lld modified" = "%lld geändert";
+"%lld new" = "%lld neu";
+"%lld deleted" = "%lld gelöscht";
+"Deleted" = "Gelöscht";

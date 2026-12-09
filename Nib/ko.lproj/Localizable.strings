@@ -233,3 +233,8 @@
 "Connected, the inbox shows when Claude Code needs your approval, is working or has finished, tabs show it at work, and its sessions resume after Nib restarts. Connecting adds hooks to ~/.claude/settings.json (a backup is kept next to it); they do nothing outside Nib’s terminals." = "연결하면 받은 편지함에 Claude Code의 승인 대기, 작업 중, 완료가 표시되고, 탭에는 작업 중 표시가 나타나며, Nib을 다시 시작하면 세션이 이어집니다. 연결하면 ~/.claude/settings.json에 hooks가 추가되며(옆에 백업 보관), Nib 밖의 터미널에서는 아무 동작도 하지 않습니다.";
 "The new language is used after Nib restarts." = "새 언어는 Nib을 다시 시작한 후 적용됩니다.";
 "Restart Now" = "지금 다시 시작";
+"Terminal Layout" = "터미널 레이아웃";
+"%lld modified" = "수정 %lld개";
+"%lld new" = "새 파일 %lld개";
+"%lld deleted" = "삭제 %lld개";
+"Deleted" = "삭제됨";

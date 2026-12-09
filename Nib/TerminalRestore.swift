@@ -58,6 +58,8 @@ enum TerminalRestore {
     /// At launch, once the document windows the system restores are up: the tabs go into the frontmost document window,
     /// or into a terminal window if no document opened.
     static func restoreAtLaunch() {
+        // A debug instance driving the terminal must not resume (or overwrite) the tabs of the Nib in use.
+        if NibApp.debug, ProcessInfo.processInfo.environment["NIB_ACTION"]?.hasPrefix("terminal:") == true { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
             MainActor.assumeIsolated {
                 defer { restored = true }

@@ -44,6 +44,9 @@ public final class GhosttyTerminalView: NSView, NSTextInputClient {
     public var onProgress: ((GhosttyProgress) -> Void)?
     /// Nib: the terminal took or gave up the keyboard (first responder).
     public var onFocusChange: ((Bool) -> Void)?
+    /// Nib: ⌘V with no text on the clipboard (a screenshot, an image copied from a browser). The host decides what to type
+    /// (Claude Code reads the image itself on ⌃V; a shell gets the path of a saved copy). Return true when handled.
+    public var onPasteWithoutText: ((NSPasteboard) -> Bool)?
     /// 손쉬운 사용이 읽는 화면 글(0.5초 캐시).
     var screenCache: (text: String, at: Date)?
 

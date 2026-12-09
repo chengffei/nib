@@ -3,8 +3,9 @@ import Combine
 import CoreServices
 import Foundation
 
-/// Change dots in the sidebar for workspace folders inside a git repository: modified files orange, new files green,
-/// folders holding changes grey. Read-only: runs `git status --no-optional-locks` so it never takes the index lock
+/// Change marks in the sidebar for workspace folders inside a git repository, as in VS Code: a letter and a tinted name,
+/// M modified (orange), U new (green), D deleted (red, listed as a struck-through row where the file was); a folder holding
+/// changes gets a dot in the colour of its most important change and a tooltip counting them (12-09: dots alone did not say which). Read-only: runs `git status --no-optional-locks` so it never takes the index lock
 /// a commit in the terminal might need at the same moment.
 ///
 /// When it runs: only while the sidebar is shown and the workspace has folders. An FSEvents stream per repository
@@ -14,12 +15,31 @@ import Foundation
 final class GitStatus: ObservableObject {
     static let shared = GitStatus()
 
-    enum Change { case modified, added }
+    enum Change: Int, Comparable {
+        // Order of importance, for a folder's dot.
+        case added, deleted, modified
+        static func < (a: Change, b: Change) -> Bool { a.rawValue < b.rawValue }
+    }
+
+    /// Changes below a folder, counted.
+    struct Summary: Equatable {
+        var modified = 0, added = 0, deleted = 0
+        var top: Change { modified > 0 ? .modified : deleted > 0 ? .deleted : .added }
+        mutating func add(_ change: Change) {
+            switch change {
+            case .modified: modified += 1
+            case .added: added += 1
+            case .deleted: deleted += 1
+            }
+        }
+    }
 
     /// Absolute path → change, for files.
     @Published private(set) var files: [String: Change] = [:]
-    /// Absolute paths of folders that contain a change somewhere below.
-    @Published private(set) var folders: Set<String> = []
+    /// Absolute paths of folders that contain a change somewhere below, with the changes counted.
+    @Published private(set) var folders: [String: Summary] = [:]
+    /// Existing folder → names of deleted files (or of folders gone with them) that were directly inside it.
+    @Published private(set) var ghosts: [String: [(name: String, isFolder: Bool)]] = [:]
 
     /// Workspace folder → its repository root (nil: not in a repository). Looked up once per folder.
     private var repositories: [String: String?] = [:]
@@ -39,7 +59,8 @@ final class GitStatus: ObservableObject {
     }
 
     func change(of url: URL) -> Change? { files[url.standardizedFileURL.path] }
-    func hasChanges(in folder: URL) -> Bool { folders.contains(folder.standardizedFileURL.path) }
+    func summary(of folder: URL) -> Summary? { folders[folder.standardizedFileURL.path] }
+    func ghosts(in folder: URL) -> [(name: String, isFolder: Bool)] { ghosts[folder.standardizedFileURL.path] ?? [] }
 
     /// Called when Nib becomes active or saves: catches anything the event stream could not (e.g. a repository created later).
     func refresh() { schedule(delay: 0) }
@@ -48,7 +69,8 @@ final class GitStatus: ObservableObject {
         guard show, !folders.isEmpty, Git.executable != nil else {
             stopAll()
             files = [:]
-            self.folders = []
+            self.folders = [:]
+            ghosts = [:]
             return
         }
         let wanted = Set(folders)
@@ -98,13 +120,31 @@ final class GitStatus: ObservableObject {
                     files[folder + path.dropFirst(real.count)] = change
                 }
             }
-            var parents = Set<String>()
-            for path in files.keys {
+            var parents: [String: Summary] = [:]
+            let tops = roots.union(folders)
+            for (path, change) in files {
                 var folder = (path as NSString).deletingLastPathComponent
-                let tops = roots.union(folders)
                 while let root = tops.first(where: { folder == $0 || folder.hasPrefix($0 + "/") }), folder.count >= root.count {
-                    guard parents.insert(folder).inserted else { break }
+                    parents[folder, default: Summary()].add(change)
+                    if folder == root { break }
                     folder = (folder as NSString).deletingLastPathComponent
+                }
+            }
+            // A deleted file shows in the nearest folder that still exists: as itself, or as the folder that went with it.
+            var ghostSets: [String: [String: Bool]] = [:]
+            let fm = FileManager.default
+            for (path, change) in files where change == .deleted {
+                var child = path
+                var parent = (path as NSString).deletingLastPathComponent
+                while !fm.fileExists(atPath: parent), parent.count > 1 {
+                    child = parent
+                    parent = (parent as NSString).deletingLastPathComponent
+                }
+                ghostSets[parent, default: [:]][(child as NSString).lastPathComponent] = child != path
+            }
+            let ghosts = ghostSets.mapValues { names in
+                names.map { (name: $0.key, isFolder: $0.value) }.sorted { a, b in
+                    a.isFolder != b.isFolder ? a.isFolder : a.name.localizedStandardCompare(b.name) == .orderedAscending
                 }
             }
             await MainActor.run {
@@ -113,7 +153,15 @@ final class GitStatus: ObservableObject {
                 self.watch(roots)
                 if self.files != files { self.files = files }
                 if self.folders != parents { self.folders = parents }
+                if !Self.same(self.ghosts, ghosts) { self.ghosts = ghosts }
             }
+        }
+    }
+
+    private static func same(_ a: [String: [(name: String, isFolder: Bool)]], _ b: [String: [(name: String, isFolder: Bool)]]) -> Bool {
+        a.count == b.count && a.allSatisfy { key, list in
+            guard let other = b[key], other.count == list.count else { return false }
+            return zip(list, other).allSatisfy { $0.name == $1.name && $0.isFolder == $1.isFolder }
         }
     }
 
@@ -189,8 +237,12 @@ enum Git {
             let x = record[record.startIndex]
             let y = record[record.index(after: record.startIndex)]
             let path = root + "/" + record.dropFirst(3)
-            if x == "D" || y == "D" { continue }
-            result[path] = (x == "?" || x == "A") ? .added : .modified
+            if x == "D" || y == "D" {
+                // Deleted, unless it is back on disk (deleted from the index, still in the folder: untracked again).
+                result[path] = FileManager.default.fileExists(atPath: path) ? .added : .deleted
+            } else {
+                result[path] = (x == "?" || x == "A") ? .added : .modified
+            }
         }
         return result
     }

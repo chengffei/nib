@@ -162,7 +162,14 @@ public final class GhosttyRuntime {
                 wantsText = true
             }
         }
-        guard wantsText, let text = NSPasteboard.general.string(forType: .string) else {
+        let pasteboard = NSPasteboard.general
+        // Nib: files copied in Finder paste as their paths (Finder also puts the bare name on the clipboard as text),
+        // so an image copied there attaches in Claude Code as it does when dropped.
+        let files = (pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
+        let fileText = files.isEmpty ? nil : files.map { GhosttyTerminalView.shellEscaped($0.path) }.joined(separator: " ")
+        guard wantsText, let text = fileText ?? pasteboard.string(forType: .string) else {
+            // Nib: no text, e.g. a screenshot. The host may still paste something for it.
+            if wantsText { DispatchQueue.main.async { _ = view.onPasteWithoutText?(pasteboard) } }
             return GHOSTTY_CLIPBOARD_READ_UNAVAILABLE
         }
         let mime = strdup("text/plain")
@@ -215,7 +222,7 @@ enum GhosttyConfigText {
             // xterm(WebKit)은 글자를 다듬어 굵게 그렸다. Ghostty 기본은 다듬기가 꺼져 있어 같은 Menlo 13이 잉크가
             // 25% 적었다(10/31 실측: 웹뷰 1,403,583 vs 1,053,623, thicken을 켜면 1,403,449) — "너무 얇다"는 평.
             "font-thicken = true",
-            "cursor-style = bar",
+            "cursor-style = block",
             "cursor-style-blink = true",
             "macos-option-as-alt = false",
             // 여백은 앱의 카드가 준다.

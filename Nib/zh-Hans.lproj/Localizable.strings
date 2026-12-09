@@ -233,3 +233,8 @@
 "Connected, the inbox shows when Claude Code needs your approval, is working or has finished, tabs show it at work, and its sessions resume after Nib restarts. Connecting adds hooks to ~/.claude/settings.json (a backup is kept next to it); they do nothing outside Nib’s terminals." = "连接后，收件箱会显示 Claude Code 等你批准、正在工作或已完成，终端标签页会显示它正在工作，Nib 重启后会话自动恢复。连接会在 ~/.claude/settings.json 中添加 hooks（旁边保留一份备份），它们在 Nib 以外的终端里不起作用。";
 "The new language is used after Nib restarts." = "新语言在 Nib 重新启动后生效。";
 "Restart Now" = "立即重新启动";
+"Terminal Layout" = "终端布局";
+"%lld modified" = "%lld 个已修改";
+"%lld new" = "%lld 个新增";
+"%lld deleted" = "%lld 个已删除";
+"Deleted" = "已删除";

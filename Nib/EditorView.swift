@@ -207,6 +207,20 @@ struct EditorView: NSViewRepresentable {
                         if action == "close" {
                             (NSApp.keyWindow ?? NSApp.windows.first { $0.isVisible && NSDocumentController.shared.document(for: $0) != nil })?.performClose(nil)
                         }
+                        // NIB_ACTION=terminal:<command> opens the terminal and runs the command (debug launches skip terminal restore).
+                        if action.hasPrefix("terminal:"), let window = self.host?.window {
+                            window.setFrame(NSRect(x: 80, y: 80, width: 1200, height: 760), display: true)
+                            TerminalStore.shared.toggle(window)
+                            let session = TerminalStore.shared.currentSession(for: window)
+                            session.view.sendText(String(action.dropFirst("terminal:".count)))
+                            session.view.pressReturn()
+                            // NIB_PASTE=1: Paste into the terminal a second later, as ⌘V does.
+                            if ProcessInfo.processInfo.environment["NIB_PASTE"] != nil {
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: nil) }
+                            }
+                            // NIB_TABS=n: n terminal tabs in all, to look at the tab bar.
+                            for _ in 1..<max(1, Int(ProcessInfo.processInfo.environment["NIB_TABS"] ?? "") ?? 1) { TerminalStore.shared.newTab(in: window) }
+                        }
                         if action == "plain" { NSApp.sendAction(#selector(NSTextView.pasteAsPlainText(_:)), to: nil, from: nil) }
                     }
                 }

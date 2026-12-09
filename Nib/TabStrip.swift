@@ -26,6 +26,17 @@ final class WindowTabs {
     /// When a new window comes on screen the system makes old and new windows take focus in turn; focus changes in this period are not treated as tab switches.
     private var adopting = 0
 
+    // MARK: Pinned tabs (12-09, as in VS Code)
+    // A pinned tab sits at the left of its group and opens again at the next launch. ⌘W leaves it open (VS Code's
+    // default); closing it from its menu or the red light unpins it; quitting keeps it. Pinned windows in pin order.
+    private var pinned: [ObjectIdentifier] = []
+    /// Files to pin as they open at launch, in order; nothing is saved before they were all looked for.
+    private var launchPins: [URL] = []
+    private var pinsRestored = false
+    /// Quitting: windows closing on the way out stay pinned.
+    var quitting = false
+    static let pinsKey = "pinnedDocuments"
+
     private init() {
         let center = NotificationCenter.default
         center.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { note in
@@ -53,6 +64,13 @@ final class WindowTabs {
         // The document just opened is added to Recents; cleared if that is turned off in Settings. Window restoration is also aligned with the setting here.
         AppSettings.applyHistory(window: window)
         AppSettings.applyChrome(window)
+        // A file pinned last time, opening at launch: pinned again.
+        var launchPin = false
+        if let url = Self.fileURL(of: window), let order = launchPins.firstIndex(of: url) {
+            launchPins[order] = URL(fileURLWithPath: "/")
+            pinned.append(ObjectIdentifier(window))
+            launchPin = true
+        }
         // Opened from a terminal window: the document takes that window's place and its terminal, in a group of its own.
         if let host = TerminalWindow.claimant, host.isVisible {
             let group = Group()
@@ -75,7 +93,22 @@ final class WindowTabs {
             post()
             return
         }
-        let index = target.windows.firstIndex { $0 === current }.map { $0 + 1 } ?? target.windows.count
+        // Opening at launch beside a document already shown: it takes its place on the left, out of sight.
+        if launchPin {
+            target.windows.append(window)
+            arrange(target)
+            window.setFrame(current.frame, display: false)
+            // The document controller shows the window after this: keep it invisible until it can be tucked away.
+            window.alphaValue = 0
+            DispatchQueue.main.async {
+                if target.selected !== window { window.orderOut(nil) }
+                window.alphaValue = 1
+            }
+            post()
+            return
+        }
+        let pinnedCount = target.windows.filter(isPinned).count
+        let index = max(pinnedCount, target.windows.firstIndex { $0 === current }.map { $0 + 1 } ?? target.windows.count)
         target.windows.insert(window, at: index)
         target.selected = window
         lastActive = target
@@ -163,7 +196,8 @@ final class WindowTabs {
     /// Tabs with unsaved changes are switched to one by one and asked about; if the user cancels, stop and leave the remaining ones open.
     func closeOthers(keeping window: NSWindow, rightOnly: Bool) {
         guard let group = group(of: window), let index = group.windows.firstIndex(where: { $0 === window }) else { return }
-        let targets = rightOnly ? Array(group.windows[(index + 1)...]) : group.windows.filter { $0 !== window }
+        // Pinned tabs stay, as in VS Code.
+        let targets = (rightOnly ? Array(group.windows[(index + 1)...]) : group.windows.filter { $0 !== window }).filter { !isPinned($0) }
         select(window)
         closeInTurn(targets, thenSelect: window)
     }
@@ -226,6 +260,7 @@ final class WindowTabs {
             closedURLs.append(url)
         }
         group.windows.remove(at: index)
+        if !quitting { pinned.removeAll { $0 == ObjectIdentifier(window) } }
         if group.windows.isEmpty {
             groups.removeAll { $0 === group }
             NotificationCenter.default.post(name: Self.groupClosed, object: ObjectIdentifier(group), userInfo: ["frame": window.frame])
@@ -253,7 +288,90 @@ final class WindowTabs {
     }
 
     private func post() {
+        savePins()
         NotificationCenter.default.post(name: Self.changed, object: nil)
+    }
+
+    // MARK: Pinning
+
+    func isPinned(_ window: NSWindow) -> Bool { pinned.contains(ObjectIdentifier(window)) }
+
+    /// Pin or unpin a tab; a pinned tab moves to the end of the pinned ones, an unpinned one just after them.
+    func togglePin(_ window: NSWindow) {
+        guard let group = group(of: window), Self.fileURL(of: window) != nil else { return }
+        let id = ObjectIdentifier(window)
+        if let at = pinned.firstIndex(of: id) {
+            pinned.remove(at: at)
+        } else {
+            let others = group.windows.filter(isPinned).map(ObjectIdentifier.init)
+            let after = others.compactMap { pinned.firstIndex(of: $0) }.max().map { $0 + 1 } ?? pinned.count
+            pinned.insert(id, at: after)
+        }
+        arrange(group)
+        post()
+    }
+
+    /// Pinned tabs first in pin order, the rest as they were.
+    private func arrange(_ group: Group) {
+        let pins = group.windows.filter(isPinned).sorted { a, b in
+            (pinned.firstIndex(of: ObjectIdentifier(a)) ?? 0) < (pinned.firstIndex(of: ObjectIdentifier(b)) ?? 0)
+        }
+        group.windows = pins + group.windows.filter { !isPinned($0) }
+    }
+
+    private static func fileURL(of window: NSWindow) -> URL? {
+        NSDocumentController.shared.document(for: window)?.fileURL?.standardizedFileURL
+    }
+
+    /// The pinned files, saved whenever the tabs change (renames included) and at quit.
+    func savePins() {
+        guard pinsRestored else { return }
+        let windows = groups.flatMap(\.windows)
+        let paths = pinned.compactMap { id in windows.first { ObjectIdentifier($0) == id }.flatMap(Self.fileURL(of:))?.path }
+        if UserDefaults.standard.stringArray(forKey: Self.pinsKey) != paths { UserDefaults.standard.set(paths, forKey: Self.pinsKey) }
+    }
+
+    /// At launch: open last time's pinned files on the left. When Nib was opened on its own (no file), the empty
+    /// Untitled document it starts with gives way to them.
+    func restorePins() {
+        let urls = (UserDefaults.standard.stringArray(forKey: Self.pinsKey) ?? []).map { URL(fileURLWithPath: $0).standardizedFileURL }
+            .filter { FileManager.default.fileExists(atPath: $0.path) }
+        guard !urls.isEmpty else { pinsRestored = true; return }
+        launchPins = urls
+        var left = urls.count
+        for url in urls {
+            NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { document, _, _ in
+                MainActor.assumeIsolated {
+                    // Already open (Nib was opened on that file): pin the window it has.
+                    if let window = document?.windowControllers.first?.window, !self.isPinned(window), let group = self.group(of: window) {
+                        self.pinned.append(ObjectIdentifier(window))
+                        self.arrange(group)
+                    }
+                    left -= 1
+                    guard left == 0 else { return }
+                    self.launchPins = []
+                    self.pinned.sort { a, b in
+                        let all = self.groups.flatMap(\.windows)
+                        let ua = all.first { ObjectIdentifier($0) == a }.flatMap(Self.fileURL(of:))
+                        let ub = all.first { ObjectIdentifier($0) == b }.flatMap(Self.fileURL(of:))
+                        return (ua.flatMap { urls.firstIndex(of: $0) } ?? 0) < (ub.flatMap { urls.firstIndex(of: $0) } ?? 0)
+                    }
+                    for group in self.groups { self.arrange(group) }
+                    self.pinsRestored = true
+                    self.closeEmptyUntitled()
+                    self.post()
+                }
+            }
+        }
+    }
+
+    /// The Untitled document a plain launch creates, still empty and untouched: closed once pinned files are open.
+    private func closeEmptyUntitled() {
+        for document in NSDocumentController.shared.documents where document.fileURL == nil && !document.isDocumentEdited {
+            guard let window = document.windowControllers.first?.window, let group = group(of: window), group.windows.count > 1 else { continue }
+            if group.selected === window, let first = group.windows.first(where: { $0 !== window }) { select(first) }
+            window.close()
+        }
     }
 }
 
@@ -267,6 +385,7 @@ final class TabStripModel: ObservableObject {
         let selected: Bool
         /// A new unsaved document has no path; the path items in the context menu are greyed out.
         let url: URL?
+        var pinned = false
     }
 
     @Published private(set) var tabs: [Tab] = []
@@ -328,7 +447,8 @@ final class TabStripModel: ObservableObject {
         let (list, selected) = WindowTabs.shared.tabs(for: window)
         windowRefs = Dictionary(uniqueKeysWithValues: list.map { (ObjectIdentifier($0), WeakWindow(window: $0)) })
         let next = list.map { Tab(id: ObjectIdentifier($0), title: $0.title, edited: $0.isDocumentEdited, selected: $0 === selected,
-                                     url: NSDocumentController.shared.document(for: $0)?.fileURL) }
+                                     url: NSDocumentController.shared.document(for: $0)?.fileURL,
+                                     pinned: WindowTabs.shared.isPinned($0)) }
         if next != tabs { tabs = next }
         let editing = WindowTabs.shared.renaming.map(ObjectIdentifier.init)
         if editing != renaming { renaming = editing }
@@ -381,13 +501,17 @@ final class TabStripModel: ObservableObject {
         DocumentRename.rename(target, to: name)
     }
 
+    func togglePin(_ id: ObjectIdentifier) {
+        if let target = windows[id] { WindowTabs.shared.togglePin(target) }
+    }
+
     func closeOthers(_ id: ObjectIdentifier, rightOnly: Bool) {
         if let target = windows[id] { WindowTabs.shared.closeOthers(keeping: target, rightOnly: rightOnly) }
     }
 
     func hasTabsToRight(of id: ObjectIdentifier) -> Bool {
         guard let index = tabs.firstIndex(where: { $0.id == id }) else { return false }
-        return index < tabs.count - 1
+        return tabs[(index + 1)...].contains { !$0.pinned }
     }
 }
 
@@ -644,6 +768,7 @@ struct TabStrip: View {
                           select: { model.click(tab.id) }, close: { model.close(tab.id) },
                           renaming: model.renaming == tab.id, rename: { model.beginRename(tab.id) },
                           finish: { model.finishRename(tab.id, to: $0) },
+                          unpin: { model.togglePin(tab.id) },
                           shortcut: hint.visible ? CommandHint.number(at: index, of: model.tabs.count) : nil)
                     .contextMenu { TabMenu(tab: tab, model: model) }
                     .onHover { inside in
@@ -676,6 +801,7 @@ private struct TabButton: View {
     var renaming = false
     var rename: () -> Void = {}
     var finish: (String?) -> Void = { _ in }
+    var unpin: () -> Void = {}
     /// Shown on the right while ⌘ is held (see CommandHint).
     var shortcut: Int? = nil
 
@@ -703,12 +829,17 @@ private struct TabButton: View {
                 .truncationMode(.middle)
                 .foregroundStyle(tab.selected ? .primary : .secondary)
                 // Narrow tabs give up margin for the close button; if too narrow (<40), draw no text at all rather than leave only an ellipsis.
+                // A pinned tab keeps room on the left for its pin, which is always shown.
                 .padding(.horizontal, min(24, width * 0.2))
+                .padding(.leading, tab.pinned ? max(0, 20 - min(24, width * 0.2)) : 0)
                 .opacity(width < 40 ? 0 : 1)
             }
             // Left slot: close on hover, a dot when there are unsaved changes; the title stays centred and does not jump.
             HStack {
-                if hovering && !single {
+                if tab.pinned && !single && (hovering || !tab.edited) {
+                    // A pinned tab shows a pin where others show close; clicking it unpins (as in VS Code).
+                    PinButton(hovering: hovering, action: unpin)
+                } else if hovering && !single {
                     CloseButton(action: close)
                 } else if tab.edited {
                     Circle().fill(.secondary).frame(width: 6, height: 6).frame(width: 18)
@@ -754,6 +885,10 @@ private struct DocumentTitle: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
             }
+            if tab.pinned && !renaming {
+                Image(systemName: "pin.fill").font(.system(size: 10)).foregroundStyle(.tertiary).rotationEffect(.degrees(45))
+                    .help("Pinned")
+            }
             if tab.edited && !renaming {
                 Text("— Edited").font(.system(size: 13)).foregroundStyle(.tertiary).lineLimit(1).fixedSize()
             }
@@ -774,6 +909,8 @@ private struct TabMenu: View {
 
     var body: some View {
         Button("Rename…") { model.beginRename(tab.id) }
+        Button(tab.pinned ? "Unpin Tab" : "Pin Tab") { model.togglePin(tab.id) }
+            .disabled(tab.url == nil)
         Divider()
         Button("Close Tab") { model.close(tab.id) }
         Button("Close Other Tabs") { model.closeOthers(tab.id, rightOnly: false) }
@@ -791,6 +928,25 @@ private struct TabMenu: View {
             if let url = tab.url { NSWorkspace.shared.activateFileViewerSelecting([url]) }
         }
         .disabled(tab.url == nil)
+    }
+}
+
+/// The pin on a pinned tab: faint at rest, a button to unpin on hover.
+private struct PinButton: View {
+    let hovering: Bool
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: hovering ? "pin.slash" : "pin.fill")
+                .font(.system(size: 9, weight: .medium))
+                .rotationEffect(.degrees(hovering ? 0 : 45))
+                .foregroundStyle(hovering ? .secondary : .tertiary)
+                .frame(width: 18, height: 16)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Unpin Tab")
+        .accessibilityLabel(Text("Unpin Tab"))
     }
 }
 

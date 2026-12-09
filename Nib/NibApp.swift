@@ -99,6 +99,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             AgentStatus.start()
             AgentStatus.upgradeIfConnected()
             TerminalRestore.restoreAtLaunch()
+            // After the documents macOS opens at launch (a file double-clicked, or the Untitled one) are up.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { WindowTabs.shared.restorePins() }
         }
     }
 

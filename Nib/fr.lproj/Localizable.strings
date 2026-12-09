@@ -238,3 +238,6 @@
 "%lld new" = "%lld nouveaux";
 "%lld deleted" = "%lld supprimés";
 "Deleted" = "Supprimé";
+"Pin Tab" = "Épingler l’onglet";
+"Unpin Tab" = "Désépingler l’onglet";
+"Pinned" = "Épinglé";

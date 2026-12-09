@@ -59,7 +59,8 @@ enum TerminalRestore {
     /// or into a terminal window if no document opened.
     static func restoreAtLaunch() {
         // A debug instance driving the terminal must not resume (or overwrite) the tabs of the Nib in use.
-        if NibApp.debug, ProcessInfo.processInfo.environment["NIB_ACTION"]?.hasPrefix("terminal:") == true { return }
+        // (12-09: one without NIB_ACTION resumed the very Claude Code session that was testing it.) Never in a debug launch.
+        if NibApp.debug { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
             MainActor.assumeIsolated {
                 defer { restored = true }

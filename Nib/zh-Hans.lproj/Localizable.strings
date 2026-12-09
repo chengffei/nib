@@ -238,3 +238,6 @@
 "%lld new" = "%lld 个新增";
 "%lld deleted" = "%lld 个已删除";
 "Deleted" = "已删除";
+"Pin Tab" = "固定标签页";
+"Unpin Tab" = "取消固定标签页";
+"Pinned" = "已固定";

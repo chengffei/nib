@@ -238,3 +238,6 @@
 "%lld new" = "%lld nuevos";
 "%lld deleted" = "%lld eliminados";
 "Deleted" = "Eliminado";
+"Pin Tab" = "Fijar pestaña";
+"Unpin Tab" = "Dejar de fijar pestaña";
+"Pinned" = "Fijada";

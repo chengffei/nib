@@ -238,3 +238,6 @@
 "%lld new" = "%lld neu";
 "%lld deleted" = "%lld gelöscht";
 "Deleted" = "Gelöscht";
+"Pin Tab" = "Tab fixieren";
+"Unpin Tab" = "Tab nicht mehr fixieren";
+"Pinned" = "Fixiert";

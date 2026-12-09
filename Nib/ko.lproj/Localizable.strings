@@ -238,3 +238,6 @@
 "%lld new" = "새 파일 %lld개";
 "%lld deleted" = "삭제 %lld개";
 "Deleted" = "삭제됨";
+"Pin Tab" = "탭 고정";
+"Unpin Tab" = "탭 고정 해제";
+"Pinned" = "고정됨";

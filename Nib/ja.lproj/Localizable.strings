@@ -238,3 +238,6 @@
 "%lld new" = "新規 %lld 件";
 "%lld deleted" = "削除 %lld 件";
 "Deleted" = "削除済み";
+"Pin Tab" = "タブを固定";
+"Unpin Tab" = "タブの固定を解除";
+"Pinned" = "固定済み";

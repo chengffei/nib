@@ -683,6 +683,11 @@ enum TerminalKeys {
             if mods == .control, store.current("Show Terminal") == Shortcut("^`") { terminals.toggle(window); return true }
             if mods == [.control, .shift], store.current("New Terminal Tab") == Shortcut("$^`") { terminals.newTab(in: window); return true }
         }
+        // ⌘W leaves a pinned tab open, as VS Code does by default; close it from its menu, or unpin it first.
+        if pressed == Shortcut("@w"), !TerminalStore.terminalHasKeyboard(window), let window, WindowTabs.shared.isPinned(window) {
+            NSSound.beep()
+            return true
+        }
         guard TerminalStore.terminalHasKeyboard(window), let pressed else { return false }
         // ⌘T and ⌘N follow the keyboard (12-09): in the terminal both open a terminal tab, as both open a document tab in a document.
         if pressed == store.current("New Tab") || pressed == Shortcut("@n") { terminals.newTab(in: window); return true }
@@ -711,6 +716,8 @@ enum TerminalGuard {
         // Saved now, while every window and tab is still there: closing the windows on the way out takes them apart.
         TerminalRestore.save()
         TerminalStore.shared.quitting = true
+        WindowTabs.shared.savePins()
+        WindowTabs.shared.quitting = true
         return true
     }
 

@@ -2,7 +2,7 @@
  "__meta__": {
   "title": "Nib — 마크다운, 터미널, Claude Code를 나란히. Mac 앱",
   "description": ".md 파일을 렌더링된 문서로 열고 Typora처럼 그 자리에서 편집하며, 문서 옆에 Ghostty 기반 터미널을 두는 무료 오픈 소스 Mac 앱. Claude Code와 연동: 탭 받은 편지함, 편집기 프로토콜, ⌥⌘K로 선택 영역 보내기. 사이드바에서 git 기록 확인. macOS 15 이상, Apple 실리콘.",
-  "og_description": "마크다운, 터미널, Claude Code를 나란히. 무료 오픈 소스 네이티브 Mac 앱.",
+  "og_description": "사양서는 AI가 씁니다. 당신은 읽기만 하면 됩니다. Nib은 서식이 적용된 Markdown과 AI 도구를 하나의 창에 담았습니다. Claude Code든 Codex든 모두 사용할 수 있습니다. 프로덕트 매니저를 위해 디자인했습니다.",
   "app_description": "마크다운을 그 자리에서 편집할 수 있는 문서로 보여 주고, 옆에 Claude Code 등 명령줄 에이전트를 위한 빠른 터미널을 두는 무료 오픈 소스 Mac 앱.",
   "tiled_alt": "작업 공간 사이드바, 렌더링된 문서, 그 아래 타일로 놓인 터미널이 있는 Nib",
   "commits_alt": "사이드바의 커밋 보기: 커밋 그래프, 열린 커밋과 바뀐 파일",
@@ -10,16 +10,11 @@
  },
  "Features": "기능",
  "Install": "설치",
- "Open-source Markdown app for Mac": "Mac용 오픈 소스 마크다운 앱",
- "Markdown, a terminal and Claude Code, side by side.": "마크다운, 터미널, Claude Code를 나란히.",
- "Open a .md as a page, press <kbd>⌘E</kbd> to edit it in place, and keep a fast terminal next to the document.": ".md를 한 장의 문서처럼 열고, <kbd>⌘E</kbd>로 그 자리에서 편집하고, 문서 옆에 빠른 터미널을 둡니다.",
  "Download Nib": "Nib 다운로드",
  "View on GitHub": "GitHub에서 보기",
  "Free &amp; open source · Native Mac app · about 27 MB · macOS 15 or later on Apple silicon": "무료 오픈 소스 · 네이티브 Mac 앱 · 약 27 MB · Apple 실리콘, macOS 15 이상",
  "What is Nib?": "Nib이란?",
  "Nib is a free, open-source Mac app that puts a Markdown document and a terminal in one window. Files open as a rendered page; press ⌘E to edit in place, with Markdown shown only on the line you’re on, the way Typora works. Beside the document runs a terminal built on Ghostty’s engine, where Claude Code, Codex or any other command-line agent works with your own login. Nib speaks Claude Code’s editor protocol, shows which terminal tabs need you, reloads files the moment they change, and shows git status and history in its sidebar. Native app, about 27 MB, macOS 15 or later on Apple silicon.": "Nib은 마크다운 문서와 터미널을 한 창에 담는 무료 오픈 소스 Mac 앱입니다. 파일은 렌더링된 문서로 열리고, ⌘E를 누르면 그 자리에서 편집합니다. Typora처럼 커서가 있는 줄만 마크다운을 보여 줍니다. 문서 옆에는 Ghostty 엔진 기반 터미널이 있어, Claude Code, Codex 등 명령줄 에이전트를 내 계정 로그인으로 실행합니다. Nib은 Claude Code의 편집기 프로토콜을 지원하고, 어느 터미널 탭이 나를 기다리는지 알려 주며, 파일이 바뀌는 즉시 다시 불러오고, 사이드바에 git 상태와 기록을 보여 줍니다. 네이티브 앱, 약 27 MB, Apple 실리콘의 macOS 15 이상.",
- "Why Nib": "왜 Nib인가",
- "More and more of the Markdown on your Mac is written by agents: specs, plans, notes, changelogs. You read it, steer it, and fix a line now and then. Nib puts the document and the agent’s terminal in one window.": "Mac에 있는 마크다운은 점점 더 에이전트가 씁니다. 사양서, 계획, 노트, 변경 기록. 여러분은 읽고, 방향을 잡고, 가끔 한 줄을 고칩니다. Nib은 문서와 에이전트의 터미널을 한 창에 둡니다.",
  "<b>It opens as a page.</b> Headings, tables, checklists, code and Mermaid diagrams are rendered the moment the file opens.": "<b>문서로 열립니다.</b> 제목, 표, 체크리스트, 코드, Mermaid 다이어그램이 파일을 여는 순간 렌더링됩니다.",
  "<b>Press <kbd>⌘E</kbd> to edit, right there.</b> Only the line you’re on shows its Markdown, the way Typora works. <kbd>⌘/</kbd> shows the whole source, with syntax colours.": "<b><kbd>⌘E</kbd>로 그 자리에서 편집.</b> Typora처럼 커서가 있는 줄만 마크다운을 보여 줍니다. <kbd>⌘/</kbd>는 문법 색상과 함께 전체 소스를 보여 줍니다.",
  "<b>It leaves your file alone.</b> Saving writes back your edits and nothing else, byte for byte, so <code>git diff</code> shows only what you changed.": "<b>파일을 건드리지 않습니다.</b> 저장할 때 고친 부분만 바이트 단위 그대로 써서, <code>git diff</code>에는 바꾼 내용만 나옵니다.",
@@ -160,5 +155,10 @@
  "Does Nib render Mermaid diagrams or math?": "Mermaid 다이어그램이나 수식을 렌더링하나요?",
  "Mermaid diagrams, yes: they’re rendered when the file opens. Math isn’t rendered yet; math blocks show as code.": "Mermaid 다이어그램은 됩니다. 파일을 열면 렌더링됩니다. 수식은 아직 렌더링하지 않으며, 수식 블록은 코드로 표시됩니다.",
  "Nib is open source under the GPL-3.0 · Terminal by <a href=\"https://ghostty.org\">Ghostty</a>’s libghostty, editing by <a href=\"https://codemirror.net/\">CodeMirror</a>, reading view by <a href=\"https://github.com/markdown-it/markdown-it\">markdown-it</a> · Not affiliated with Typora, Ghostty or Anthropic": "Nib은 GPL-3.0 오픈 소스입니다 · 터미널은 <a href=\"https://ghostty.org\">Ghostty</a>의 libghostty, 편집은 <a href=\"https://codemirror.net/\">CodeMirror</a>, 읽기 보기는 <a href=\"https://github.com/markdown-it/markdown-it\">markdown-it</a> 기반 · Typora, Ghostty, Anthropic과 무관합니다",
- "Made by <a href=\"https://github.com/chengffei\">Felix Atelier</a> · Version {{VERSION}} · Last updated <time datetime=\"{{UPDATED}}\">{{UPDATED_L}}</time>": "만든 사람 <a href=\"https://github.com/chengffei\">Felix Atelier</a> · 버전 {{VERSION}} · 최종 업데이트 <time datetime=\"{{UPDATED}}\">{{UPDATED_L}}</time>"
+ "Made by <a href=\"https://github.com/chengffei\">Felix Atelier</a> · Version {{VERSION}} · Last updated <time datetime=\"{{UPDATED}}\">{{UPDATED_L}}</time>": "만든 사람 <a href=\"https://github.com/chengffei\">Felix Atelier</a> · 버전 {{VERSION}} · 최종 업데이트 <time datetime=\"{{UPDATED}}\">{{UPDATED_L}}</time>",
+ "AI writes the spec. You read it.": "사양서는 AI가 씁니다. 당신은 읽기만 하면 됩니다.",
+ "Nib puts formatted Markdown and your AI tools in one window, whether it’s Claude Code or Codex. Designed for product managers.": "Nib은 서식이 적용된 Markdown과 AI 도구를 하나의 창에 담았습니다. Claude Code든 Codex든 모두 사용할 수 있습니다. 프로덕트 매니저를 위해 디자인했습니다.",
+ "No more switching.": "이제 이리저리 오갈 필요 없습니다.",
+ "Editor, terminal, Finder. Now it’s one window: read what AI wrote, fix a line, and tell it what’s next.": "편집기, 터미널, Finder. 이제는 창 하나면 충분합니다. AI가 쓴 문서를 읽고, 한 줄 고치고, 이어서 쓰게 하세요.",
+ "<b>It doesn’t edit code.</b> For code, just ask AI.": "<b>코드는 편집하지 않습니다.</b> 코드는 AI에게 물어보세요."
 }

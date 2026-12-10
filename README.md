@@ -5,9 +5,9 @@
 <h1 align="center">Nib</h1>
 
 <p align="center">
-  Markdown, a terminal and Claude Code, side by side.<br>
-  A native Mac app that opens <code>.md</code> files as a page, lets you edit them in place,<br>
-  and keeps a fast terminal next to the document. Free and open source.
+  <b>AI writes the spec. You read it.</b><br>
+  Nib puts formatted Markdown and your AI tools in one window, whether it’s Claude Code or Codex.<br>
+  Designed for product managers. Free and open source.
 </p>
 
 <p align="center">
@@ -24,9 +24,9 @@
   <img src="docs/images/en-tiled.png" width="800" alt="Nib with the workspace sidebar, a rendered document and a terminal tiled below it">
 </p>
 
-## Why Nib
+## No more switching
 
-More and more of the Markdown on your Mac is written by agents: specs, plans, notes, changelogs. You read it, steer it, and fix a line now and then. Nib puts the document and the agent's terminal in one window, so you can do all three without switching apps.
+Editor, terminal, Finder. Now it’s one window: read what AI wrote, fix a line, and tell it what’s next.
 
 - **It opens as a page.** Headings, tables, checklists, code and Mermaid diagrams are rendered the moment the file opens.
 - **Press `⌘E` to edit, right there.** Only the line you're on shows its Markdown, the way Typora works. `⌘/` shows the whole source, with syntax colours.
@@ -90,6 +90,7 @@ Status and session restore use Claude Code hooks, which Nib adds to `~/.claude/s
 ## What it doesn't do
 
 - No built-in AI, account or API key. Claude Code, Codex or any other command-line agent runs in the terminal with your own login.
+- It doesn't edit code. For code, just ask AI.
 - No git writing: Nib shows history and diffs; commits and pushes stay in the terminal.
 - No plugins or sync.
 - Raw HTML in a file isn't rendered. A file you downloaded shouldn't be able to run scripts.

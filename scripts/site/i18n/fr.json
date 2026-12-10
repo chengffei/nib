@@ -2,7 +2,7 @@
  "__meta__": {
   "title": "Nib — Markdown, un terminal et Claude Code, côte à côte, pour Mac",
   "description": "Une app gratuite et open source pour Mac qui ouvre les fichiers .md comme une page mise en forme, les édite sur place à la manière de Typora et garde un terminal basé sur Ghostty à côté du document. Fonctionne avec Claude Code : boîte de réception des onglets, protocole d’éditeur, envoi de la sélection avec ⌥⌘K. Historique git dans la barre latérale. macOS 15 ou plus récent, puce Apple.",
-  "og_description": "Markdown, un terminal et Claude Code, côte à côte. Une app Mac native, gratuite et open source.",
+  "og_description": "L’IA rédige les specs. Vous les lisez. Nib réunit le Markdown mis en forme et vos outils d’IA dans une seule fenêtre, que ce soit Claude Code ou Codex. Conçu pour les product managers.",
   "app_description": "Une app gratuite et open source pour Mac qui affiche le Markdown comme une page modifiable sur place, avec un terminal rapide à côté pour Claude Code et les autres agents en ligne de commande.",
   "tiled_alt": "Nib avec la barre latérale de l’espace de travail, un document mis en forme et un terminal en mosaïque en dessous",
   "commits_alt": "La vue Commits de la barre latérale : le graphe des commits, un commit ouvert et ses fichiers modifiés",
@@ -10,16 +10,11 @@
  },
  "Features": "Fonctions",
  "Install": "Installer",
- "Open-source Markdown app for Mac": "App Markdown open source pour Mac",
- "Markdown, a terminal and Claude Code, side by side.": "Markdown, un terminal et Claude Code, côte à côte.",
- "Open a .md as a page, press <kbd>⌘E</kbd> to edit it in place, and keep a fast terminal next to the document.": "Ouvrez un .md comme une page, appuyez sur <kbd>⌘E</kbd> pour l’éditer sur place, et gardez un terminal rapide à côté du document.",
  "Download Nib": "Télécharger Nib",
  "View on GitHub": "Voir sur GitHub",
  "Free &amp; open source · Native Mac app · about 27 MB · macOS 15 or later on Apple silicon": "Gratuit et open source · App Mac native · environ 27 Mo · macOS 15 ou plus récent sur puce Apple",
  "What is Nib?": "Qu’est-ce que Nib ?",
  "Nib is a free, open-source Mac app that puts a Markdown document and a terminal in one window. Files open as a rendered page; press ⌘E to edit in place, with Markdown shown only on the line you’re on, the way Typora works. Beside the document runs a terminal built on Ghostty’s engine, where Claude Code, Codex or any other command-line agent works with your own login. Nib speaks Claude Code’s editor protocol, shows which terminal tabs need you, reloads files the moment they change, and shows git status and history in its sidebar. Native app, about 27 MB, macOS 15 or later on Apple silicon.": "Nib est une app gratuite et open source pour Mac qui réunit un document Markdown et un terminal dans une seule fenêtre. Les fichiers s’ouvrent comme une page mise en forme ; appuyez sur ⌘E pour éditer sur place, seule la ligne où vous êtes affichant son Markdown, comme dans Typora. À côté du document tourne un terminal basé sur le moteur de Ghostty, où Claude Code, Codex ou tout autre agent en ligne de commande fonctionne avec votre propre connexion. Nib parle le protocole d’éditeur de Claude Code, indique quels onglets de terminal vous attendent, recharge les fichiers dès qu’ils changent et affiche l’état et l’historique git dans sa barre latérale. App native, environ 27 Mo, macOS 15 ou plus récent sur puce Apple.",
- "Why Nib": "Pourquoi Nib",
- "More and more of the Markdown on your Mac is written by agents: specs, plans, notes, changelogs. You read it, steer it, and fix a line now and then. Nib puts the document and the agent’s terminal in one window.": "Une part croissante du Markdown sur votre Mac est écrite par des agents : spécifications, plans, notes, journaux des modifications. Vous le lisez, vous orientez, et vous corrigez une ligne de temps en temps. Nib met le document et le terminal de l’agent dans une seule fenêtre.",
  "<b>It opens as a page.</b> Headings, tables, checklists, code and Mermaid diagrams are rendered the moment the file opens.": "<b>Il s’ouvre comme une page.</b> Titres, tableaux, listes de tâches, code et diagrammes Mermaid sont mis en forme dès l’ouverture du fichier.",
  "<b>Press <kbd>⌘E</kbd> to edit, right there.</b> Only the line you’re on shows its Markdown, the way Typora works. <kbd>⌘/</kbd> shows the whole source, with syntax colours.": "<b>Appuyez sur <kbd>⌘E</kbd> pour éditer, sur place.</b> Seule la ligne où vous êtes affiche son Markdown, comme dans Typora. <kbd>⌘/</kbd> affiche toute la source, avec coloration syntaxique.",
  "<b>It leaves your file alone.</b> Saving writes back your edits and nothing else, byte for byte, so <code>git diff</code> shows only what you changed.": "<b>Il ne touche pas à votre fichier.</b> L’enregistrement réécrit vos modifications et rien d’autre, à l’octet près : <code>git diff</code> ne montre que ce que vous avez changé.",
@@ -160,5 +155,10 @@
  "Does Nib render Mermaid diagrams or math?": "Nib affiche-t-il les diagrammes Mermaid ou les formules mathématiques ?",
  "Mermaid diagrams, yes: they’re rendered when the file opens. Math isn’t rendered yet; math blocks show as code.": "Les diagrammes Mermaid, oui : ils sont mis en forme à l’ouverture du fichier. Les formules ne sont pas encore prises en charge ; les blocs mathématiques s’affichent comme du code.",
  "Nib is open source under the GPL-3.0 · Terminal by <a href=\"https://ghostty.org\">Ghostty</a>’s libghostty, editing by <a href=\"https://codemirror.net/\">CodeMirror</a>, reading view by <a href=\"https://github.com/markdown-it/markdown-it\">markdown-it</a> · Not affiliated with Typora, Ghostty or Anthropic": "Nib est open source sous GPL-3.0 · Terminal par libghostty de <a href=\"https://ghostty.org\">Ghostty</a>, édition par <a href=\"https://codemirror.net/\">CodeMirror</a>, vue lecture par <a href=\"https://github.com/markdown-it/markdown-it\">markdown-it</a> · Sans lien avec Typora, Ghostty ni Anthropic",
- "Made by <a href=\"https://github.com/chengffei\">Felix Atelier</a> · Version {{VERSION}} · Last updated <time datetime=\"{{UPDATED}}\">{{UPDATED_L}}</time>": "Conçu par <a href=\"https://github.com/chengffei\">Felix Atelier</a> · Version {{VERSION}} · Mis à jour le <time datetime=\"{{UPDATED}}\">{{UPDATED_L}}</time>"
+ "Made by <a href=\"https://github.com/chengffei\">Felix Atelier</a> · Version {{VERSION}} · Last updated <time datetime=\"{{UPDATED}}\">{{UPDATED_L}}</time>": "Conçu par <a href=\"https://github.com/chengffei\">Felix Atelier</a> · Version {{VERSION}} · Mis à jour le <time datetime=\"{{UPDATED}}\">{{UPDATED_L}}</time>",
+ "AI writes the spec. You read it.": "L’IA rédige les specs. Vous les lisez.",
+ "Nib puts formatted Markdown and your AI tools in one window, whether it’s Claude Code or Codex. Designed for product managers.": "Nib réunit le Markdown mis en forme et vos outils d’IA dans une seule fenêtre, que ce soit Claude Code ou Codex. Conçu pour les product managers.",
+ "No more switching.": "Fini les allers-retours.",
+ "Editor, terminal, Finder. Now it’s one window: read what AI wrote, fix a line, and tell it what’s next.": "Éditeur, terminal, Finder. Désormais, une seule fenêtre suffit : lisez ce que l’IA a écrit, corrigez une ligne et dites-lui la suite.",
+ "<b>It doesn’t edit code.</b> For code, just ask AI.": "<b>Pas d’édition de code.</b> Pour le code, demandez simplement à l’IA."
 }

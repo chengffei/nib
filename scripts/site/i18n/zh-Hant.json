@@ -2,7 +2,7 @@
  "__meta__": {
   "title": "Nib — Markdown、終端機和 Claude Code 並排在同一個視窗的 Mac 應用程式",
   "description": "免費開源的 Mac 應用程式：打開 .md 就是排好版的一頁，Typora 式就地編輯，文件旁邊常駐以 Ghostty 打造的終端機。搭配 Claude Code：標籤頁收件匣、編輯器連接協定、⌥⌘K 傳送選取範圍。側邊欄可看 git 提交歷史。macOS 15+，Apple 晶片。",
-  "og_description": "Markdown、終端機和 Claude Code，在同一個視窗裡並排。原生 Mac 應用程式，免費開源。",
+  "og_description": "PRD 交給 AI 寫。你只管看。Nib 把排好版的 Markdown 和你的 AI 工具放進同一個視窗，Claude Code、Codex 都行，專為產品經理設計。",
   "app_description": "免費開源的 Mac 應用程式：Markdown 打開就是可就地編輯的一頁，旁邊是流暢的終端機，給 Claude Code 等命令列工具使用。",
   "tiled_alt": "Nib：左側是工作區側邊欄，中間是排好版的文件，下方並排著終端機",
   "commits_alt": "側邊欄的提交視圖：提交圖、展開的提交和它改動的檔案",
@@ -10,16 +10,11 @@
  },
  "Features": "功能",
  "Install": "安裝",
- "Open-source Markdown app for Mac": "開源的 Mac Markdown 應用程式",
- "Markdown, a terminal and Claude Code, side by side.": "Markdown、終端機和 Claude Code，在同一個視窗裡並排。",
- "Open a .md as a page, press <kbd>⌘E</kbd> to edit it in place, and keep a fast terminal next to the document.": "打開 .md 就是排好版的一頁，按 <kbd>⌘E</kbd> 就地編輯，文件旁邊常駐一個流暢的終端機。",
  "Download Nib": "下載 Nib",
  "View on GitHub": "查看原始碼",
  "Free &amp; open source · Native Mac app · about 27 MB · macOS 15 or later on Apple silicon": "免費開源 · 原生 Mac 應用程式 · 約 27 MB · macOS 15 或以上，Apple 晶片",
  "What is Nib?": "Nib 是什麼？",
  "Nib is a free, open-source Mac app that puts a Markdown document and a terminal in one window. Files open as a rendered page; press ⌘E to edit in place, with Markdown shown only on the line you’re on, the way Typora works. Beside the document runs a terminal built on Ghostty’s engine, where Claude Code, Codex or any other command-line agent works with your own login. Nib speaks Claude Code’s editor protocol, shows which terminal tabs need you, reloads files the moment they change, and shows git status and history in its sidebar. Native app, about 27 MB, macOS 15 or later on Apple silicon.": "Nib 是免費開源的 Mac 應用程式，把 Markdown 文件和終端機放進同一個視窗。檔案打開就是排好版的一頁；按 ⌘E 就地編輯，只有游標所在那一行露出 Markdown 標記，和 Typora 一樣。文件旁邊是以 Ghostty 引擎打造的終端機，Claude Code、Codex 等命令列工具在裡面用你自己的登入執行。Nib 支援 Claude Code 的編輯器連接協定，告訴你哪個終端機標籤頁在等你，檔案一改就重新載入，側邊欄裡還能看 git 狀態與提交歷史。原生應用程式，約 27 MB，需要 macOS 15 或以上、搭載 Apple 晶片的 Mac。",
- "Why Nib": "為什麼是 Nib",
- "More and more of the Markdown on your Mac is written by agents: specs, plans, notes, changelogs. You read it, steer it, and fix a line now and then. Nib puts the document and the agent’s terminal in one window.": "你 Mac 上的 Markdown，越來越多是 AI 寫的：需求、方案、筆記、變更紀錄。你負責讀、負責指揮，偶爾改一行。Nib 把文件和 AI 所在的終端機放進同一個視窗。",
  "<b>It opens as a page.</b> Headings, tables, checklists, code and Mermaid diagrams are rendered the moment the file opens.": "<b>打開就是一頁。</b>標題、表格、待辦清單、程式碼和 Mermaid 圖表，檔案一打開就已排好版。",
  "<b>Press <kbd>⌘E</kbd> to edit, right there.</b> Only the line you’re on shows its Markdown, the way Typora works. <kbd>⌘/</kbd> shows the whole source, with syntax colours.": "<b>按 <kbd>⌘E</kbd> 就地編輯。</b>只有游標所在那一行顯示 Markdown 標記，和 Typora 一樣。<kbd>⌘/</kbd> 顯示帶語法上色的完整原始碼。",
  "<b>It leaves your file alone.</b> Saving writes back your edits and nothing else, byte for byte, so <code>git diff</code> shows only what you changed.": "<b>不亂動你的檔案。</b>儲存時只寫回你改過的地方，其餘逐位元組不變，<code>git diff</code> 裡只有你的改動。",
@@ -160,5 +155,10 @@
  "Does Nib render Mermaid diagrams or math?": "支援 Mermaid 圖表或數學公式嗎？",
  "Mermaid diagrams, yes: they’re rendered when the file opens. Math isn’t rendered yet; math blocks show as code.": "Mermaid 圖表支援，檔案打開即繪製。數學公式暫不支援，這類區塊以程式碼顯示。",
  "Nib is open source under the GPL-3.0 · Terminal by <a href=\"https://ghostty.org\">Ghostty</a>’s libghostty, editing by <a href=\"https://codemirror.net/\">CodeMirror</a>, reading view by <a href=\"https://github.com/markdown-it/markdown-it\">markdown-it</a> · Not affiliated with Typora, Ghostty or Anthropic": "Nib 以 GPL-3.0 授權開源 · 終端機採用 <a href=\"https://ghostty.org\">Ghostty</a> 的 libghostty，編輯採用 <a href=\"https://codemirror.net/\">CodeMirror</a>，閱讀檢視採用 <a href=\"https://github.com/markdown-it/markdown-it\">markdown-it</a> · 與 Typora、Ghostty、Anthropic 均無關聯",
- "Made by <a href=\"https://github.com/chengffei\">Felix Atelier</a> · Version {{VERSION}} · Last updated <time datetime=\"{{UPDATED}}\">{{UPDATED_L}}</time>": "作者 <a href=\"https://github.com/chengffei\">Felix Atelier</a> · 版本 {{VERSION}} · 最後更新 <time datetime=\"{{UPDATED}}\">{{UPDATED_L}}</time>"
+ "Made by <a href=\"https://github.com/chengffei\">Felix Atelier</a> · Version {{VERSION}} · Last updated <time datetime=\"{{UPDATED}}\">{{UPDATED_L}}</time>": "作者 <a href=\"https://github.com/chengffei\">Felix Atelier</a> · 版本 {{VERSION}} · 最後更新 <time datetime=\"{{UPDATED}}\">{{UPDATED_L}}</time>",
+ "AI writes the spec. You read it.": "PRD 交給 AI 寫。你只管看。",
+ "Nib puts formatted Markdown and your AI tools in one window, whether it’s Claude Code or Codex. Designed for product managers.": "Nib 把排好版的 Markdown 和你的 AI 工具放進同一個視窗，Claude Code、Codex 都行，專為產品經理設計。",
+ "No more switching.": "不用再切來切去。",
+ "Editor, terminal, Finder. Now it’s one window: read what AI wrote, fix a line, and tell it what’s next.": "以前要在編輯器、終端機和 Finder 之間來回切換。現在一個視窗就夠了：讀 AI 寫的文件，順手改一行，再讓它接著寫。",
+ "<b>It doesn’t edit code.</b> For code, just ask AI.": "<b>不編輯程式碼。</b>想看程式碼，問 AI 就好。"
 }

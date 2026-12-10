@@ -98,19 +98,26 @@ def localize(text, lang):
 
 
 def language_menu(current):
-    """导航里的语言菜单：当前语言作标题，展开列出其余七种；不依赖 JS"""
+    """导航里的语言菜单：地球图标加当前语言，展开列出全部八种，当前语言打勾；不依赖 JS"""
+    check = ('<svg class="check" viewBox="0 0 16 16" aria-hidden="true">'
+             '<path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>')
     links = []
     for lang, page in PAGES.items():
         if lang == current:
+            links.append(f'<a href="#" aria-current="true" lang="{page["html_lang"]}">{check}{page["name"]}</a>')
             continue
-        href = page["base"] and "" or ""
         # 从当前页到目标页的相对路径：根页直接写目录名，子目录页先回上一级
         href = ("../" if PAGES[current]["dir"] else "") + page["dir"]
         if not href:
             href = "./" if not PAGES[current]["dir"] else "../"
         links.append(f'<a href="{href}" hreflang="{page["html_lang"]}" lang="{page["html_lang"]}">{page["name"]}</a>')
+    globe = ('<svg class="globe" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.2">'
+             '<circle cx="8" cy="8" r="6.4"/><ellipse cx="8" cy="8" rx="2.8" ry="6.4"/><path d="M1.6 8h12.8M2.6 4.8h10.8M2.6 11.2h10.8"/></g></svg>')
+    chevron = ('<svg class="chevron" viewBox="0 0 10 10" aria-hidden="true">'
+               '<path d="M2 3.8l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>')
     return ('<details class="langs"><summary class="lang-toggle" aria-label="Language">'
-            f'{PAGES[current]["name"]}</summary><div class="langs-menu">' + "".join(links) + "</div></details>")
+            f'{globe}<span class="lang-name">{PAGES[current]["name"]}</span>{chevron}</summary>'
+            '<div class="langs-menu">' + "".join(links) + "</div></details>")
 
 
 def plain(fragment):

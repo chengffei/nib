@@ -86,7 +86,7 @@ struct RenameField: View {
         func makeCoordinator() -> Coordinator { Coordinator(initial: initial, finish: finish, changed: changed) }
 
         func makeNSView(context: Context) -> NSTextField {
-            let field = NSTextField(string: initial)
+            let field = FocusingField(string: initial)
             field.isBordered = false
             field.drawsBackground = false
             field.focusRingType = .none
@@ -94,16 +94,40 @@ struct RenameField: View {
             field.lineBreakMode = .byClipping
             field.cell?.isScrollable = true
             field.delegate = context.coordinator
-            // Rename starts a double-click interval after the click (or from a menu), so no click is still on its way: take the keyboard on the next turn of the run loop.
-            DispatchQueue.main.async {
+            let coordinator = context.coordinator
+            // However the box gets the keyboard (taken below, or by a click into it), Return, Esc and clicks elsewhere end it.
+            field.onFocus = { [weak field] in if let field { coordinator.began(field) } }
+            field.onWindow = { [weak field] in
+                guard let field else { return }
                 // Every window in the same group has a tab strip; only the one on screen takes over the keyboard.
                 guard let window = field.window, window.isVisible, window.makeFirstResponder(field) else { return }
-                context.coordinator.focused = true
-                context.coordinator.watchClicks(outside: field)
                 let name = selectsBaseName ? (initial as NSString).deletingPathExtension : initial
                 field.currentEditor()?.selectedRange = NSRange(location: 0, length: (name as NSString).length)
             }
             return field
+        }
+
+        /// Takes the keyboard once it is in a window: the first turn of the run loop after it was made was sometimes too
+        /// early (a terminal tab's box was not in its window yet), the box never took the keyboard, and neither Return nor a
+        /// click elsewhere kept the name typed into it after clicking it (12-11).
+        final class FocusingField: NSTextField {
+            var onFocus: (() -> Void)?
+            var onWindow: (() -> Void)?
+            private var tookFocus = false
+
+            override func viewDidMoveToWindow() {
+                super.viewDidMoveToWindow()
+                guard window != nil, !tookFocus else { return }
+                tookFocus = true
+                // Rename starts a double-click interval after the click (or from a menu), so no click is still on its way.
+                DispatchQueue.main.async { [weak self] in self?.onWindow?() }
+            }
+
+            override func becomeFirstResponder() -> Bool {
+                let result = super.becomeFirstResponder()
+                if result { onFocus?() }
+                return result
+            }
         }
 
         func updateNSView(_ field: NSTextField, context: Context) {
@@ -115,7 +139,7 @@ struct RenameField: View {
             let initial: String
             var finish: (String?) -> Void
             let changed: (String) -> Void
-            var focused = false
+            private(set) var focused = false
             private var done = false
             nonisolated(unsafe) private var clickMonitor: Any?
             nonisolated(unsafe) private var resignObserver: NSObjectProtocol?
@@ -123,7 +147,13 @@ struct RenameField: View {
             /// A click anywhere but the box ends the rename and keeps the name, as in Finder (12-10). Ending editing was
             /// left to the field losing the keyboard, which a click on the title bar, the sidebar or a terminal never took.
             /// Nib going to the background ends it too.
-            func watchClicks(outside field: NSTextField) {
+            func began(_ field: NSTextField) {
+                guard !focused, !done else { return }
+                focused = true
+                watchClicks(outside: field)
+            }
+
+            private func watchClicks(outside field: NSTextField) {
                 clickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self, weak field] event in
                     MainActor.assumeIsolated {
                         guard let self, let field else { return }
@@ -176,8 +206,9 @@ struct RenameField: View {
                 if focused, let field = obj.object as? NSTextField { end(field.stringValue) }
             }
 
+            /// Return and Esc can only come from the box itself, so they end it even if it never reported taking the keyboard.
             private func end(_ value: String?) {
-                guard focused, !done else { return }
+                guard !done else { return }
                 // Unchanged is no rename (an untitled document would otherwise ask where to save).
                 let value = value == initial ? nil : value
                 done = true

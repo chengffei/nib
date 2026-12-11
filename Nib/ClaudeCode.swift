@@ -103,6 +103,10 @@ struct ClaudeCode: AgentAdapter {
         sessionID.range(of: "^[A-Za-z0-9-]+$", options: .regularExpression) != nil ? "claude --resume \(sessionID)" : nil
     }
 
+    /// Claude Code titles the terminal "✳ <session title>" at its prompt and turns a spinner in place of the ✳ while it
+    /// works ("◐ …" in 2.1.345, braille dots in earlier versions). Esc leaves no Stop hook, only the ✳ coming back (12-11).
+    func isIdleTitle(_ title: String) -> Bool { title.hasPrefix("✳") }
+
     // MARK: Installing (Settings › Terminal)
 
     static var hookURL: URL { Agents.supportFolder.appendingPathComponent("claude-hook.sh") }

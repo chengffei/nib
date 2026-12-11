@@ -399,7 +399,11 @@ final class TerminalStore: ObservableObject {
         }
         // The title is only the tab's tooltip, read on the bar's 1 s refresh. Claude Code animates a spinner in it many times a
         // second while it works, and each change used to bump the revision: every window's tiles, tab bars and bells redrew (12-10).
-        session.view.onTitle = { [weak session] title in session?.title = title }
+        session.view.onTitle = { [weak self, weak session] title in
+            guard let session else { return }
+            session.title = title
+            self?.settleIfIdle(session)
+        }
         session.view.onFocusChange = { [weak self, weak session] focused in
             guard let self, let session, let owner = self.owner(of: session) else { return }
             if focused {
@@ -571,9 +575,28 @@ final class TerminalStore: ObservableObject {
         // Needs approval, finished or failed while you look elsewhere: unread in the inbox (cleared when the tab gets the keyboard).
         switch state.phase {
         case .needsApproval, .finished, .failed: if !isVisibleAndFocused(session) { session.needsAttention = true }
-        case .working: session.needsAttention = false
+        case .working: session.needsAttention = false; settleIfIdle(session)
         case .waiting: break
         }
+    }
+
+    /// A turn the user interrupted (Esc) reports nothing through the hooks: the tab kept turning "working" for good (12-11).
+    /// The agent's terminal title says it is back at its prompt; if it still says so a moment later (not a blink between
+    /// two steps), the turn is over and the session waits for input.
+    private func settleIfIdle(_ session: TerminalSession) {
+        guard Self.idleWhileWorking(session), let id = session.agent?.sessionID else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self, weak session] in
+            guard let self, let session, Self.idleWhileWorking(session), var state = session.agent, state.sessionID == id else { return }
+            state.phase = .waiting
+            state.updated = Date()
+            session.agent = state
+            self.changed()
+        }
+    }
+
+    private static func idleWhileWorking(_ session: TerminalSession) -> Bool {
+        guard let agent = session.agent, agent.alive, agent.phase == .working, let title = session.title else { return false }
+        return Agents.adapter(agent.kind).isIdleTitle(title)
     }
 
     /// Reads the session's latest title off the main thread and relabels the tab if it changed.

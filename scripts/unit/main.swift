@@ -76,6 +76,8 @@ check(ClaudeTranscript.lastTitle(Data(#"{"type":"user"}"#.utf8)) == nil, "no tit
 
 // Agents and the Claude Code adapter
 let claude = ClaudeCode()
+check(claude.isIdleTitle("✳ Counting from 1 to 200"), "idle title")
+check(!claude.isIdleTitle("◐ Counting from 1 to 200") && !claude.isIdleTitle("⠂ Claude Code") && !claude.isIdleTitle("claude"), "working title")
 let usage = claude.usage(from: [
     "rate_limits": ["five_hour": ["used_percentage": 23.5, "resets_at": 1738425600], "seven_day": ["used_percentage": 41.2]],
     "context_window": ["used_percentage": 12, "context_window_size": 200000,

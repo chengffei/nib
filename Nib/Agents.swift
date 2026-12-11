@@ -73,6 +73,9 @@ protocol AgentAdapter: Sendable {
     func usage(from report: [String: Any]) -> AgentUsage
     /// The command that resumes a session in a fresh shell, typed at launch for restored tabs.
     func resumeCommand(sessionID: String) -> String?
+    /// The terminal title the agent sets while it waits at its prompt. No hook reports a turn the user interrupts, so
+    /// this is how a tab learns the agent stopped working.
+    func isIdleTitle(_ title: String) -> Bool
 }
 
 enum Agents {

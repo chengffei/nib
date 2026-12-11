@@ -15,7 +15,7 @@
 - Search: ⇧⌘O quick open by file name (pinyin included); ⇧⌘F full-text search across the workspace's Markdown files with jump to line
 - Writing: paste screenshots into name.assets/ with relative links; rich-text paste from web pages, Google Docs and Feishu becomes Markdown; GitHub Flavored Markdown (tables, task lists); outline (⇧⌘L), focus mode (F8), typewriter mode (F9)
 - Export: print, PDF, single-file HTML with images embedded
-- Appearance: light, dark, warm paper or follow system; reads Typora themes from ~/Library/Application Support/Nib/themes; body and code fonts (the terminal uses the code font), size and paragraph spacing; customizable shortcuts
+- Appearance: light or dark for the whole window (document, sidebar, terminal); document text font, size and paragraph spacing; a separate terminal font and size; customizable shortcuts
 - Interface languages: English, Simplified Chinese, Traditional Chinese, Japanese, Korean, French, German, Spanish
 - Not included: built-in AI, account or API key; git writing (no commit or push); plugins; sync; raw HTML rendering; math rendering
 - Platform: macOS 15 or later, Apple silicon only (Intel Macs are not supported)
@@ -36,4 +36,3 @@
 - Other languages: [繁體中文](https://chengffei.github.io/nib/zh-hant/), [日本語](https://chengffei.github.io/nib/ja/), [한국어](https://chengffei.github.io/nib/ko/), [Français](https://chengffei.github.io/nib/fr/), [Deutsch](https://chengffei.github.io/nib/de/), [Español](https://chengffei.github.io/nib/es/)
 - [Download](https://github.com/chengffei/nib/releases/latest/download/Nib.dmg)
 - [Source code](https://github.com/chengffei/nib)
-- [Typora theme guide](https://github.com/chengffei/nib/blob/main/Nib/Resources/docs/themes.md)

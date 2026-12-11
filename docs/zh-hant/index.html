@@ -49,8 +49,8 @@
   "applicationCategory": "DeveloperApplication",
   "applicationSubCategory": "Markdown editor and terminal",
   "operatingSystem": "macOS 15 or later (Apple silicon)",
-  "softwareVersion": "0.9.0",
-  "dateModified": "2026-12-10",
+  "softwareVersion": "0.10.0",
+  "dateModified": "2026-12-11",
   "inLanguage": "zh-Hant",
   "url": "https://chengffei.github.io/nib/zh-hant/",
   "downloadUrl": "https://github.com/chengffei/nib/releases/latest/download/Nib.dmg",
@@ -134,15 +134,7 @@
       "name": "Mac 上有免費開源的 Typora 替代品嗎？",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Nib 的就地編輯和 Typora 一樣，只有游標所在那一行露出語法。它免費、以 GPL-3.0 開源，是原生 Mac 應用程式。和 Typora 不同，它打開檔案先顯示排好版的一頁（按 ⌘E 編輯），文件旁邊還有終端機。它也能使用 Typora 主題。"
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "可以用 Typora 主題嗎？",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "可以。把主題的 CSS 檔和同名資料夾放進 ~/Library/Application Support/Nib/themes，再到設定裡選取。閱讀檢視完整套用主題，編輯時借用主題的顏色和字體。Nib 相容這個格式，但不附帶 Typora 的主題。"
+        "text": "Nib 的就地編輯和 Typora 一樣，只有游標所在那一行露出語法。它免費、以 GPL-3.0 開源，是原生 Mac 應用程式。和 Typora 不同，它打開檔案先顯示排好版的一頁（按 ⌘E 編輯），文件旁邊還有終端機。"
       }
     },
     {
@@ -592,12 +584,12 @@
     <div class="card">
       <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17" fill="currentColor" stroke="none" opacity=".25"/></svg>
       <h3>主題</h3>
-      <p>淺色、深色、暖紙，或跟隨系統。也能讀取 Typora 主題。</p>
+      <p>淺色或深色，整個視窗一起變：文件、側欄和終端機都跟著走。</p>
     </div>
     <div class="card">
       <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19 10 5l6 14"/><path d="M6.5 14h7"/><path d="M17 11v8"/><path d="M15 11h4"/></svg>
       <h3>字體</h3>
-      <p>內文與程式碼字體、字級和段落間距。終端機使用你的程式碼字體。</p>
+      <p>文件的內文字體、字級和段落間距。終端機的字體和字級另外設定。</p>
     </div>
     <div class="card">
       <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h1M10 10h1M14 10h1M18 10h0M8 14h8"/></svg>
@@ -719,8 +711,7 @@
       <details><summary>Nib 免費嗎？</summary><p>免費，並以 GPL-3.0 授權開源。不用帳號，也沒有付費項目。</p></details>
       <details><summary>Nib 會更動我的 Markdown 檔案嗎？</summary><p>只改你編輯的地方。存檔時寫回你的修改，其餘逐位元組保持原樣，包括換行符號和空行。Nib 不寫中繼資料，也不留隱藏檔案。</p></details>
       <details><summary>Nib 能提交或推送嗎？</summary><p>不能。Nib 顯示 git 狀態、歷史和差異，但不寫入 git。提交和推送在終端機裡完成，你自己來或交給 AI 都可以。</p></details>
-      <details><summary>Mac 上有免費開源的 Typora 替代品嗎？</summary><p>Nib 的就地編輯和 Typora 一樣，只有游標所在那一行露出語法。它免費、以 GPL-3.0 開源，是原生 Mac 應用程式。和 Typora 不同，它打開檔案先顯示排好版的一頁（按 ⌘E 編輯），文件旁邊還有終端機。它也能使用 Typora 主題。</p></details>
-      <details><summary>可以用 Typora 主題嗎？</summary><p>可以。把主題的 CSS 檔和同名資料夾放進 ~/Library/Application Support/Nib/themes，再到設定裡選取。閱讀檢視完整套用主題，編輯時借用主題的顏色和字體。Nib 相容這個格式，但不附帶 Typora 的主題。</p></details>
+      <details><summary>Mac 上有免費開源的 Typora 替代品嗎？</summary><p>Nib 的就地編輯和 Typora 一樣，只有游標所在那一行露出語法。它免費、以 GPL-3.0 開源，是原生 Mac 應用程式。和 Typora 不同，它打開檔案先顯示排好版的一頁（按 ⌘E 編輯），文件旁邊還有終端機。</p></details>
       <details><summary>為什麼 macOS 說無法驗證開發者？</summary><p>Nib 沒有經過 Apple 公證。先打開一次並關掉提示，再到「系統設定 › 隱私權與安全性」按「強制打開」。只需操作一次。</p></details>
       <details><summary>支援 Mermaid 圖表或數學公式嗎？</summary><p>Mermaid 圖表支援，檔案打開即繪製。數學公式暫不支援，這類區塊以程式碼顯示。</p></details>
     </div>
@@ -735,7 +726,7 @@
     </p>
     <p><a href="https://github.com/chengffei/nib">github.com/chengffei/nib</a></p>
     <p>
-      作者 <a href="https://github.com/chengffei">Felix Atelier</a> · 版本 0.9.0 · 最後更新 <time datetime="2026-12-10">2026 年 12 月 10 日</time>
+      作者 <a href="https://github.com/chengffei">Felix Atelier</a> · 版本 0.10.0 · 最後更新 <time datetime="2026-12-11">2026 年 12 月 11 日</time>
       
     </p>
   </div>

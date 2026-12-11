@@ -49,8 +49,8 @@
   "applicationCategory": "DeveloperApplication",
   "applicationSubCategory": "Markdown editor and terminal",
   "operatingSystem": "macOS 15 or later (Apple silicon)",
-  "softwareVersion": "0.9.0",
-  "dateModified": "2026-12-10",
+  "softwareVersion": "0.10.0",
+  "dateModified": "2026-12-11",
   "inLanguage": "ja",
   "url": "https://chengffei.github.io/nib/ja/",
   "downloadUrl": "https://github.com/chengffei/nib/releases/latest/download/Nib.dmg",
@@ -134,15 +134,7 @@
       "name": "Mac で使える無料・オープンソースの Typora 代替アプリはありますか？",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Nib は Typora と同じようにその場で Markdown を編集でき、記法が見えるのはカーソルのある行だけです。無料で GPL-3.0 のオープンソース、Mac ネイティブのアプリです。Typora と違い、ファイルはまずページとして開き（⌘E で編集）、書類の隣にターミナルがあります。Typora のテーマも使えます。"
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Typora のテーマは使えますか？",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "はい。テーマの CSS ファイルと同名のフォルダを ~/Library/Application Support/Nib/themes に置き、設定で選びます。閲覧表示ではテーマ全体が、エディタではその色とフォントが使われます。Nib はこの形式を読み込めますが、Typora のテーマは同梱していません。"
+        "text": "Nib は Typora と同じようにその場で Markdown を編集でき、記法が見えるのはカーソルのある行だけです。無料で GPL-3.0 のオープンソース、Mac ネイティブのアプリです。Typora と違い、ファイルはまずページとして開き（⌘E で編集）、書類の隣にターミナルがあります。"
       }
     },
     {
@@ -592,12 +584,12 @@
     <div class="card">
       <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17" fill="currentColor" stroke="none" opacity=".25"/></svg>
       <h3>テーマ</h3>
-      <p>ライト、ダーク、暖かい紙色、またはシステムに合わせる。Typora のテーマも読み込めます。</p>
+      <p>ライトかダーク。書類、サイドバー、ターミナルまでウインドウ全体がそろって切り替わります。</p>
     </div>
     <div class="card">
       <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19 10 5l6 14"/><path d="M6.5 14h7"/><path d="M17 11v8"/><path d="M15 11h4"/></svg>
       <h3>フォント</h3>
-      <p>本文とコードのフォント、サイズ、段落の間隔。ターミナルはコード用フォントを使います。</p>
+      <p>書類の本文フォント、サイズ、段落の間隔。ターミナルのフォントとサイズは別に設定します。</p>
     </div>
     <div class="card">
       <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h1M10 10h1M14 10h1M18 10h0M8 14h8"/></svg>
@@ -719,8 +711,7 @@
       <details><summary>Nib は無料ですか？</summary><p>はい。無料で、GPL-3.0 のオープンソースです。アカウントも課金もありません。</p></details>
       <details><summary>Nib は Markdown ファイルを書き換えますか？</summary><p>編集した箇所だけです。保存時は変更部分だけを書き戻し、改行コードや空行も含めて、ほかは 1 バイトも変えません。メタデータを加えることも、隠しファイルを作ることもありません。</p></details>
       <details><summary>Nib でコミットやプッシュはできますか？</summary><p>いいえ。Nib は git の状態、履歴、差分を表示しますが、git への書き込みはしません。コミットとプッシュは、自分で、またはエージェントに任せてターミナルで行ってください。</p></details>
-      <details><summary>Mac で使える無料・オープンソースの Typora 代替アプリはありますか？</summary><p>Nib は Typora と同じようにその場で Markdown を編集でき、記法が見えるのはカーソルのある行だけです。無料で GPL-3.0 のオープンソース、Mac ネイティブのアプリです。Typora と違い、ファイルはまずページとして開き（⌘E で編集）、書類の隣にターミナルがあります。Typora のテーマも使えます。</p></details>
-      <details><summary>Typora のテーマは使えますか？</summary><p>はい。テーマの CSS ファイルと同名のフォルダを ~/Library/Application Support/Nib/themes に置き、設定で選びます。閲覧表示ではテーマ全体が、エディタではその色とフォントが使われます。Nib はこの形式を読み込めますが、Typora のテーマは同梱していません。</p></details>
+      <details><summary>Mac で使える無料・オープンソースの Typora 代替アプリはありますか？</summary><p>Nib は Typora と同じようにその場で Markdown を編集でき、記法が見えるのはカーソルのある行だけです。無料で GPL-3.0 のオープンソース、Mac ネイティブのアプリです。Typora と違い、ファイルはまずページとして開き（⌘E で編集）、書類の隣にターミナルがあります。</p></details>
       <details><summary>macOS で「開発元を検証できません」と表示されるのはなぜですか？</summary><p>Nib は Apple の公証を受けていません。一度開いて警告を閉じ、「システム設定 › プライバシーとセキュリティ」で「このまま開く」をクリックしてください。必要なのは一度だけです。</p></details>
       <details><summary>Mermaid 図や数式は表示できますか？</summary><p>Mermaid 図は表示できます。ファイルを開いたときに描画されます。数式はまだ描画されず、数式ブロックはコードとして表示されます。</p></details>
     </div>
@@ -735,7 +726,7 @@
     </p>
     <p><a href="https://github.com/chengffei/nib">github.com/chengffei/nib</a></p>
     <p>
-      作者 <a href="https://github.com/chengffei">Felix Atelier</a> · バージョン 0.9.0 · 最終更新 <time datetime="2026-12-10">2026年12月10日</time>
+      作者 <a href="https://github.com/chengffei">Felix Atelier</a> · バージョン 0.10.0 · 最終更新 <time datetime="2026-12-11">2026年12月11日</time>
       
     </p>
   </div>

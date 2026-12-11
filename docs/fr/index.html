@@ -49,8 +49,8 @@
   "applicationCategory": "DeveloperApplication",
   "applicationSubCategory": "Markdown editor and terminal",
   "operatingSystem": "macOS 15 or later (Apple silicon)",
-  "softwareVersion": "0.9.0",
-  "dateModified": "2026-12-10",
+  "softwareVersion": "0.10.0",
+  "dateModified": "2026-12-11",
   "inLanguage": "fr",
   "url": "https://chengffei.github.io/nib/fr/",
   "downloadUrl": "https://github.com/chengffei/nib/releases/latest/download/Nib.dmg",
@@ -134,15 +134,7 @@
       "name": "Existe-t-il une alternative gratuite et open source à Typora sur Mac ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Nib édite le Markdown sur place comme Typora : seule la ligne où vous êtes affiche sa syntaxe. Il est gratuit, open source sous GPL-3.0 et natif sur Mac. Contrairement à Typora, il ouvre d’abord les fichiers comme une page (appuyez sur ⌘E pour éditer) et a un terminal à côté du document. Il peut aussi utiliser les thèmes Typora."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Puis-je utiliser des thèmes Typora ?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Oui. Placez le fichier CSS du thème et son dossier dans ~/Library/Application Support/Nib/themes, puis choisissez-le dans les Réglages. La vue lecture utilise tout le thème ; l’éditeur reprend ses couleurs et ses polices. Nib lit ce format mais n’inclut aucun thème Typora."
+        "text": "Nib édite le Markdown sur place comme Typora : seule la ligne où vous êtes affiche sa syntaxe. Il est gratuit, open source sous GPL-3.0 et natif sur Mac. Contrairement à Typora, il ouvre d’abord les fichiers comme une page (appuyez sur ⌘E pour éditer) et a un terminal à côté du document."
       }
     },
     {
@@ -592,12 +584,12 @@
     <div class="card">
       <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17" fill="currentColor" stroke="none" opacity=".25"/></svg>
       <h3>Thèmes</h3>
-      <p>Clair, sombre, papier, ou celui du système. Nib lit aussi les thèmes Typora.</p>
+      <p>Clair ou sombre, pour toute la fenêtre : document, barre latérale et terminal à la fois.</p>
     </div>
     <div class="card">
       <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19 10 5l6 14"/><path d="M6.5 14h7"/><path d="M17 11v8"/><path d="M15 11h4"/></svg>
       <h3>Typographie</h3>
-      <p>Polices du texte et du code, taille et espacement des paragraphes. Le terminal utilise votre police de code.</p>
+      <p>Police, taille et espacement des paragraphes pour les documents. Le terminal a sa propre police et sa propre taille.</p>
     </div>
     <div class="card">
       <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h1M10 10h1M14 10h1M18 10h0M8 14h8"/></svg>
@@ -719,8 +711,7 @@
       <details><summary>Nib est-il gratuit ?</summary><p>Oui. Nib est gratuit et open source sous GPL-3.0. Pas de compte, rien à acheter.</p></details>
       <details><summary>Nib modifie-t-il mes fichiers Markdown ?</summary><p>Seulement là où vous éditez. L’enregistrement réécrit vos modifications et garde tout le reste à l’octet près, fins de ligne et lignes vides comprises. Nib n’ajoute aucune métadonnée et ne crée aucun fichier caché.</p></details>
       <details><summary>Nib peut-il faire des commits ou des push ?</summary><p>Non. Nib affiche l’état git, l’historique et les diffs, mais n’écrit pas dans git. Faites vos commits et vos push dans le terminal, vous-même ou via votre agent.</p></details>
-      <details><summary>Existe-t-il une alternative gratuite et open source à Typora sur Mac ?</summary><p>Nib édite le Markdown sur place comme Typora : seule la ligne où vous êtes affiche sa syntaxe. Il est gratuit, open source sous GPL-3.0 et natif sur Mac. Contrairement à Typora, il ouvre d’abord les fichiers comme une page (appuyez sur ⌘E pour éditer) et a un terminal à côté du document. Il peut aussi utiliser les thèmes Typora.</p></details>
-      <details><summary>Puis-je utiliser des thèmes Typora ?</summary><p>Oui. Placez le fichier CSS du thème et son dossier dans ~/Library/Application Support/Nib/themes, puis choisissez-le dans les Réglages. La vue lecture utilise tout le thème ; l’éditeur reprend ses couleurs et ses polices. Nib lit ce format mais n’inclut aucun thème Typora.</p></details>
+      <details><summary>Existe-t-il une alternative gratuite et open source à Typora sur Mac ?</summary><p>Nib édite le Markdown sur place comme Typora : seule la ligne où vous êtes affiche sa syntaxe. Il est gratuit, open source sous GPL-3.0 et natif sur Mac. Contrairement à Typora, il ouvre d’abord les fichiers comme une page (appuyez sur ⌘E pour éditer) et a un terminal à côté du document.</p></details>
       <details><summary>Pourquoi macOS dit-il qu’il ne peut pas vérifier le développeur ?</summary><p>Nib n’est pas notarisé par Apple. Ouvrez-le une fois, fermez l’avertissement, puis allez dans Réglages Système › Confidentialité et sécurité et cliquez sur Ouvrir quand même. Une seule fois suffit.</p></details>
       <details><summary>Nib affiche-t-il les diagrammes Mermaid ou les formules mathématiques ?</summary><p>Les diagrammes Mermaid, oui : ils sont mis en forme à l’ouverture du fichier. Les formules ne sont pas encore prises en charge ; les blocs mathématiques s’affichent comme du code.</p></details>
     </div>
@@ -735,7 +726,7 @@
     </p>
     <p><a href="https://github.com/chengffei/nib">github.com/chengffei/nib</a></p>
     <p>
-      Conçu par <a href="https://github.com/chengffei">Felix Atelier</a> · Version 0.9.0 · Mis à jour le <time datetime="2026-12-10">10 décembre 2026</time>
+      Conçu par <a href="https://github.com/chengffei">Felix Atelier</a> · Version 0.10.0 · Mis à jour le <time datetime="2026-12-11">11 décembre 2026</time>
       
     </p>
   </div>

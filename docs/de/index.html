@@ -49,8 +49,8 @@
   "applicationCategory": "DeveloperApplication",
   "applicationSubCategory": "Markdown editor and terminal",
   "operatingSystem": "macOS 15 or later (Apple silicon)",
-  "softwareVersion": "0.9.0",
-  "dateModified": "2026-12-10",
+  "softwareVersion": "0.10.0",
+  "dateModified": "2026-12-11",
   "inLanguage": "de",
   "url": "https://chengffei.github.io/nib/de/",
   "downloadUrl": "https://github.com/chengffei/nib/releases/latest/download/Nib.dmg",
@@ -134,15 +134,7 @@
       "name": "Gibt es eine kostenlose Open-Source-Alternative zu Typora für den Mac?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Nib bearbeitet Markdown direkt im Text wie Typora: Nur die Zeile, in der du bist, zeigt ihre Syntax. Es ist kostenlos, Open Source unter der GPL-3.0 und nativ für den Mac. Anders als Typora öffnet es Dateien zuerst als Seite (mit ⌘E bearbeitest du) und hat ein Terminal neben dem Dokument. Typora-Themen kann es ebenfalls verwenden."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Kann ich Typora-Themen verwenden?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Ja. Lege die CSS-Datei des Themas und seinen Ordner in ~/Library/Application Support/Nib/themes und wähle es in den Einstellungen. Die Leseansicht nutzt das ganze Thema; der Editor übernimmt Farben und Schriften. Nib liest das Format, liefert aber keine Typora-Themen mit."
+        "text": "Nib bearbeitet Markdown direkt im Text wie Typora: Nur die Zeile, in der du bist, zeigt ihre Syntax. Es ist kostenlos, Open Source unter der GPL-3.0 und nativ für den Mac. Anders als Typora öffnet es Dateien zuerst als Seite (mit ⌘E bearbeitest du) und hat ein Terminal neben dem Dokument."
       }
     },
     {
@@ -592,12 +584,12 @@
     <div class="card">
       <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17" fill="currentColor" stroke="none" opacity=".25"/></svg>
       <h3>Themen</h3>
-      <p>Hell, dunkel, warmes Papier oder wie das System. Nib liest auch Typora-Themen.</p>
+      <p>Hell oder dunkel, für das ganze Fenster: Dokument, Seitenleiste und Terminal gleichermaßen.</p>
     </div>
     <div class="card">
       <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19 10 5l6 14"/><path d="M6.5 14h7"/><path d="M17 11v8"/><path d="M15 11h4"/></svg>
       <h3>Schrift</h3>
-      <p>Schriften für Text und Code, Größe und Absatzabstand. Das Terminal nutzt deine Code-Schrift.</p>
+      <p>Textschrift, Größe und Absatzabstand für Dokumente. Das Terminal hat eine eigene Schrift und Größe.</p>
     </div>
     <div class="card">
       <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h1M10 10h1M14 10h1M18 10h0M8 14h8"/></svg>
@@ -719,8 +711,7 @@
       <details><summary>Ist Nib kostenlos?</summary><p>Ja. Nib ist kostenlos und Open Source unter der GPL-3.0. Kein Konto, nichts zu kaufen.</p></details>
       <details><summary>Verändert Nib meine Markdown-Dateien?</summary><p>Nur dort, wo du bearbeitest. Beim Sichern werden deine Änderungen geschrieben, alles andere bleibt Byte für Byte erhalten, auch Zeilenenden und Leerzeilen. Nib fügt keine Metadaten hinzu und legt keine versteckten Dateien an.</p></details>
       <details><summary>Kann Nib committen oder pushen?</summary><p>Nein. Nib zeigt git-Status, Verlauf und Diffs, schreibt aber nicht in git. Committe und pushe im Terminal, selbst oder über deinen Agenten.</p></details>
-      <details><summary>Gibt es eine kostenlose Open-Source-Alternative zu Typora für den Mac?</summary><p>Nib bearbeitet Markdown direkt im Text wie Typora: Nur die Zeile, in der du bist, zeigt ihre Syntax. Es ist kostenlos, Open Source unter der GPL-3.0 und nativ für den Mac. Anders als Typora öffnet es Dateien zuerst als Seite (mit ⌘E bearbeitest du) und hat ein Terminal neben dem Dokument. Typora-Themen kann es ebenfalls verwenden.</p></details>
-      <details><summary>Kann ich Typora-Themen verwenden?</summary><p>Ja. Lege die CSS-Datei des Themas und seinen Ordner in ~/Library/Application Support/Nib/themes und wähle es in den Einstellungen. Die Leseansicht nutzt das ganze Thema; der Editor übernimmt Farben und Schriften. Nib liest das Format, liefert aber keine Typora-Themen mit.</p></details>
+      <details><summary>Gibt es eine kostenlose Open-Source-Alternative zu Typora für den Mac?</summary><p>Nib bearbeitet Markdown direkt im Text wie Typora: Nur die Zeile, in der du bist, zeigt ihre Syntax. Es ist kostenlos, Open Source unter der GPL-3.0 und nativ für den Mac. Anders als Typora öffnet es Dateien zuerst als Seite (mit ⌘E bearbeitest du) und hat ein Terminal neben dem Dokument.</p></details>
       <details><summary>Warum meldet macOS, dass der Entwickler nicht überprüft werden kann?</summary><p>Nib ist nicht von Apple beglaubigt. Öffne es einmal, schließe die Warnung, dann gehe zu „Systemeinstellungen › Datenschutz & Sicherheit“ und klicke auf „Trotzdem öffnen“. Das ist nur einmal nötig.</p></details>
       <details><summary>Rendert Nib Mermaid-Diagramme oder Mathematik?</summary><p>Mermaid-Diagramme ja: Sie werden gerendert, sobald die Datei offen ist. Mathematik wird noch nicht gerendert; Mathe-Blöcke erscheinen als Code.</p></details>
     </div>
@@ -735,7 +726,7 @@
     </p>
     <p><a href="https://github.com/chengffei/nib">github.com/chengffei/nib</a></p>
     <p>
-      Von <a href="https://github.com/chengffei">Felix Atelier</a> · Version 0.9.0 · Zuletzt aktualisiert <time datetime="2026-12-10">10. Dezember 2026</time>
+      Von <a href="https://github.com/chengffei">Felix Atelier</a> · Version 0.10.0 · Zuletzt aktualisiert <time datetime="2026-12-11">11. Dezember 2026</time>
       
     </p>
   </div>

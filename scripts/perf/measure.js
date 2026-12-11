@@ -1,4 +1,4 @@
-// Runs inside webcheck: per-operation main-thread time for typing, backspace and scrolling in edit mode.
+// Runs inside webcheck: per-operation main-thread time for typing, backspace, moving the caret and scrolling in edit mode.
 // Each sample = the editor's synchronous update plus a forced layout, so it measures work, not frame pacing.
 const pct = (list, p) => {
   const s = [...list].sort((a, b) => a - b)
@@ -14,7 +14,7 @@ const settle = () => {
 const middle = view.state.doc.line(Math.floor(view.state.doc.lines / 2)).to
 view.dispatch({ selection: { anchor: middle }, scrollIntoView: true })
 settle()
-const runs = { type: [], backspace: [], scroll: [] }
+const runs = { type: [], backspace: [], scroll: [], move: [] }
 for (let i = 0; i < 100; i++) {
   let t = performance.now()
   const at = view.state.selection.main.head
@@ -26,6 +26,13 @@ for (let i = 0; i < 100; i++) {
   view.dispatch({ changes: { from: head - 1, to: head }, selection: { anchor: head - 1 }, userEvent: 'delete.backward' })
   settle()
   runs.backspace.push(performance.now() - t)
+}
+for (let i = 0; i < 100; i++) {
+  const t = performance.now()
+  const h = view.state.selection.main.head
+  view.dispatch({ selection: { anchor: i % 2 ? h + 1 : h - 1 }, userEvent: 'select' })
+  settle()
+  runs.move.push(performance.now() - t)
 }
 for (let i = 0; i < 100; i++) {
   const t = performance.now()

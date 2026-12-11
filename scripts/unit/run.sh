@@ -5,5 +5,5 @@ cd "$(dirname "$0")/../.."
 OUT=.build/unit
 mkdir -p "$OUT"
 DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer} swiftc -O -o "$OUT/checks" \
-  Nib/Pinyin.swift Nib/ImageSizes.swift Nib/GitLog.swift Nib/ClaudeTranscript.swift Nib/Agents.swift Nib/ClaudeCode.swift scripts/unit/main.swift
+  Nib/Pinyin.swift Nib/ImageSizes.swift Nib/GitLog.swift Nib/ClaudeTranscript.swift Nib/Agents.swift Nib/ClaudeCode.swift Nib/Codex.swift scripts/unit/main.swift
 "$OUT/checks"

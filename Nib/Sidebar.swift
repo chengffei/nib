@@ -23,13 +23,25 @@ final class FileTree: ObservableObject {
     private var changeObserver: NSObjectProtocol?
     private var reloadScheduled = false
 
-    private func reloadSoon() {
+    /// Folders changed since the last re-read (FSEvents reports the folder an item changed in).
+    private var changedFolders = Set<String>()
+
+    private func reloadSoon(_ folders: Set<String>) {
+        changedFolders.formUnion(folders)
         guard !reloadScheduled else { return }
         reloadScheduled = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
-            self?.reloadScheduled = false
-            self?.reload()
+            guard let self else { return }
+            self.reloadScheduled = false
+            let folders = self.changedFolders
+            self.changedFolders = []
+            self.reload(only: folders)
         }
+    }
+
+    /// A folder as FSEvents names it: symlinks resolved, no trailing slash.
+    nonisolated static func key(_ path: String) -> String {
+        URL(fileURLWithPath: path).resolvingSymlinksInPath().path
     }
 
     init() {
@@ -41,8 +53,9 @@ final class FileTree: ObservableObject {
             }
         }
         // Files created, deleted or renamed elsewhere (terminal, Claude) show up while Nib stays in the background.
-        changeObserver = NotificationCenter.default.addObserver(forName: .nibFilesChanged, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.reloadSoon() }
+        changeObserver = NotificationCenter.default.addObserver(forName: .nibFilesChanged, object: nil, queue: .main) { [weak self] note in
+            let folders = note.userInfo?["folders"] as? Set<String> ?? []
+            MainActor.assumeIsolated { self?.reloadSoon(folders) }
         }
         collapsedObserver = NotificationCenter.default.addObserver(forName: Self.collapsedChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -67,10 +80,14 @@ final class FileTree: ObservableObject {
     }
 
     /// Re-read the folders already expanded, leaving the expanded state unchanged.
-    func reload() {
+    /// Re-reads the folders shown (only those named, when given), and publishes only a real change: an unchanged listing
+    /// redrew the whole sidebar of every window.
+    func reload(only folders: Set<String>? = nil) {
         var next: [URL: [Entry]] = [:]
-        for folder in children.keys where FileManager.default.fileExists(atPath: folder.path) { next[folder] = Self.list(folder) }
-        children = next
+        for (folder, entries) in children where FileManager.default.fileExists(atPath: folder.path) {
+            next[folder] = folders.map { $0.contains(Self.key(folder.path)) } ?? true ? Self.list(folder) : entries
+        }
+        if next != children { children = next }
     }
 
     /// Workspace sections are expanded by default; the collapsed ones are recorded here, shared by every window and kept

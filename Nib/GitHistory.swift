@@ -46,15 +46,15 @@ final class GitHistory: ObservableObject {
     }
 
     func reload() {
-        load(count: max(Self.page, commits.count), replacing: true)
+        load(count: max(Self.page, commits.count))
     }
 
     func loadMore() {
         guard !loading, !reachedEnd else { return }
-        load(count: commits.count + Self.page, replacing: true)
+        load(count: commits.count + Self.page)
     }
 
-    private func load(count: Int, replacing: Bool) {
+    private func load(count: Int) {
         guard let git = Git.executable, !loading else { return }
         loading = true
         let path = repo.path

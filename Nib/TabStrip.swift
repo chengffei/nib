@@ -323,9 +323,11 @@ final class WindowTabs {
         NSDocumentController.shared.document(for: window)?.fileURL?.standardizedFileURL
     }
 
-    /// The pinned files, saved whenever the tabs change (renames included) and at quit.
+    /// The pinned files, saved whenever the tabs change (renames included) and as a quit begins.
     func savePins() {
-        guard pinsRestored else { return }
+        // Quitting: the list was saved as the quit began (TerminalGuard.confirmQuit). The windows closing on the way out
+        // must not save again: each save saw fewer windows, and the last one left no pins at all (12-11).
+        guard pinsRestored, !quitting else { return }
         let windows = groups.flatMap(\.windows)
         let paths = pinned.compactMap { id in windows.first { ObjectIdentifier($0) == id }.flatMap(Self.fileURL(of:))?.path }
         if UserDefaults.standard.stringArray(forKey: Self.pinsKey) != paths { UserDefaults.standard.set(paths, forKey: Self.pinsKey) }
@@ -873,6 +875,7 @@ private struct TabButton: View {
         .contentShape(Capsule(style: .continuous))
         // Click: an unselected tab is switched to; the selected one waits a moment and then enters rename (see TabStripModel.click).
         .onTapGesture(perform: select)
+        .fileDrag(renaming ? nil : tab.url)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(tab.edited ? Text("\(tab.title), Edited") : Text(tab.title))
         .accessibilityAddTraits(tab.selected ? [.isButton, .isSelected] : .isButton)
@@ -891,7 +894,8 @@ private struct DocumentTitle: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            Image(nsImage: icon).resizable().frame(width: 15, height: 15)
+            // The icon carries the file, as the system title bar's document icon does (the rest of the title moves the window).
+            Image(nsImage: icon).resizable().frame(width: 15, height: 15).fileDrag(renaming ? nil : tab.url)
             if renaming {
                 RenameField(initial: tab.title, font: .systemFont(ofSize: 13, weight: .semibold), finish: finish, hugging: 360)
                     .padding(.horizontal, -RenameField.padding - 2)
@@ -1016,5 +1020,13 @@ struct GlassCapsule: ViewModifier {
         } else {
             content.background(.regularMaterial, in: Capsule(style: .continuous))
         }
+    }
+}
+
+extension View {
+    /// Dragging hands over the document's file, as a file dragged from Finder or the sidebar (12-11): dropped on a
+    /// terminal it types the path, on Finder or another app it opens there. Untitled documents have no file to drag.
+    @ViewBuilder func fileDrag(_ url: URL?) -> some View {
+        if let url { onDrag { NSItemProvider(object: url as NSURL) } } else { self }
     }
 }

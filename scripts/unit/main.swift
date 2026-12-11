@@ -74,9 +74,74 @@ let titled = #"{"type":"ai-title","aiTitle":"Old","sessionId":"s"}"# + "\n" + #"
 check(ClaudeTranscript.lastTitle(Data(titled.utf8)) == "C app 规划文档", "latest ai-title")
 check(ClaudeTranscript.lastTitle(Data(#"{"type":"user"}"#.utf8)) == nil, "no title")
 
+// Commit row labels and stats
+check(GitLog.rowLabels(["HEAD -> main", "origin/main", "tag: v1"]).map(\.name) == ["main ⇄ origin", "v1"], "local and remote branch merged")
+check(GitLog.rowLabels(["main", "origin/dev"]).map(\.name) == ["main", "origin/dev"], "different branches kept")
+check(GitLog.shortStat("1 file changed, 189 insertions(+)").map { [$0.files, $0.insertions, $0.deletions] } == [1, 189, 0], "short stat")
+check(GitLog.shortStat("3 files changed, 2 insertions(+), 40 deletions(-)").map { [$0.files, $0.insertions, $0.deletions] } == [3, 2, 40], "short stat with deletions")
+check(GitLog.shortStat("") == nil, "empty stat")
+
+// Codex adapter (payloads as Codex 0.172 sends them)
+do {
+    let codex = Codex()
+    func event(_ name: String, _ extra: [String: Any] = [:]) -> [String: Any] {
+        ["session_id": "01a2639b-f023", "transcript_path": "/tmp/rollout.jsonl", "hook_event_name": name].merging(extra) { a, _ in a }
+    }
+    check(codex.state(from: event("UserPromptSubmit"))?.phase == .working, "codex prompt is working")
+    check(codex.state(from: event("PreToolUse"))?.phase == .working, "codex tool is working")
+    check(codex.state(from: event("Stop"))?.phase == .finished && codex.state(from: event("Stop"))?.kind == .codex, "codex stop finished")
+    check(codex.state(from: event("PermissionRequest", ["tool_name": "Bash", "tool_input": ["command": "rm -rf build"]]))?.approval == "Bash(rm -rf build)", "codex approval")
+    check(codex.state(from: event("SessionEnd"))?.alive == false, "codex session end")
+    check(codex.state(from: event("PreCompact")) == nil, "codex other events ignored")
+    check(codex.state(from: event("Stop"))?.transcript == "/tmp/rollout.jsonl", "codex transcript")
+    check(codex.resumeCommand(sessionID: "01a2639b-f023") == "codex resume 01a2639b-f023", "codex resume")
+    check(!codex.isIdleTitle("⠋ scratchpad") && codex.isIdleTitle("Count to 300 slowly | scratchpad") && !codex.isIdleTitle(""), "codex idle title")
+    check(codex.sessionTitle(fromTerminalTitle: "⠙ Count to 300 slowly | scratchpad") == "Count to 300 slowly", "codex session title")
+    check(codex.sessionTitle(fromTerminalTitle: "Fix a | b parsing | nib") == "Fix a | b parsing", "codex title with a bar")
+    check(codex.sessionTitle(fromTerminalTitle: "⠋ scratchpad") == nil && codex.sessionTitle(fromTerminalTitle: "scratchpad") == nil, "codex unnamed")
+    check(codex.sessionTitle(fromTerminalTitle: "[ ! ] Action Required | Run touch a.txt | scratchpad") == nil, "codex approval title")
+    let rollout = """
+    {"type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"total_tokens":1000},"model_context_window":100000},"rate_limits":{"primary":{"used_percent":10.0,"window_minutes":10080,"resets_at":1797082649},"secondary":null}}}
+    {"type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"total_tokens":20218},"model_context_window":475000},"rate_limits":{"primary":{"used_percent":73.0,"window_minutes":10080,"resets_at":1797082649},"secondary":{"used_percent":5.0,"window_minutes":300,"resets_at":1797000000}}}}
+    {"type":"event_msg","payload":{"type":"task_complete","last_agent_message":"done"}}
+    """
+    let usage = codex.usage(fromTranscript: Data(rollout.utf8))
+    check(usage?.limits.map(\.usedPercent) == [5, 73] && usage?.limits.map(\.windowMinutes) == [300, 10080], "codex limits, shortest first")
+    check(usage?.contextTokens == 20218 && usage?.contextSize == 475000, "codex context")
+    check(codex.lastAnswer(Data(rollout.utf8)) == "done", "codex last answer")
+    check(codex.usage(fromTranscript: Data("{}".utf8)) == nil, "codex no usage")
+    check(Codex.enablingHooks(in: "") == "[features]\nhooks = true\n", "toml: new table")
+    check(Codex.enablingHooks(in: "[tui]\nx = 1\n") == "[tui]\nx = 1\n\n[features]\nhooks = true\n", "toml: table appended")
+    check(Codex.enablingHooks(in: "[features]\nfoo = true\n[tui]\n") == "[features]\nhooks = true\nfoo = true\n[tui]\n", "toml: line added")
+    check(Codex.enablingHooks(in: "[features]\nhooks = false # off\n") == "[features]\nhooks = true\n", "toml: line set")
+    let on = "[mcp]\nhooks = false\n[features]\nhooks = true\n"
+    check(Codex.enablingHooks(in: on) == on && Codex.hooksEnabled(in: on), "toml: already on")
+    check(!Codex.hooksEnabled(in: "[mcp]\nhooks = true\n"), "toml: hooks of another table")
+}
+
 // Agents and the Claude Code adapter
 let claude = ClaudeCode()
 check(claude.isIdleTitle("✳ Counting from 1 to 200"), "idle title")
+do {
+    let shanghai = TimeZone(identifier: "Asia/Shanghai")!
+    var cal = Calendar(identifier: .gregorian); cal.timeZone = shanghai
+    let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 11, hour: 11))!
+    let output = """
+    You are currently using your subscription to power your Claude Code usage
+
+    Current session: 11% used · resets Dec 11 at 2pm (Asia/Shanghai)
+    Current week (all models): 22% used · resets Dec 15 at 2:30pm (Asia/Shanghai)
+    Current week (Fable): 0% used · resets Dec 15 at 2pm (Asia/Shanghai)
+    """
+    let limits = claude.limits(fromUsageOutput: output, now: now)
+    check(limits.map(\.usedPercent) == [11, 22] && limits.map(\.windowMinutes) == [300, 10080], "usage command limits")
+    check(limits.first?.resetsAt == cal.date(from: DateComponents(year: 2026, month: 12, day: 11, hour: 14)), "session reset")
+    check(limits.last?.resetsAt == cal.date(from: DateComponents(year: 2026, month: 12, day: 15, hour: 14, minute: 30)), "weekly reset")
+    let newYear = ClaudeCode.resetDate("Jan 2 at 9am (Asia/Shanghai)", now: now)
+    check(newYear == cal.date(from: DateComponents(year: 2027, month: 1, day: 2, hour: 9)), "reset across the year")
+    check(ClaudeCode.resetDate("1pm (Asia/Shanghai)", now: now) == cal.date(from: DateComponents(year: 2026, month: 12, day: 11, hour: 13)), "time-only reset")
+    check(claude.limits(fromUsageOutput: "Not logged in", now: now).isEmpty, "no limits")
+}
 check(!claude.isIdleTitle("◐ Counting from 1 to 200") && !claude.isIdleTitle("⠂ Claude Code") && !claude.isIdleTitle("claude"), "working title")
 let usage = claude.usage(from: [
     "rate_limits": ["five_hour": ["used_percentage": 23.5, "resets_at": 1738425600], "seven_day": ["used_percentage": 41.2]],

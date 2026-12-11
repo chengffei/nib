@@ -60,7 +60,7 @@ private struct GitHistoryList: View {
                         }
                         if open == commit.sha {
                             CommitDetailView(history: history, commit: commit,
-                                             indent: CGFloat((index < history.lanes.count ? history.lanes[index].width : 1)) * CommitRow.laneWidth + 14)
+                                             lanes: index < history.lanes.count ? history.lanes[index] : nil)
                         }
                         if index == history.commits.count - 1, !history.reachedEnd {
                             Color.clear.frame(height: 1).onAppear { history.loadMore() }
@@ -119,8 +119,11 @@ private struct CommitRow: View {
     @State private var card = false
     @State private var pendingCard: DispatchWorkItem?
 
-    static let laneWidth: CGFloat = 12
-    static let height: CGFloat = 26
+    nonisolated static let laneWidth: CGFloat = 12
+    /// Two lines: the subject, then who, when and the labels (12-11: one dense line of subjects was hard to scan).
+    static let height: CGFloat = 40
+    /// Where the graph starts in the list: the row's outer and inner leading padding.
+    static let graphInset: CGFloat = 10
 
     /// A plain button, not a tap gesture: VoiceOver and other accessibility clients can open it too.
     var body: some View {
@@ -152,14 +155,24 @@ private struct CommitRow: View {
                 LaneGraph(lanes: lanes, sha: commit.sha, isHead: isHead)
                     .frame(width: CGFloat(lanes.width) * Self.laneWidth + 6, height: Self.height)
             }
-            Text(verbatim: commit.subject)
-                .font(.system(size: 12, weight: isHead ? .semibold : .regular))
-                .lineLimit(1)
-                .truncationMode(.tail)
-            // Labels keep their size and the subject gives way: squeezed, a label shrank to an unreadable dot (12-09).
-            // At most two in the row; the rest are in the commit's details.
-            ForEach(Array(GitLog.labels(commit.refs).prefix(2).enumerated()), id: \.offset) { _, ref in
-                RefPill(ref: ref).fixedSize().layoutPriority(1)
+            VStack(alignment: .leading, spacing: 2) {
+                // The subject has the first line to itself; the labels moved below it, where they no longer push it out (12-11).
+                Text(verbatim: commit.subject)
+                    .font(.system(size: 12, weight: isHead ? .semibold : .regular))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                HStack(spacing: 4) {
+                    Text(verbatim: "\(commit.author) · \(commit.time.formatted(.relative(presentation: .named)))")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    // Labels keep their size and the author line gives way: squeezed, a label shrank to an unreadable dot (12-09).
+                    // At most two in the row; the rest are in the commit's details.
+                    ForEach(Array(GitLog.rowLabels(commit.refs).prefix(2).enumerated()), id: \.offset) { _, ref in
+                        RefPill(ref: ref).fixedSize().layoutPriority(1)
+                    }
+                }
             }
             Spacer(minLength: 0)
         }
@@ -252,13 +265,14 @@ private struct LaneGraph: View {
 private struct RefPill: View {
     let ref: GitLog.Ref
     var body: some View {
+        // Outlined and small (12-11): filled pills outweighed the subject they label.
         Text(verbatim: ref.name)
-            .font(.system(size: 10.5, weight: .medium))
+            .font(.system(size: 10, weight: .medium))
             .lineLimit(1)
-            .padding(.horizontal, 6)
-            .frame(height: 16)
-            .foregroundStyle(.white)
-            .background(Capsule().fill(color))
+            .padding(.horizontal, 5)
+            .frame(height: 14)
+            .foregroundStyle(color)
+            .overlay(Capsule().strokeBorder(color.opacity(0.6), lineWidth: 1))
             .help(ref.name)
     }
 
@@ -274,8 +288,10 @@ private struct RefPill: View {
 private struct CommitDetailView: View {
     @ObservedObject var history: GitHistory
     let commit: GitLog.Commit
-    let indent: CGFloat
+    let lanes: GitLog.Lanes?
     @State private var copied = false
+
+    private var indent: CGFloat { CGFloat(lanes?.width ?? 1) * CommitRow.laneWidth + CommitRow.graphInset + 10 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -298,6 +314,11 @@ private struct CommitDetailView: View {
         .padding(.leading, indent)
         .padding(.trailing, 10)
         .padding(.bottom, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // The lanes leaving this commit run on beside its details, so the graph does not break where they open (12-11).
+        .background(alignment: .leading) {
+            if let lanes { PassingLanes(lanes: lanes.after).padding(.leading, CommitRow.graphInset) }
+        }
     }
 
     private func info(_ detail: GitHistory.Detail) -> some View {
@@ -307,10 +328,25 @@ private struct CommitDetailView: View {
                 Text(verbatim: "· \(commit.time.formatted(.relative(presentation: .named)))").foregroundStyle(.secondary)
             }
             .help(commit.time.formatted(date: .complete, time: .standard))
-            Text(verbatim: commit.body.isEmpty ? commit.subject : "\(commit.subject)\n\n\(commit.body)")
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-            if !detail.stat.isEmpty {
+            // Trailers such as Co-Authored-By are left out, as in the hover card (12-11).
+            let body = commit.bodyWithoutTrailers
+            VStack(alignment: .leading, spacing: 6) {
+                Text(verbatim: commit.subject).fontWeight(.medium)
+                if !body.isEmpty { Text(verbatim: body).foregroundStyle(.secondary) }
+            }
+            .textSelection(.enabled)
+            .fixedSize(horizontal: false, vertical: true)
+            if let stat = GitLog.shortStat(detail.stat) {
+                // "1 file changed, 189 insertions(+)" wrapped over two lines in the sidebar; numbers fit on one (12-11).
+                HStack(spacing: 8) {
+                    Label { Text(verbatim: "\(stat.files)") } icon: { Image(systemName: "doc") }
+                        .foregroundStyle(.secondary)
+                    if stat.insertions > 0 { Text(verbatim: "+\(stat.insertions)").foregroundStyle(.green) }
+                    if stat.deletions > 0 { Text(verbatim: "−\(stat.deletions)").foregroundStyle(.red) }
+                }
+                .monospacedDigit()
+                .help(detail.stat)
+            } else if !detail.stat.isEmpty {
                 Text(verbatim: detail.stat).foregroundStyle(.secondary)
             }
             let labels = GitLog.labels(commit.refs)
@@ -327,7 +363,12 @@ private struct CommitDetailView: View {
                 }
                 .help("Copy the full SHA")
                 if let web = history.webURL {
-                    Link("Open on GitHub", destination: web.appendingPathComponent("commit").appendingPathComponent(commit.sha))
+                    // An icon: the words wrapped over two lines in the sidebar (12-11).
+                    Link(destination: web.appendingPathComponent("commit").appendingPathComponent(commit.sha)) {
+                        Image(systemName: "arrow.up.right.square")
+                    }
+                    .help("Open on GitHub")
+                    .accessibilityLabel(Text("Open on GitHub"))
                 }
             }
             .buttonStyle(.link)
@@ -335,6 +376,24 @@ private struct CommitDetailView: View {
         .font(.system(size: 11.5))
         .padding(10)
         .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.04)))
+    }
+}
+
+/// Straight lanes down the side of an open commit's details, where the graph would otherwise stop.
+private struct PassingLanes: View {
+    let lanes: [String?]
+    var body: some View {
+        Canvas { context, size in
+            for (lane, waiting) in lanes.enumerated() where waiting != nil {
+                let x = CGFloat(lane) * CommitRow.laneWidth + 8
+                var path = Path()
+                path.move(to: CGPoint(x: x, y: 0))
+                path.addLine(to: CGPoint(x: x, y: size.height))
+                context.stroke(path, with: .color(laneColors[lane % laneColors.count]), lineWidth: 1.5)
+            }
+        }
+        .frame(width: CGFloat(max(lanes.count, 1)) * CommitRow.laneWidth + 6)
+        .accessibilityHidden(true)
     }
 }
 

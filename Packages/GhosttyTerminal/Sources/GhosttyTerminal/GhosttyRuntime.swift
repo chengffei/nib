@@ -179,6 +179,7 @@ public final class GhosttyRuntime {
         // so an image copied there attaches in Claude Code as it does when dropped.
         let files = (pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
         let fileText = files.isEmpty ? nil : files.map { GhosttyTerminalView.shellEscaped($0.path) }.joined(separator: " ")
+        if wantsText, !files.isEmpty { GhosttyLinkOpener.remember(files) }
         guard wantsText, let text = fileText ?? pasteboard.string(forType: .string) else {
             // Nib: no text, e.g. a screenshot. The host may still paste something for it.
             if wantsText { DispatchQueue.main.async { _ = view.onPasteWithoutText?(pasteboard) } }

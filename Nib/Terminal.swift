@@ -191,8 +191,6 @@ final class TerminalStore: ObservableObject {
         Self.owner(of: window).flatMap { owners[$0]?.current }
     }
 
-    func hasSession(_ window: NSWindow?) -> Bool { selected(in: window) != nil }
-
     /// Whether the terminal placed on screen now should take the keyboard (asked once per opening).
     func takeFocusRequest(_ window: NSWindow) -> Bool {
         guard let id = Self.owner(of: window) else { return false }
@@ -222,16 +220,18 @@ final class TerminalStore: ObservableObject {
             openOwners.insert(id)
         } else if let session = owners[id]?.current, window.firstResponder !== session.view {
             window.makeFirstResponder(session.view)
-        } else if !(window is TerminalWindow) {
+        } else {
             hide(window)
         }
     }
 
     func hide(_ window: NSWindow?) {
-        guard let window, let id = Self.owner(of: window), !(window is TerminalWindow) else { return }
+        // The workspace window (no document) hides its terminal too (12-11: ⌃` did nothing there): its shells keep running,
+        // and the empty document area offers to bring it back.
+        guard let window, let id = Self.owner(of: window) else { return }
         openOwners.remove(id)
         // Back to the document, so typing goes on where it was.
-        if let editor = window.contentView?.firstDescendant(of: EditorWebView.self) { window.makeFirstResponder(editor) }
+        if let editor = window.contentView?.firstDescendant(of: EditorWebView.self) { window.makeFirstResponder(editor) } else { window.makeFirstResponder(nil) }
     }
 
     /// The tab on screen, with a first one started if there is none yet.
@@ -402,6 +402,12 @@ final class TerminalStore: ObservableObject {
         session.view.onTitle = { [weak self, weak session] title in
             guard let session else { return }
             session.title = title
+            // Agents that name the session only in the title (Codex): kept like a transcript title, so the name stays while
+            // the title says something else for a moment (an approval asked).
+            if let agent = session.agent, agent.alive, let name = Agents.adapter(agent.kind).sessionTitle(fromTerminalTitle: title),
+               session.aiTitle?.session != agent.sessionID || session.aiTitle?.title != name {
+                session.aiTitle = (agent.sessionID, name)
+            }
             self?.settleIfIdle(session)
         }
         session.view.onFocusChange = { [weak self, weak session] focused in

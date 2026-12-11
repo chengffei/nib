@@ -2,8 +2,6 @@
 "Undo" = "還原";
 "Redo" = "重做";
 "Find…" = "尋找…";
-"Toggle Editing" = "切換編輯";
-"Toggle Source Mode" = "切換原始碼模式";
 "Zoom In" = "放大";
 "Zoom Out" = "縮小";
 "Actual Size" = "實際大小";
@@ -33,9 +31,7 @@
 "Serif" = "襯線";
 "Size" = "字級";
 "Line height" = "行高";
-"Line width" = "版心寬度";
 "Code" = "程式碼";
-"System Monospaced" = "系統等寬";
 "Documents" = "文件";
 "Open documents in" = "打開文件時";
 "Reading mode" = "閱讀模式";
@@ -56,7 +52,6 @@
 "History" = "歷史記錄";
 "Remember recent documents" = "記錄最近打開的文件";
 "Reopen windows when Nib starts" = "啟動時恢復上次的視窗";
-"Turning off recent documents also clears the existing list." = "關閉「記錄最近打開的文件」會同時清除已有記錄。";
 "None" = "不使用";
 
 /* 快捷键设置 */
@@ -109,8 +104,6 @@
 "“%@” has unsaved changes." = "「%@」有未儲存的變更。";
 "Save or close it before moving it to the Trash." = "請先儲存或關閉它，再丟到垃圾桶。";
 "No folder" = "沒有檔案夾";
-"Open Folder…" = "打開檔案夾…";
-"Follow Current Document" = "跟隨目前文件";
 "New File" = "新增檔案";
 "New Folder" = "新增檔案夾";
 "Move to Trash" = "丟到垃圾桶";
@@ -132,7 +125,6 @@
 "Export as PDF…" = "輸出為 PDF…";
 "Export as HTML…" = "輸出為 HTML…";
 "Convert to Markdown" = "轉換為 Markdown";
-"Contains changes" = "含有變更";
 "New file" = "新檔案";
 "Modified" = "已修改";
 "Keep running after all windows close" = "關閉所有視窗後保留背景執行";
@@ -167,8 +159,6 @@
 "Close Terminal Tab" = "關閉終端機標籤頁";
 "Rename Tab…" = "重新命名標籤頁⋯";
 "Open Document…" = "開啟文件⋯";
-"Current document" = "目前文件";
-"Needs attention" = "需要處理";
 "Running" = "執行中";
 "Sidebar Position" = "側邊欄位置";
 "Pin Sidebar" = "固定側邊欄";
@@ -234,7 +224,7 @@
 "Pin Tab" = "固定標籤頁";
 "Unpin Tab" = "取消固定標籤頁";
 "Pinned" = "已固定";
-"Copy Claude Code’s Last Answer" = "拷貝 Claude Code 最近一次回答";
+"Copy the Last Answer" = "拷貝最後一則回答";
 "Nib Help" = "Nib 說明";
 "Report an Issue…" = "回報問題…";
 "Open a file from the workspace" = "從工作區打開檔案";
@@ -245,6 +235,7 @@
 "Weekly limit" = "本週額度";
 "Context" = "上下文";
 "Resets %@" = "重設於 %@";
+"Couldn’t refresh the usage" = "用量重新整理失敗";
 "Claude Code already runs a status line (%@). Nib leaves it as it is." = "Claude Code 已在使用狀態列（%@），Nib 不會覆蓋。";
 "Usage shows your 5-hour and weekly limits and each tab’s context beside the inbox bell. It sets Nib as Claude Code’s status line, which Claude Code runs on this Mac after each answer, using no tokens; the line stays empty, and outside Nib it does nothing. An existing status line is never replaced." = "用量會在收件匣鈴鐺旁顯示你的 5 小時額度、本週額度和每個標籤頁的上下文。它把 Nib 設為 Claude Code 的狀態列指令，由 Claude Code 在本機每次回答後執行，不消耗 token；狀態列保持空白，在 Nib 之外不做任何事。既有的狀態列不會被取代。";
 "%@: %lld%% used" = "%@：已用 %lld%%";
@@ -252,3 +243,6 @@
 "Text font" = "內文字體";
 "Text size" = "內文字級";
 "Applies to documents only. Set the terminal font under Terminal." = "僅套用於文件。終端機字體請在「終端機」中設定。";
+"Reopen terminal tabs when Nib starts" = "啟動時恢復終端機標籤";
+"Claude Code and Codex sessions that were running in them resume too." = "其中執行中的 Claude Code 和 Codex 工作階段也會一併恢復。";
+"Connected, the inbox and tabs follow Codex the same way, its limits and context show beside the inbox bell, and its sessions resume after Nib restarts. Connecting adds hooks to ~/.codex/hooks.json and turns hooks on in ~/.codex/config.toml (backups are kept next to them); the next time Codex starts it asks you to trust them." = "連接後，收件匣和標籤同樣會追蹤 Codex，它的額度和上下文顯示在收件匣鈴鐺旁，Nib 重新啟動後會恢復它的工作階段。連接會在 ~/.codex/hooks.json 中加入 hooks，並在 ~/.codex/config.toml 中開啟 hooks（旁邊會保留備份）；Codex 下次啟動時會請你確認信任這些 hooks。";

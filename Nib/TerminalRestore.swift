@@ -67,7 +67,7 @@ enum TerminalRestore {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
             MainActor.assumeIsolated {
                 defer { restored = true }
-                guard let data = try? Data(contentsOf: fileURL),
+                guard AppSettings.shared.restoreTerminals, let data = try? Data(contentsOf: fileURL),
                       let file = try? JSONDecoder().decode(File.self, from: data), !file.owners.isEmpty else { return }
                 let documentWindow = NSApp.orderedWindows.first { NSDocumentController.shared.document(for: $0) != nil }
                 TerminalStore.shared.restore(file.owners, into: documentWindow)

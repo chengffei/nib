@@ -549,7 +549,6 @@ window.nib = {
     return true
   },
   /** Test hook: what a paste of this HTML would insert. */
-  htmlToMarkdown,
   /** Insert pasted images at the cursor as lines of their own (a link glued to other text would break that line's markdown); ignored in read mode. */
   insertText(text) {
     if (view.state.readOnly) return false

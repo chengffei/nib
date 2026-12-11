@@ -107,7 +107,61 @@ struct ClaudeCode: AgentAdapter {
     /// works ("◐ …" in 2.1.345, braille dots in earlier versions). Esc leaves no Stop hook, only the ✳ coming back (12-11).
     func isIdleTitle(_ title: String) -> Bool { title.hasPrefix("✳") }
 
+    /// /usage in print mode answers on this Mac from what Claude Code knows of the plan, with no model turn (5 s, 12-11).
+    /// The status line only reports after an answer; this is how the limits catch up with use elsewhere.
+    let usageCommand: String? = "claude --model haiku --effort low --no-session-persistence -p /usage"
+
+    /// "Current session: 11% used · resets Dec 11 at 2pm (Asia/Shanghai)" and "Current week (all models): 22% used · …".
+    /// Per-model weeks ("Current week (Fable)") are left out, as the status line leaves them out.
+    func limits(fromUsageOutput output: String, now: Date) -> [AgentUsage.Limit] {
+        var limits: [AgentUsage.Limit] = []
+        for line in output.split(whereSeparator: \.isNewline) {
+            let line = line.trimmingCharacters(in: .whitespaces)
+            let minutes: Int
+            if line.hasPrefix("Current session:") { minutes = 300 }
+            else if line.hasPrefix("Current week (all models):") || line.hasPrefix("Current week:") { minutes = 10080 }
+            else { continue }
+            guard let match = line.range(of: #"(\d+(?:\.\d+)?)% used"#, options: .regularExpression),
+                  let used = Double(line[match].dropLast(6)) else { continue }
+            var resets: Date?
+            if let at = line.range(of: "resets ") { resets = Self.resetDate(String(line[at.upperBound...]), now: now) }
+            limits.append(AgentUsage.Limit(usedPercent: used, resetsAt: resets, windowMinutes: minutes))
+        }
+        return limits.sorted { ($0.windowMinutes ?? 0) < ($1.windowMinutes ?? 0) }
+    }
+
+    /// "Dec 11 at 2pm (Asia/Shanghai)", "Dec 11 at 2:30pm", "2pm": the next such time from now.
+    static func resetDate(_ text: String, now: Date) -> Date? {
+        var text = text.trimmingCharacters(in: .whitespaces)
+        var zone = TimeZone.current
+        if let open = text.lastIndex(of: "("), text.hasSuffix(")") {
+            zone = TimeZone(identifier: String(text[text.index(after: open)..<text.index(before: text.endIndex)])) ?? zone
+            text = text[..<open].trimmingCharacters(in: .whitespaces)
+        }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = zone
+        formatter.amSymbol = "am"
+        formatter.pmSymbol = "pm"
+        formatter.defaultDate = calendar.startOfDay(for: now)
+        for format in ["MMM d 'at' ha", "MMM d 'at' h:mma", "MMM d, ha", "MMM d, h:mma", "ha", "h:mma"] {
+            formatter.dateFormat = format
+            guard var date = formatter.date(from: text) else { continue }
+            let step: Calendar.Component = format.hasPrefix("MMM") ? .year : .day
+            while date < now.addingTimeInterval(-3600), let next = calendar.date(byAdding: step, value: 1, to: date) { date = next }
+            return date
+        }
+        return nil
+    }
+
     // MARK: Installing (Settings › Terminal)
+
+    var configFolder: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude", isDirectory: true) }
+    var hooksConnected: Bool { Self.hooksInstalled }
+    func connectHooks() throws { try Self.installHooks() }
+    func disconnectHooks() throws { try Self.uninstallHooks() }
 
     static var hookURL: URL { Agents.supportFolder.appendingPathComponent("claude-hook.sh") }
     static var statusLineURL: URL { Agents.supportFolder.appendingPathComponent("claude-statusline.sh") }
@@ -175,7 +229,7 @@ struct ClaudeCode: AgentAdapter {
     /// Writes the script and adds one hook group per event to ~/.claude/settings.json, leaving everything else as it was.
     /// The previous file is kept as settings.json.nib-backup.
     static func installHooks() throws {
-        try writeScript(hookScript, to: hookURL)
+        try AgentFiles.writeScript(hookScript, to: hookURL)
         var settings = readSettings() ?? [:]
         var hooks = settings["hooks"] as? [String: Any] ?? [:]
         let command = "\"\(hookURL.path)\""
@@ -213,7 +267,7 @@ struct ClaudeCode: AgentAdapter {
         if let existing = (settings["statusLine"] as? [String: Any])?["command"] as? String, !existing.contains("Nib/claude-statusline.sh") {
             throw InstallError.statusLineTaken(existing)
         }
-        try writeScript(statusLineScript, to: statusLineURL)
+        try AgentFiles.writeScript(statusLineScript, to: statusLineURL)
         settings["statusLine"] = ["type": "command", "command": "\"\(statusLineURL.path)\"", "padding": 0]
         try writeSettings(settings)
     }
@@ -224,26 +278,12 @@ struct ClaudeCode: AgentAdapter {
         try writeSettings(settings)
     }
 
-    private static func writeScript(_ script: String, to url: URL) throws {
-        try FileManager.default.createDirectory(at: Agents.supportFolder, withIntermediateDirectories: true)
-        try script.write(to: url, atomically: true, encoding: .utf8)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
-    }
-
     private static func readSettings() -> [String: Any]? {
         guard let data = try? Data(contentsOf: settingsURL) else { return nil }
         return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
     }
 
     private static func writeSettings(_ settings: [String: Any]) throws {
-        let fm = FileManager.default
-        try fm.createDirectory(at: settingsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        if fm.fileExists(atPath: settingsURL.path) {
-            let backup = settingsURL.appendingPathExtension("nib-backup")
-            try? fm.removeItem(at: backup)
-            try fm.copyItem(at: settingsURL, to: backup)
-        }
-        let data = try JSONSerialization.data(withJSONObject: settings, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
-        try data.write(to: settingsURL, options: .atomic)
+        try AgentFiles.writeJSON(settings, to: settingsURL)
     }
 }

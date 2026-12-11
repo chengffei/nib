@@ -34,7 +34,6 @@ final class IDEServer {
     private var clients: [ObjectIdentifier: IDEClient] = [:]
     /// The latest selection, and the document it is in.
     private var latest: (url: URL, selection: EditorSelection)?
-    private var pendingSend: DispatchWorkItem?
 
     private static var lockFolder: URL {
         let base = ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"].map { URL(fileURLWithPath: $0) }

@@ -58,7 +58,7 @@ public enum GhosttyLinkOpener {
             let hasScheme = URL(string: value)?.scheme != nil
             let target = hasScheme || UntrustedURL.containsUnsafeCharacters(value)
                 ? value
-                : URL(fileURLWithPath: completedPath(NSString(string: value).standardizingPath)).absoluteString
+                : URL(fileURLWithPath: handedPath(value) ?? completedPath(NSString(string: value).standardizingPath)).absoluteString
             let untrusted = UntrustedURL(target)
             switch untrusted.decision {
             case .allow(let url): open(url)
@@ -66,6 +66,27 @@ public enum GhosttyLinkOpener {
             case .deny(let reason): block(reason, untrusted.displayString)
             }
         }
+    }
+
+    /// Nib: files dropped or pasted into a terminal, newest last (at most 100). Their paths go in escaped ("My\ File.png"),
+    /// and the link Ghostty finds on screen stops at the backslash ("/…/My"); ⌘-click on it opens the file that was handed
+    /// over (12-11). Also when the path has wrapped onto the next line.
+    nonisolated(unsafe) static var handedFiles: [URL] = []
+
+    static func remember(_ urls: [URL]) {
+        handedFiles.removeAll { urls.contains($0) }
+        handedFiles.append(contentsOf: urls)
+        if handedFiles.count > 100 { handedFiles.removeFirst(handedFiles.count - 100) }
+    }
+
+    /// The file handed over whose path, as typed or as it reads on screen, the clicked text begins; the newest if several.
+    static func handedPath(_ value: String) -> String? {
+        let clicked = NSString(string: value).expandingTildeInPath
+        guard clicked.hasPrefix("/"), !FileManager.default.fileExists(atPath: clicked) else { return nil }
+        let unescaped = clicked.replacingOccurrences(of: #"\\(.)"#, with: "$1", options: .regularExpression)
+        return handedFiles.reversed().first { url in
+            url.path == unescaped || GhosttyTerminalView.shellEscaped(url.path).hasPrefix(clicked) || url.path.hasPrefix(unescaped)
+        }?.path
     }
 
     /// Nib: a path cut by a line break in the program's output (Claude Code wraps long paths itself, so "EEBUS.m" then "d"
@@ -110,6 +131,7 @@ extension GhosttyTerminalView {
         let parts = (pasteboard.pasteboardItems ?? []).compactMap { item -> String? in
             if let plist = item.propertyList(forType: .fileURL),
                let url = NSURL(pasteboardPropertyList: plist, ofType: .fileURL) as URL?, url.isFileURL {
+                GhosttyLinkOpener.remember([url])
                 return shellEscaped(url.path)
             }
             return item.string(forType: .string)

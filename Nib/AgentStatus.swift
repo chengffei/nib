@@ -66,6 +66,24 @@ enum AgentStatus {
         } else if var state = adapter.state(from: json) {
             state.kind = report.kind
             TerminalStore.shared.agentChanged(report.terminal, state)
+            if adapter.usageInTranscript, state.phase == .finished || state.phase == .waiting, let path = state.transcript {
+                readUsage(fromTranscript: path, terminal: report.terminal, adapter: adapter)
+            }
+        }
+    }
+
+    /// For agents that record their usage in the transcript (Codex): its end, read off the main thread after a turn ends
+    /// or a session starts. Only the last megabyte: the latest record is near the end, and transcripts grow long.
+    private static func readUsage(fromTranscript path: String, terminal: UUID, adapter: any AgentAdapter) {
+        DispatchQueue.global(qos: .utility).async {
+            guard let handle = FileHandle(forReadingAtPath: path) else { return }
+            defer { try? handle.close() }
+            let size = (try? handle.seekToEnd()) ?? 0
+            try? handle.seek(toOffset: size > 1_048_576 ? size - 1_048_576 : 0)
+            guard let data = try? handle.readToEnd(), let usage = adapter.usage(fromTranscript: data) else { return }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { UsageStore.shared.update(terminal, adapter.kind, usage, at: Date()) }
+            }
         }
     }
 }
@@ -89,4 +107,65 @@ final class UsageStore: ObservableObject {
     }
 
     func forget(_ terminal: UUID) { sessions[terminal] = nil }
+
+    /// Agents whose limits are being asked for now (the refresh button turns).
+    @Published private(set) var refreshing: Set<AgentKind> = []
+    /// The last refresh of an agent failed (not signed in, the command not found, no answer within 30 s).
+    @Published private(set) var refreshFailed: Set<AgentKind> = []
+
+    /// Asks the agent for its limits now, through its own command in the user's login shell (so PATH is the one their
+    /// terminal has), instead of waiting for the next answer's status line: use elsewhere (the web, another Mac) shows.
+    func refresh(_ kind: AgentKind) {
+        let adapter = Agents.adapter(kind)
+        guard let command = adapter.usageCommand, !refreshing.contains(kind) else { return }
+        refreshing.insert(kind)
+        refreshFailed.remove(kind)
+        DispatchQueue.global(qos: .userInitiated).async {
+            let output = Self.run(command)
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    let limits = output.map { adapter.limits(fromUsageOutput: $0, now: Date()) } ?? []
+                    self.refreshing.remove(kind)
+                    guard !limits.isEmpty else {
+                        self.refreshFailed.insert(kind)
+                        NibApp.log("usage refresh failed")
+                        return
+                    }
+                    var usage = self.limits[kind] ?? AgentUsage()
+                    usage.limits = limits
+                    self.limitsDate[kind] = Date()
+                    if self.limits[kind] != usage { self.limits[kind] = usage }
+                }
+            }
+        }
+    }
+
+    /// Runs a command in the user's login shell, from the home folder, and returns what it printed; nil after 30 s.
+    nonisolated private static func run(_ command: String) -> String? {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh")
+        process.arguments = ["-l", "-c", command]
+        process.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser
+        var environment = ProcessInfo.processInfo.environment
+        for key in ["NIB_TERMINAL_ID", "CLAUDE_CODE_SSE_PORT"] { environment[key] = nil }
+        process.environment = environment
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        process.standardInput = FileHandle.nullDevice
+        let finished = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in finished.signal() }
+        do { try process.run() } catch { return nil }
+        // Read while it runs (a full pipe would stall it); a child still holding the pipe cannot keep us waiting past the timeout.
+        final class Box: @unchecked Sendable { var data = Data() }
+        let box = Box()
+        let read = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInitiated).async { box.data = pipe.fileHandleForReading.readDataToEndOfFile(); read.signal() }
+        if finished.wait(timeout: .now() + 30) == .timedOut {
+            process.terminate()
+            return nil
+        }
+        guard read.wait(timeout: .now() + 2) == .success else { return nil }
+        return String(decoding: box.data, as: UTF8.self)
+    }
 }

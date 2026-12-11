@@ -272,7 +272,7 @@ private struct TileGap: View {
 }
 
 /// The terminal card: a tab bar (one tab per shell), then the shell of the selected tab.
-/// In a terminal window (`inWindow`) the card fills the window and the bar offers opening a document instead of hiding.
+/// In a terminal window (`inWindow`) the bar also offers opening a document; hiding and maximizing work as beside a document.
 struct TerminalTile: View {
     let window: NSWindow?
     var inWindow = false
@@ -369,9 +369,8 @@ private struct TerminalTabBar: View {
             layoutMenu
             if inWindow {
                 BarButton(symbol: "doc.badge.plus", help: "Open Document…") { NSDocumentController.shared.openDocument(nil) }
-            } else {
-                BarButton(symbol: "xmark", help: "Hide Terminal") { store.hide(window) }
             }
+            BarButton(symbol: "xmark", help: "Hide Terminal") { store.hide(window) }
         }
         .font(.system(size: 13))
         .foregroundStyle(.secondary)
@@ -409,13 +408,12 @@ private struct TerminalTabBar: View {
                 ForEach(TerminalPosition.allCases) { Text($0.label).tag($0) }
             } label: { EmptyView() }
                 .pickerStyle(.inline)
-            if !inWindow {
-                Divider()
-                let maximized = TerminalSize.isMaximized(settings)
-                Button(maximized ? "Restore Terminal Size" : "Maximize Terminal") {
-                    TerminalSize.toggleMaximized(settings)
-                    if let window, let session = store.selected(in: window) { window.makeFirstResponder(session.view) }
-                }
+            // The workspace window too (12-11): it has the empty document area above the terminal, which maximizing gives up.
+            Divider()
+            let maximized = TerminalSize.isMaximized(settings)
+            Button(maximized ? "Restore Terminal Size" : "Maximize Terminal") {
+                TerminalSize.toggleMaximized(settings)
+                if let window, let session = store.selected(in: window) { window.makeFirstResponder(session.view) }
             }
         } label: {
             Image(systemName: settings.terminalPosition.symbol)
@@ -472,8 +470,8 @@ private struct CopyAnswerButton: View {
             .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Color.primary.opacity(0.12)))
             .shadow(color: .black.opacity(0.1), radius: 4, y: 1)
             .onHover { inside in withAnimation(.easeOut(duration: 0.12)) { hovering = inside } }
-            .help("Copy Claude Code’s Last Answer")
-            .accessibilityLabel(Text("Copy Claude Code’s Last Answer"))
+            .help("Copy the Last Answer")
+            .accessibilityLabel(Text("Copy the Last Answer"))
           }
         }
         .onAppear {
@@ -511,7 +509,7 @@ private struct UsageButton: View {
                   ?? String(localized: "Usage"))
             .accessibilityLabel(Text("Usage"))
             .popover(isPresented: $open, arrowEdge: .bottom) {
-                UsageCard(name: Agents.adapter(kind).name, limits: limits, session: session)
+                UsageCard(kind: kind, limits: limits, session: session)
             }
         }
     }
@@ -545,13 +543,20 @@ private struct UsageButton: View {
 }
 
 private struct UsageCard: View {
-    let name: String
+    let kind: AgentKind
     let limits: [AgentUsage.Limit]
     let session: AgentUsage?
+    @ObservedObject private var usage = UsageStore.shared
+    @State private var hovering = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(verbatim: name).font(.system(size: 13, weight: .semibold))
+            HStack {
+                Text(verbatim: Agents.adapter(kind).name).font(.system(size: 13, weight: .semibold))
+                Spacer()
+                refreshButton
+            }
+            .frame(height: 16)
             ForEach(Array(limits.enumerated()), id: \.offset) { _, limit in limitRow(limit) }
             if let session, session.contextTokens != nil || session.contextPercent != nil {
                 if !limits.isEmpty { Divider() }
@@ -565,6 +570,26 @@ private struct UsageCard: View {
         }
         .padding(14)
         .frame(width: 260)
+        .onHover { hovering = $0 }
+    }
+
+    /// Shown while the pointer is over the card (as Otty does), while refreshing, and after a refresh failed (12-11).
+    @ViewBuilder private var refreshButton: some View {
+        if Agents.adapter(kind).usageCommand != nil {
+            let failed = usage.refreshFailed.contains(kind)
+            if usage.refreshing.contains(kind) {
+                WorkingArc().frame(width: 12, height: 12)
+            } else if hovering || failed {
+                Button { usage.refresh(kind) } label: {
+                    Image(systemName: failed ? "exclamationmark.arrow.circlepath" : "arrow.clockwise")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(failed ? Color.orange : Color.secondary)
+                }
+                .buttonStyle(.plain)
+                .help(failed ? "Couldn’t refresh the usage" : "Refresh")
+                .accessibilityLabel(Text("Refresh"))
+            }
+        }
     }
 
     private func limitRow(_ limit: AgentUsage.Limit) -> some View {
@@ -617,7 +642,7 @@ private struct BarButton: View {
     }
 }
 
-/// One terminal tab. Click selects; clicking the selected tab and waiting renames it, as in Finder (TerminalStore.click); the close button appears on hover (as in Safari and Finder tabs);
+/// One terminal tab. Click selects; clicking the selected tab and waiting renames it, as in Finder (TerminalStore.click); the close button takes the status slot on hover (as in Otty);
 /// the context menu holds rename and close. What Claude Code is doing in each tab is in the inbox (InboxButton).
 private struct TerminalTabItem: View {
     let session: TerminalSession
@@ -645,19 +670,21 @@ private struct TerminalTabItem: View {
         }
     }
 
+    /// The agent at work in this tab (or its background tasks): a turning arc, as Otty's tabs show it. Done (or waiting on
+    /// you) while you looked elsewhere: a dot until the tab is looked at, blue for a finished answer, orange for an approval
+    /// asked, red for a failure (12-10).
+    @ViewBuilder private var status: some View {
+        if let agent = session.agent, agent.alive, agent.phase == .working || (agent.phase == .finished && agent.backgroundTasks > 0) {
+            WorkingArc().frame(width: 12, height: 12)
+        } else if session.needsAttention, let agent = session.agent, agent.alive {
+            Circle().fill(Self.dotColor(agent.phase)).frame(width: 7, height: 7)
+                .help(Self.dotHelp(agent.phase))
+        }
+    }
+
     var body: some View {
         let renaming = store.renaming == session.id
         HStack(spacing: 5) {
-            // Claude Code at work in this tab (or its background tasks): a turning arc, as Otty's tabs show it.
-            if let agent = session.agent, agent.alive, agent.phase == .working || (agent.phase == .finished && agent.backgroundTasks > 0) {
-                WorkingArc().frame(width: 12, height: 12)
-            } else if session.needsAttention, let agent = session.agent, agent.alive {
-                // Done (or waiting on you) while you looked elsewhere: a dot until the tab is looked at, as the document tab
-                // shows unsaved changes. Blue for a finished answer, orange for an approval asked, red for a failure (12-10).
-                Circle().fill(Self.dotColor(agent.phase)).frame(width: 7, height: 7)
-                    .frame(width: 12, height: 12)
-                    .help(Self.dotHelp(agent.phase))
-            }
             if renaming {
                 RenameField(initial: session.displayName, font: .systemFont(ofSize: 13), alignment: .leading,
                             selectsBaseName: false) { name in
@@ -676,14 +703,22 @@ private struct TerminalTabItem: View {
                     .padding(.horizontal, 4)
                     .background(Capsule(style: .continuous).fill(Color.primary.opacity(0.08)))
             }
-            if canClose {
-                CloseButton { store.close(session, in: window) }
-                    .opacity((hovering || selected) && !renaming ? 1 : 0)
+            // One slot on the right, as in Otty (12-11): what the agent is doing, and the close button in its place while the
+            // pointer is on the tab. A tab with nothing to show keeps the slot empty, so labels do not move.
+            if !renaming {
+                ZStack {
+                    if canClose && hovering {
+                        CloseButton { store.close(session, in: window) }
+                    } else {
+                        status
+                    }
+                }
+                .frame(width: 18, height: 18)
             }
         }
         // Renaming: the edit box starts a little left of the label so the text inside stays where it was.
         .padding(.leading, renaming ? 10 - RenameField.padding - 2 : 10)
-        .padding(.trailing, canClose ? 5 : 10)
+        .padding(.trailing, 5)
         .frame(height: TerminalTabBar.tabHeight)
         .frame(maxWidth: .infinity)
         .background(RoundedRectangle(cornerRadius: TileHeader.radius, style: .continuous)
@@ -930,7 +965,10 @@ private struct EmptyDocument: View {
             HStack(spacing: 10) {
                 Button("New Document") { NSDocumentController.shared.newDocument(nil) }
                 Button("Open Document…") { NSDocumentController.shared.openDocument(nil) }
-                if !hasTerminal { Button("New Terminal") { TerminalStore.shared.toggle(window) } }
+                // Hidden with ⌃` or its close button, the terminal comes back with its tabs; with none yet, one starts.
+                if !hasTerminal {
+                    Button(TerminalStore.shared.tabs(of: window).isEmpty ? "New Terminal" : "Show Terminal") { TerminalStore.shared.toggle(window) }
+                }
             }
             .controlSize(.regular)
             if !settings.showSidebar && !settings.workspaceFolders.isEmpty {

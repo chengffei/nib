@@ -558,16 +558,16 @@ class MermaidWidget extends WidgetType {
 // Leaf blocks that cannot contain a fence; skipping them keeps the whole-document walk cheap.
 const LEAF = /^(Paragraph|ATXHeading\d|SetextHeading\d|Table|HTMLBlock|CodeBlock|Frontmatter|HorizontalRule|LinkReference)$/
 
-function mermaidBlocks(state) {
+/** Where the closed mermaid fences are and their code: a walk over the tree, so only when the text or its parse changed. */
+function findMermaid(state) {
   const { doc } = state
-  const act = activeRanges(state)
-  const decos = []
+  const found = []
   syntaxTree(state).iterate({
     enter(n) {
       if (LEAF.test(n.name)) return false
       if (n.name !== 'FencedCode') return
       const info = n.node.getChild('CodeInfo')
-      if (!info || !isMermaid(doc.sliceString(info.from, info.to)) || touches(act, n.from, n.to)) return false
+      if (!info || !isMermaid(doc.sliceString(info.from, info.to))) return false
       const first = doc.lineAt(n.from)
       const last = doc.lineAt(n.to)
       // Only fences that own their lines (indentation or quote markers before them are fine); "- ```mermaid" stays as code.
@@ -578,23 +578,37 @@ function mermaidBlocks(state) {
       const text = n.node.getChild('CodeText')
       let code = text ? doc.sliceString(text.from, text.to) : ''
       if (doc.sliceString(first.from, n.from).includes('>')) code = code.replace(/^[ \t]*(> ?)+/gm, '')
-      decos.push(Decoration.replace({ widget: new MermaidWidget(code), block: true }).range(first.from, last.to))
+      found.push({ from: n.from, to: n.to, line: first.from, end: last.to, code })
       return false
     },
   })
+  return found
+}
+
+/** The diagrams the cursor is not in. Moving the cursor only redoes this, not the walk (12-11, as tables). */
+function drawMermaid(state, found) {
+  const act = activeRanges(state)
+  const decos = []
+  for (const block of found) {
+    if (!touches(act, block.from, block.to)) decos.push(Decoration.replace({ widget: new MermaidWidget(block.code), block: true }).range(block.line, block.end))
+  }
   return Decoration.set(decos)
+}
+
+function mermaidBlocks(state) {
+  const found = findMermaid(state)
+  return { found, decos: drawMermaid(state, found) }
 }
 
 /** Block widgets must come from state, not from a view plugin, so diagrams live in their own field next to livePreview. */
 export const mermaidPreview = StateField.define({
   create: mermaidBlocks,
-  update(decos, tr) {
-    // During IME composition just shift along with the text, as livePreview does.
-    if (tr.isUserEvent('input.type.compose')) return decos.map(tr.changes)
-    if (tr.docChanged || tr.selection || tr.startState.facet(reading) !== tr.state.facet(reading) || syntaxTree(tr.startState) !== syntaxTree(tr.state)) {
-      return mermaidBlocks(tr.state)
-    }
-    return decos
+  update(value, tr) {
+    // During IME composition just shift along with the text, as livePreview does; the walk is redone once it settles.
+    if (tr.isUserEvent('input.type.compose')) return { found: null, decos: value.decos.map(tr.changes) }
+    if (!value.found || tr.docChanged || tr.reconfigured || syntaxTree(tr.startState) !== syntaxTree(tr.state)) return mermaidBlocks(tr.state)
+    if (tr.selection || tr.startState.facet(reading) !== tr.state.facet(reading)) return { found: value.found, decos: drawMermaid(tr.state, value.found) }
+    return value
   },
-  provide: (field) => EditorView.decorations.from(field),
+  provide: (field) => EditorView.decorations.from(field, (value) => value.decos),
 })

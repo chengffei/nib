@@ -10,6 +10,7 @@ Changes from upstream:
 - `onFocusChange`: reports when the terminal takes or gives up the keyboard.
 - A drop of files or text also gives the terminal the keyboard.
 - `GhosttyLinkOpener.openFile`: the host opens clicked local files first; a path cut by a line break is completed when one file matches.
+- Files dropped or pasted into a terminal are remembered: ⌘-click on their escaped path (cut at the first backslash by the link finder) opens them.
 - ⌘V: copied files paste as their escaped paths; with no text on the clipboard (an image) the host's `onPasteWithoutText` decides.
 - Block cursor by default.
 - A new surface starts in the host's theme: the app config is set to it before the surface is created, so the first frame never shows the fallback colours.

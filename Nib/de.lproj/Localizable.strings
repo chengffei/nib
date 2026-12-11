@@ -2,8 +2,6 @@
 "Undo" = "Widerrufen";
 "Redo" = "Wiederholen";
 "Find…" = "Suchen …";
-"Toggle Editing" = "Bearbeiten ein/aus";
-"Toggle Source Mode" = "Quelltextmodus ein/aus";
 "Zoom In" = "Vergrößern";
 "Zoom Out" = "Verkleinern";
 "Actual Size" = "Originalgröße";
@@ -33,9 +31,7 @@
 "Serif" = "Serifen";
 "Size" = "Größe";
 "Line height" = "Zeilenhöhe";
-"Line width" = "Zeilenbreite";
 "Code" = "Code";
-"System Monospaced" = "System-Monospace";
 "Documents" = "Dokumente";
 "Open documents in" = "Dokumente öffnen im";
 "Reading mode" = "Lesemodus";
@@ -56,7 +52,6 @@
 "History" = "Verlauf";
 "Remember recent documents" = "Zuletzt benutzte Dokumente merken";
 "Reopen windows when Nib starts" = "Fenster beim Start von Nib wieder öffnen";
-"Turning off recent documents also clears the existing list." = "Beim Ausschalten wird auch die bestehende Liste gelöscht.";
 "None" = "Ohne";
 
 /* 快捷键设置 */
@@ -109,8 +104,6 @@
 "“%@” has unsaved changes." = "„%@“ enthält nicht gesicherte Änderungen.";
 "Save or close it before moving it to the Trash." = "Sichere oder schließe es, bevor du es in den Papierkorb legst.";
 "No folder" = "Kein Ordner";
-"Open Folder…" = "Ordner öffnen …";
-"Follow Current Document" = "Aktuellem Dokument folgen";
 "New File" = "Neue Datei";
 "New Folder" = "Neuer Ordner";
 "Move to Trash" = "In den Papierkorb legen";
@@ -132,7 +125,6 @@
 "Export as PDF…" = "Als PDF exportieren …";
 "Export as HTML…" = "Als HTML exportieren …";
 "Convert to Markdown" = "In Markdown umwandeln";
-"Contains changes" = "Enthält Änderungen";
 "New file" = "Neue Datei";
 "Modified" = "Geändert";
 "Keep running after all windows close" = "Nach dem Schließen aller Fenster im Hintergrund weiterlaufen";
@@ -167,8 +159,6 @@
 "Close Terminal Tab" = "Terminal-Tab schließen";
 "Rename Tab…" = "Tab umbenennen …";
 "Open Document…" = "Dokument öffnen …";
-"Current document" = "Aktuelles Dokument";
-"Needs attention" = "Benötigt Aufmerksamkeit";
 "Running" = "Läuft";
 "Sidebar Position" = "Seitenleistenposition";
 "Pin Sidebar" = "Seitenleiste fixieren";
@@ -234,7 +224,7 @@
 "Pin Tab" = "Tab fixieren";
 "Unpin Tab" = "Tab nicht mehr fixieren";
 "Pinned" = "Fixiert";
-"Copy Claude Code’s Last Answer" = "Letzte Antwort von Claude Code kopieren";
+"Copy the Last Answer" = "Letzte Antwort kopieren";
 "Nib Help" = "Nib-Hilfe";
 "Report an Issue…" = "Problem melden …";
 "Open a file from the workspace" = "Öffne eine Datei aus dem Arbeitsbereich";
@@ -245,6 +235,7 @@
 "Weekly limit" = "Wochenlimit";
 "Context" = "Kontext";
 "Resets %@" = "Zurückgesetzt am %@";
+"Couldn’t refresh the usage" = "Nutzung konnte nicht aktualisiert werden";
 "Claude Code already runs a status line (%@). Nib leaves it as it is." = "Claude Code nutzt bereits eine Statuszeile (%@). Nib lässt sie unverändert.";
 "Usage shows your 5-hour and weekly limits and each tab’s context beside the inbox bell. It sets Nib as Claude Code’s status line, which Claude Code runs on this Mac after each answer, using no tokens; the line stays empty, and outside Nib it does nothing. An existing status line is never replaced." = "Die Nutzung zeigt dein 5-Stunden- und Wochenlimit und den Kontext jedes Tabs neben der Glocke. Nib wird dafür als Statuszeile von Claude Code eingetragen, die Claude Code nach jeder Antwort auf diesem Mac ausführt, ohne Tokens zu verbrauchen; die Zeile bleibt leer und außerhalb von Nib passiert nichts. Eine vorhandene Statuszeile wird nie ersetzt.";
 "%@: %lld%% used" = "%@: %lld %% genutzt";
@@ -252,3 +243,6 @@
 "Text font" = "Textschrift";
 "Text size" = "Textgröße";
 "Applies to documents only. Set the terminal font under Terminal." = "Gilt nur für Dokumente. Die Terminalschrift legst du unter „Terminal“ fest.";
+"Reopen terminal tabs when Nib starts" = "Terminal-Tabs beim Start wiederherstellen";
+"Claude Code and Codex sessions that were running in them resume too." = "Darin laufende Claude-Code- und Codex-Sitzungen werden ebenfalls fortgesetzt.";
+"Connected, the inbox and tabs follow Codex the same way, its limits and context show beside the inbox bell, and its sessions resume after Nib restarts. Connecting adds hooks to ~/.codex/hooks.json and turns hooks on in ~/.codex/config.toml (backups are kept next to them); the next time Codex starts it asks you to trust them." = "Verbunden folgen Posteingang und Tabs auch Codex, seine Limits und sein Kontext erscheinen neben der Posteingangsglocke, und seine Sitzungen werden nach einem Neustart von Nib fortgesetzt. Beim Verbinden werden Hooks zu ~/.codex/hooks.json hinzugefügt und in ~/.codex/config.toml eingeschaltet (Sicherungen bleiben daneben); beim nächsten Start fragt Codex, ob du ihnen vertraust.";

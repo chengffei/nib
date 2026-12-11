@@ -2,8 +2,6 @@
 "Undo" = "取り消す";
 "Redo" = "やり直す";
 "Find…" = "検索…";
-"Toggle Editing" = "編集のオン/オフ";
-"Toggle Source Mode" = "ソースモードのオン/オフ";
 "Zoom In" = "拡大";
 "Zoom Out" = "縮小";
 "Actual Size" = "実際のサイズ";
@@ -33,9 +31,7 @@
 "Serif" = "セリフ";
 "Size" = "サイズ";
 "Line height" = "行の高さ";
-"Line width" = "行の幅";
 "Code" = "コード";
-"System Monospaced" = "システム等幅";
 "Documents" = "書類";
 "Open documents in" = "書類を開くモード";
 "Reading mode" = "閲覧モード";
@@ -56,7 +52,6 @@
 "History" = "履歴";
 "Remember recent documents" = "最近使った書類を記憶";
 "Reopen windows when Nib starts" = "起動時にウインドウを再度開く";
-"Turning off recent documents also clears the existing list." = "「最近使った書類を記憶」をオフにすると、既存のリストも消去されます。";
 "None" = "なし";
 
 /* 快捷键设置 */
@@ -109,8 +104,6 @@
 "“%@” has unsaved changes." = "「%@」には保存されていない変更があります。";
 "Save or close it before moving it to the Trash." = "ゴミ箱に入れる前に保存するか閉じてください。";
 "No folder" = "フォルダなし";
-"Open Folder…" = "フォルダを開く…";
-"Follow Current Document" = "現在の書類に合わせる";
 "New File" = "新規ファイル";
 "New Folder" = "新規フォルダ";
 "Move to Trash" = "ゴミ箱に入れる";
@@ -132,7 +125,6 @@
 "Export as PDF…" = "PDFとして書き出す…";
 "Export as HTML…" = "HTMLとして書き出す…";
 "Convert to Markdown" = "Markdownに変換";
-"Contains changes" = "変更を含む";
 "New file" = "新規ファイル";
 "Modified" = "変更済み";
 "Keep running after all windows close" = "すべてのウインドウを閉じた後もバックグラウンドで実行";
@@ -167,8 +159,6 @@
 "Close Terminal Tab" = "ターミナルタブを閉じる";
 "Rename Tab…" = "タブの名前を変更…";
 "Open Document…" = "書類を開く…";
-"Current document" = "現在の書類";
-"Needs attention" = "対応が必要";
 "Running" = "実行中";
 "Sidebar Position" = "サイドバーの位置";
 "Pin Sidebar" = "サイドバーを固定";
@@ -234,7 +224,7 @@
 "Pin Tab" = "タブを固定";
 "Unpin Tab" = "タブの固定を解除";
 "Pinned" = "固定済み";
-"Copy Claude Code’s Last Answer" = "Claude Code の最後の回答をコピー";
+"Copy the Last Answer" = "最後の回答をコピー";
 "Nib Help" = "Nib ヘルプ";
 "Report an Issue…" = "問題を報告…";
 "Open a file from the workspace" = "ワークスペースからファイルを開く";
@@ -245,6 +235,7 @@
 "Weekly limit" = "週の上限";
 "Context" = "コンテキスト";
 "Resets %@" = "%@ にリセット";
+"Couldn’t refresh the usage" = "使用量を更新できませんでした";
 "Claude Code already runs a status line (%@). Nib leaves it as it is." = "Claude Code はすでにステータスラインを使っています（%@）。Nib は変更しません。";
 "Usage shows your 5-hour and weekly limits and each tab’s context beside the inbox bell. It sets Nib as Claude Code’s status line, which Claude Code runs on this Mac after each answer, using no tokens; the line stays empty, and outside Nib it does nothing. An existing status line is never replaced." = "使用量は 5 時間と週の上限、各タブのコンテキストを受信トレイのベルの横に表示します。Nib を Claude Code のステータスラインとして設定し、Claude Code がこの Mac で回答のたびに実行します。トークンは消費しません。行は空のままで、Nib の外では何もしません。既存のステータスラインは置き換えません。";
 "%@: %lld%% used" = "%@：%lld%% 使用";
@@ -252,3 +243,6 @@
 "Text font" = "本文のフォント";
 "Text size" = "本文のサイズ";
 "Applies to documents only. Set the terminal font under Terminal." = "書類にのみ適用されます。ターミナルのフォントは「ターミナル」で設定します。";
+"Reopen terminal tabs when Nib starts" = "起動時にターミナルのタブを復元";
+"Claude Code and Codex sessions that were running in them resume too." = "実行中だった Claude Code と Codex のセッションも再開します。";
+"Connected, the inbox and tabs follow Codex the same way, its limits and context show beside the inbox bell, and its sessions resume after Nib restarts. Connecting adds hooks to ~/.codex/hooks.json and turns hooks on in ~/.codex/config.toml (backups are kept next to them); the next time Codex starts it asks you to trust them." = "接続すると、受信トレイとタブが Codex も同じように追跡し、その上限とコンテキストが受信トレイのベルの横に表示され、Nib の再起動後にセッションが再開します。接続すると ~/.codex/hooks.json にフックを追加し、~/.codex/config.toml でフックを有効にします（隣にバックアップを残します）。次に Codex を起動すると、フックを信頼するか確認されます。";

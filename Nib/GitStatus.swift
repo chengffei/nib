@@ -202,8 +202,10 @@ final class GitStatus: ObservableObject {
         }
         guard relevant else { return }
         schedule(delay: 0.3)
-        // The sidebar re-reads its folders too, so files created elsewhere appear without switching apps.
-        NotificationCenter.default.post(name: .nibFilesChanged, object: nil)
+        // The sidebar re-reads the folders that changed, so files created elsewhere appear without switching apps. Only those:
+        // every window's sidebar re-listed every folder it had shown on each batch of events, on the main thread (12-11).
+        let folders = Set(paths.filter { !$0.contains("/.git/") && !$0.hasSuffix("/.git") }.map(FileTree.key))
+        if !folders.isEmpty { NotificationCenter.default.post(name: .nibFilesChanged, object: nil, userInfo: ["folders": folders]) }
     }
 }
 

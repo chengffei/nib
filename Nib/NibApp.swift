@@ -54,6 +54,39 @@ struct NibApp: App {
 /// With no windows Nib leaves the Dock and the ⌘Tab switcher (accessory policy, 11-22 Felix 定) and comes back as
 /// soon as a document opens. To quit it from there: open any document, then ⌘Q.
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// Another Nib already runs (12-11: Finder opened a file with a second copy of the app, a build in DerivedData, which
+    /// brought back the terminal tabs and resumed the Claude Code sessions still running in the first). This one hands
+    /// its files over to that one and quits without restoring or saving anything. Debug launches may run alongside.
+    private var handOff: NSRunningApplication?
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        guard !NibApp.debug, let id = Bundle.main.bundleIdentifier else { return }
+        let me = ProcessInfo.processInfo.processIdentifier
+        handOff = NSRunningApplication.runningApplications(withBundleIdentifier: id)
+            .filter { $0.processIdentifier != me && !$0.isTerminated }
+            .min { ($0.launchDate ?? .distantFuture) < ($1.launchDate ?? .distantFuture) }
+        if handOff != nil { NibApp.log("another Nib runs: handing over") }
+    }
+
+    /// Files opened from Finder, the Dock or `open`: into this Nib, or into the one already running.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard let other = handOff, let app = other.bundleURL else {
+            MainActor.assumeIsolated {
+                for url in urls {
+                    NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in
+                        if let error { NSApp.presentError(error) }
+                    }
+                }
+            }
+            return
+        }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = true
+        NSWorkspace.shared.open(urls, withApplicationAt: app, configuration: configuration) { _, _ in }
+    }
+
+    func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool { handOff == nil }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         MainActor.assumeIsolated { !AppSettings.shared.keepRunning }
     }
@@ -83,6 +116,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if let other = handOff {
+            other.activate()
+            // Long enough for the files handed over to reach it.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { NSApp.terminate(nil) }
+            return
+        }
         AppSettings.applyHistory()
         MainActor.assumeIsolated {
             TerminalKeys.install()

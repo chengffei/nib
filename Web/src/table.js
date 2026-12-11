@@ -108,10 +108,10 @@ class TableWidget extends WidgetType {
   }
 }
 
-function buildTables(state) {
+/** Where the tables are: a walk over the document's top-level blocks, so only when the text or its parse changed. */
+function findTables(state) {
   const { doc } = state
-  const act = activeRanges(state)
-  const decos = []
+  const found = []
   syntaxTree(state).iterate({
     enter(n) {
       if (n.name === 'Document') return true
@@ -119,26 +119,38 @@ function buildTables(state) {
         const from = n.from
         let to = n.to
         if (to > from && doc.lineAt(to).from === to) to--
-        if (doc.lineAt(from).from === from && doc.lineAt(to).to === to && !touches(act, from, to)) {
-          const widget = new TableWidget(doc.sliceString(from, to))
-          decos.push(Decoration.replace({ widget, block: true }).range(from, to))
-        }
+        if (doc.lineAt(from).from === from && doc.lineAt(to).to === to) found.push({ from, to })
       }
       return false
     },
   })
+  return found
+}
+
+/** The tables the cursor is not in, drawn. Moving the cursor only redoes this, not the walk (12-11: each caret move in a
+ *  1M-character document walked the whole tree, about 2 ms). */
+function drawTables(state, found) {
+  const act = activeRanges(state)
+  const decos = []
+  for (const { from, to } of found) {
+    if (!touches(act, from, to)) decos.push(Decoration.replace({ widget: new TableWidget(state.doc.sliceString(from, to)), block: true }).range(from, to))
+  }
   return Decoration.set(decos)
+}
+
+function buildTables(state) {
+  const found = findTables(state)
+  return { found, decos: drawTables(state, found) }
 }
 
 const tableField = StateField.define({
   create: buildTables,
   update(value, tr) {
-    if (tr.docChanged || tr.selection || tr.reconfigured || syntaxTree(tr.state) !== syntaxTree(tr.startState)) {
-      return buildTables(tr.state)
-    }
+    if (tr.docChanged || tr.reconfigured || syntaxTree(tr.state) !== syntaxTree(tr.startState)) return buildTables(tr.state)
+    if (tr.selection) return { found: value.found, decos: drawTables(tr.state, value.found) }
     return value
   },
-  provide: (field) => EditorView.decorations.from(field),
+  provide: (field) => EditorView.decorations.from(field, (value) => value.decos),
 })
 
 /** Up/down arrows would normally skip the whole table; changed to land in the table's first or last row. */
@@ -151,7 +163,7 @@ function enterTable(forward) {
     let found = null
     state
       .field(tableField)
-      .between(Math.min(sel.head, next.head), Math.max(sel.head, next.head), (from, to) => {
+      .decos.between(Math.min(sel.head, next.head), Math.max(sel.head, next.head), (from, to) => {
         found = { from, to }
         return false
       })

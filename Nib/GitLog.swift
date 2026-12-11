@@ -68,6 +68,30 @@ enum GitLog {
         }
     }
 
+    /// The labels of a row: a local branch and its remote copy on the same commit make one label, "main ⇄ origin" (12-11):
+    /// two pills side by side pushed the subject out of the row.
+    static func rowLabels(_ refs: [String]) -> [Ref] {
+        var labels = labels(refs)
+        for index in labels.indices where labels[index].kind == .local {
+            let name = labels[index].name
+            guard let remote = labels.firstIndex(where: { $0.kind == .remote && $0.name.hasSuffix("/" + name) }) else { continue }
+            let remoteName = String(labels[remote].name.dropLast(name.count + 1))
+            labels[index].name = "\(name) ⇄ \(remoteName)"
+            labels[remote].name = ""
+        }
+        return labels.filter { !$0.name.isEmpty }
+    }
+
+    /// "1 file changed, 189 insertions(+), 3 deletions(-)" (git show --shortstat) as numbers.
+    static func shortStat(_ stat: String) -> (files: Int, insertions: Int, deletions: Int)? {
+        func number(before word: String) -> Int? {
+            guard let range = stat.range(of: #"(\d+) "# + word, options: .regularExpression) else { return nil }
+            return Int(stat[range].prefix { $0.isNumber })
+        }
+        guard let files = number(before: "file") else { return nil }
+        return (files, number(before: "insertion") ?? 0, number(before: "deletion") ?? 0)
+    }
+
     /// Simple lane assignment: each commit takes its lane (or the first free one), its first parent carries on in that lane,
     /// further parents open lanes of their own. The same as the Otty git-graph page.
     static func lanes(_ commits: [Commit]) -> [Lanes] {

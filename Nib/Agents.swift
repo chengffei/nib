@@ -6,6 +6,7 @@ import Foundation
 /// desktop notification marks the tab, a running program shows in its label. Foundation only; checked by scripts/unit/run.sh.
 enum AgentKind: String, Codable, CaseIterable, Sendable {
     case claude
+    case codex
 }
 
 /// What an agent session in a terminal tab is doing, as its adapter read it from the agent's own reports.
@@ -76,10 +77,31 @@ protocol AgentAdapter: Sendable {
     /// The terminal title the agent sets while it waits at its prompt. No hook reports a turn the user interrupts, so
     /// this is how a tab learns the agent stopped working.
     func isIdleTitle(_ title: String) -> Bool
+    /// A shell command that prints the plan's limits now, for refreshing them between answers; nil if the agent has none.
+    var usageCommand: String? { get }
+    /// The limits in that command's output.
+    func limits(fromUsageOutput output: String, now: Date) -> [AgentUsage.Limit]
+    /// Usage read from the session's transcript, for agents that record it there instead of reporting it (Codex).
+    func usage(fromTranscript transcript: Data) -> AgentUsage?
+    /// The session's name in the terminal title the agent sets, for agents that keep it out of the transcript (Codex).
+    func sessionTitle(fromTerminalTitle title: String) -> String?
+    /// The agent's own settings folder: Settings offers to connect it only where it exists.
+    var configFolder: URL { get }
+    /// Whether the agent runs Nib's hooks, and connecting or disconnecting them (Settings › Terminal).
+    var hooksConnected: Bool { get }
+    func connectHooks() throws
+    func disconnectHooks() throws
+}
+
+extension AgentAdapter {
+    func usage(fromTranscript transcript: Data) -> AgentUsage? { nil }
+    var usageInTranscript: Bool { false }
+    func sessionTitle(fromTerminalTitle title: String) -> String? { nil }
+    var isAvailable: Bool { FileManager.default.fileExists(atPath: configFolder.path) }
 }
 
 enum Agents {
-    static let all: [any AgentAdapter] = [ClaudeCode()]
+    static let all: [any AgentAdapter] = [ClaudeCode(), Codex()]
 
     static func adapter(_ kind: AgentKind) -> any AgentAdapter {
         all.first { $0.kind == kind } ?? ClaudeCode()

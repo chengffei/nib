@@ -106,6 +106,8 @@ final class AppSettings: ObservableObject {
     /// Reading speed in words per minute (one Chinese character counts as one word), used to compute reading time.
     /// Keep running (out of the Dock) after the last window closes, so the next document opens in about 0.15 s instead of 0.8 s.
     @Published var keepRunning: Bool { didSet { UserDefaults.standard.set(keepRunning, forKey: "keepRunning") } }
+    /// Bring back last time's terminal tabs at launch, resuming the Claude Code sessions that ran in them (12-11: can be turned off).
+    @Published var restoreTerminals: Bool { didSet { UserDefaults.standard.set(restoreTerminals, forKey: "restoreTerminals") } }
     @Published var readingSpeed: Int { didSet { UserDefaults.standard.set(readingSpeed, forKey: "readingSpeed") } }
     static let readingSpeedRange = 100...1000
     /// Whether to restore the windows of the last session (including unsaved "Untitled") when Nib reopens.
@@ -184,19 +186,8 @@ final class AppSettings: ObservableObject {
         wordCountUnit = store.string(forKey: "wordCountUnit") ?? "words"
         readingSpeed = store.object(forKey: "readingSpeed") as? Int ?? 300
         keepRunning = store.object(forKey: "keepRunning") == nil ? true : store.bool(forKey: "keepRunning")
+        restoreTerminals = store.object(forKey: "restoreTerminals") == nil ? true : store.bool(forKey: "restoreTerminals")
         store.removeObject(forKey: "typoraTheme")
-    }
-
-    func restoreDefaults() {
-        theme = .light
-        bodyFont = Self.systemFont
-        monoFont = Self.systemFont
-        fontSize = 16
-        lineHeight = 1.75
-        contentWidth = 44
-        openMode = "read"
-        rememberRecents = true
-        restoreWindows = false
     }
 
     /// Apply the two history settings at the system level. Called at launch, when settings change, and each time a document window opens.
@@ -399,12 +390,18 @@ struct SettingsView: View {
                 }
             }
             Section {
+                Toggle("Reopen terminal tabs when Nib starts", isOn: $settings.restoreTerminals)
+            } footer: {
+                Text("Claude Code and Codex sessions that were running in them resume too.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section {
                 Picker("Font", selection: $settings.terminalFont) {
                     ForEach(Self.terminalFamilies, id: \.self) { Text(verbatim: $0).font(.custom($0, size: 13)).tag($0) }
                 }
                 slider("Size", $settings.terminalFontSize, AppSettings.terminalFontSizeRange, 1) { "\(Int($0)) pt" }
             }
-            ClaudeCodeSection()
+            AgentsSection()
         }
     }
 
@@ -419,54 +416,58 @@ struct SettingsView: View {
     }
 }
 
-/// Settings › Claude Code: connect the terminal tabs to Claude Code's hooks (AgentStatus). Changing a file of another app,
-/// so it is a button the user presses, says which file, and can be undone.
-private struct ClaudeCodeSection: View {
-    @State private var installed = ClaudeCode.hooksInstalled
+/// Settings › Terminal › agents: connect the terminal tabs to each command-line agent's hooks (AgentStatus), one row per
+/// agent found on this Mac (12-11: Codex beside Claude Code). Changing a file of another app, so it is a button the
+/// user presses, says which file, and can be undone.
+private struct AgentsSection: View {
+    @State private var connected: [AgentKind: Bool] = [:]
     @State private var usageInstalled = ClaudeCode.statusLineInstalled
     @State private var failure: String?
+    private let agents = Agents.all.filter(\.isAvailable)
 
     var body: some View {
-        Section {
-            LabeledContent {
-                Button(installed ? "Disconnect" : "Connect") {
-                    do {
-                        if installed { try ClaudeCode.uninstallHooks() } else { try ClaudeCode.installHooks() }
-                        failure = nil
-                    } catch {
-                        failure = error.localizedDescription
+        if !agents.isEmpty {
+            Section {
+                ForEach(agents, id: \.kind) { agent in
+                    row(agent.name, connected: connected[agent.kind] ?? agent.hooksConnected) {
+                        if connected[agent.kind] ?? agent.hooksConnected { try agent.disconnectHooks() } else { try agent.connectHooks() }
+                        connected[agent.kind] = agent.hooksConnected
                     }
-                    installed = ClaudeCode.hooksInstalled
-                }
-            } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Claude Code")
-                    Text(installed ? "Connected" : "Not connected").font(.footnote).foregroundStyle(installed ? .green : .secondary)
-                }
-            }
-            LabeledContent {
-                Button(usageInstalled ? "Disconnect" : "Connect") {
-                    do {
-                        if usageInstalled { try ClaudeCode.uninstallStatusLine() } else { try ClaudeCode.installStatusLine() }
-                        failure = nil
-                    } catch {
-                        failure = error.localizedDescription
+                    if agent.kind == .claude {
+                        row(String(localized: "Usage"), connected: usageInstalled) {
+                            if usageInstalled { try ClaudeCode.uninstallStatusLine() } else { try ClaudeCode.installStatusLine() }
+                            usageInstalled = ClaudeCode.statusLineInstalled
+                        }
                     }
-                    usageInstalled = ClaudeCode.statusLineInstalled
                 }
-            } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Usage")
-                    Text(usageInstalled ? "Connected" : "Not connected").font(.footnote).foregroundStyle(usageInstalled ? .green : .secondary)
+            } footer: {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(agents, id: \.kind) { agent in
+                        switch agent.kind {
+                        case .claude:
+                            Text("Connected, the inbox shows when Claude Code needs your approval, is working or has finished, tabs show it at work, and its sessions resume after Nib restarts. Connecting adds hooks to ~/.claude/settings.json (a backup is kept next to it); they do nothing outside Nib’s terminals.")
+                            Text("Usage shows your 5-hour and weekly limits and each tab’s context beside the inbox bell. It sets Nib as Claude Code’s status line, which Claude Code runs on this Mac after each answer, using no tokens; the line stays empty, and outside Nib it does nothing. An existing status line is never replaced.")
+                        case .codex:
+                            Text("Connected, the inbox and tabs follow Codex the same way, its limits and context show beside the inbox bell, and its sessions resume after Nib restarts. Connecting adds hooks to ~/.codex/hooks.json and turns hooks on in ~/.codex/config.toml (backups are kept next to them); the next time Codex starts it asks you to trust them.")
+                        }
+                    }
+                    if let failure { Text(verbatim: failure).foregroundStyle(.red) }
                 }
+                .font(.footnote).foregroundStyle(.secondary)
             }
-        } footer: {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Connected, the inbox shows when Claude Code needs your approval, is working or has finished, tabs show it at work, and its sessions resume after Nib restarts. Connecting adds hooks to ~/.claude/settings.json (a backup is kept next to it); they do nothing outside Nib’s terminals.")
-                Text("Usage shows your 5-hour and weekly limits and each tab’s context beside the inbox bell. It sets Nib as Claude Code’s status line, which Claude Code runs on this Mac after each answer, using no tokens; the line stays empty, and outside Nib it does nothing. An existing status line is never replaced.")
-                if let failure { Text(verbatim: failure).foregroundStyle(.red) }
+        }
+    }
+
+    private func row(_ title: String, connected: Bool, toggle: @escaping () throws -> Void) -> some View {
+        LabeledContent {
+            Button(connected ? "Disconnect" : "Connect") {
+                do { try toggle(); failure = nil } catch { failure = error.localizedDescription }
             }
-            .font(.footnote).foregroundStyle(.secondary)
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: title)
+                Text(connected ? "Connected" : "Not connected").font(.footnote).foregroundStyle(connected ? .green : .secondary)
+            }
         }
     }
 }

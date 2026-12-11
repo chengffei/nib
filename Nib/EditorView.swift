@@ -263,13 +263,6 @@ struct EditorView: NSViewRepresentable {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { EditorPool.shared.prewarm() }
             case "open":
                 if let link = body["url"] as? String { open(link) }
-            case "theme":
-                // Measure whether the theme is dark or light and switch the window appearance accordingly.
-                if let dark = body["dark"] as? Bool { AppSettings.shared.typoraDark = dark }
-                // The theme background colour is also reported back: the title bar is painted the same colour so the top and the body look continuous.
-                if let rgb = body["bg"] as? [Double], rgb.count == 3 {
-                    AppSettings.shared.typoraBackground = NSColor(srgbRed: rgb[0] / 255, green: rgb[1] / 255, blue: rgb[2] / 255, alpha: 1)
-                }
             case "outline":
                 let items = body["items"] as? [[String: Any]] ?? []
                 controller.outline = items.enumerated().map { index, item in
@@ -666,8 +659,8 @@ final class ImageSchemeHandler: NSObject, WKURLSchemeHandler {
     func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
         guard let url = task.request.url else { return }
         let file = URL(fileURLWithPath: url.path)
-        // Fonts are allowed besides images: Typora themes bring their own font files.
-        guard let type = UTType(filenameExtension: file.pathExtension), type.conforms(to: .image) || type.conforms(to: .font),
+        // Images only: fonts were let through for CSS themes, which are gone (12-10).
+        guard let type = UTType(filenameExtension: file.pathExtension), type.conforms(to: .image),
               let data = try? Data(contentsOf: file, options: .mappedIfSafe)
         else {
             // Reply with an empty 404 rather than an error, so the <img> error event fires in the web page and shows "image cannot be displayed".

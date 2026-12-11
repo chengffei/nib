@@ -102,6 +102,7 @@ public final class GhosttyTerminalView: NSView, NSTextInputClient {
     private func createSurface(_ launch: Launch, size: NSSize?) {
         guard let app = GhosttyRuntime.shared.app else { failedToStart = true; return }
         let scale = Double(window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2)
+        GhosttyRuntime.shared.prepareApp(for: theme)
 
         var config = ghostty_surface_config_new()
         config.platform_tag = GHOSTTY_PLATFORM_MACOS
@@ -404,8 +405,33 @@ public final class GhosttyTerminalView: NSView, NSTextInputClient {
     public override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
         contentSize = newSize
-        updateSurfaceSize()
         startIfSized()
+        scheduleSurfaceSize()
+    }
+
+    /// Size changes in quick succession (a window or a divider being dragged) reach the shell once, when they stop.
+    /// Every size given to the surface resizes the PTY, and full-screen programs such as Claude Code redraw on each:
+    /// a drag sent dozens, and Claude Code's redraws stacked copies of its answer in the scrollback (12-10). Otty
+    /// delays SIGWINCH during live resize the same way. Meanwhile the drawing keeps its size, pinned to the top left.
+    private var pendingSize: DispatchWorkItem?
+    private static let resizeSettle: TimeInterval = 0.12
+
+    private func scheduleSurfaceSize() {
+        guard surface != nil else { return }
+        pendingSize?.cancel()
+        if inLiveResize == false, lastBackingSize == .zero { updateSurfaceSize(); return }
+        layer?.contentsGravity = .topLeft
+        layer?.masksToBounds = true
+        let work = DispatchWorkItem { [weak self] in self?.updateSurfaceSize() }
+        pendingSize = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.resizeSettle, execute: work)
+    }
+
+    public override func viewDidEndLiveResize() {
+        super.viewDidEndLiveResize()
+        pendingSize?.cancel()
+        pendingSize = nil
+        updateSurfaceSize()
     }
 
     private func updateSurfaceSize() {

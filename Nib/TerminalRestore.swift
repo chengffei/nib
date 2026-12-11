@@ -9,8 +9,11 @@ enum TerminalRestore {
         var id: UUID
         var name: String?
         var directory: String
-        /// The Claude Code session id, when a session was alive in the tab (reported by the hooks, see AgentStatus).
+        /// The agent session id, when a session was alive in the tab (reported by its adapter, see Agents). The key keeps
+        /// its first name so files saved by earlier versions still restore.
         var claudeSession: String?
+        /// Which agent ran it; absent in files from before other agents (then Claude Code).
+        var agent: AgentKind?
     }
 
     struct Owner: Codable {

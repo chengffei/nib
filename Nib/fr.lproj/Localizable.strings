@@ -25,10 +25,8 @@
 /* 设置 */
 "Appearance" = "Apparence";
 "Theme" = "Thème";
-"System" = "Système";
 "Light" = "Clair";
 "Dark" = "Sombre";
-"Paper" = "Papier";
 "Text" = "Texte";
 "Font" = "Police";
 "System Font" = "Police du système";
@@ -60,11 +58,6 @@
 "Reopen windows when Nib starts" = "Rouvrir les fenêtres au démarrage de Nib";
 "Turning off recent documents also clears the existing list." = "Désactiver cette option efface aussi la liste existante.";
 "None" = "Aucun";
-"Open Themes Folder" = "Ouvrir le dossier des thèmes";
-"Custom" = "Personnalisés";
-"Add CSS themes to the themes folder. Typora themes work too." = "Placez des thèmes CSS dans le dossier des thèmes. Les thèmes Typora fonctionnent aussi.";
-"Writing Themes" = "Créer des thèmes";
-"Themes Folder…" = "Dossier des thèmes…";
 
 /* 快捷键设置 */
 "Shortcuts" = "Raccourcis";
@@ -241,3 +234,21 @@
 "Pin Tab" = "Épingler l’onglet";
 "Unpin Tab" = "Désépingler l’onglet";
 "Pinned" = "Épinglé";
+"Copy Claude Code’s Last Answer" = "Copier la dernière réponse de Claude Code";
+"Nib Help" = "Aide Nib";
+"Report an Issue…" = "Signaler un problème…";
+"Open a file from the workspace" = "Ouvrez un fichier depuis l’espace de travail";
+"New Terminal" = "Nouveau terminal";
+"New Document" = "Nouveau document";
+"Usage" = "Utilisation";
+"5-hour limit" = "Limite de 5 heures";
+"Weekly limit" = "Limite hebdomadaire";
+"Context" = "Contexte";
+"Resets %@" = "Réinitialisation le %@";
+"Claude Code already runs a status line (%@). Nib leaves it as it is." = "Claude Code utilise déjà une ligne d’état (%@). Nib n’y touche pas.";
+"Usage shows your 5-hour and weekly limits and each tab’s context beside the inbox bell. It sets Nib as Claude Code’s status line, which Claude Code runs on this Mac after each answer, using no tokens; the line stays empty, and outside Nib it does nothing. An existing status line is never replaced." = "L’utilisation affiche vos limites de 5 heures et hebdomadaire et le contexte de chaque onglet à côté de la cloche. Nib est défini comme ligne d’état de Claude Code, que Claude Code exécute sur ce Mac après chaque réponse, sans consommer de jetons ; la ligne reste vide et hors de Nib rien ne se passe. Une ligne d’état existante n’est jamais remplacée.";
+"%@: %lld%% used" = "%@ : %lld %% utilisés";
+"%lld-hour limit" = "Limite de %lld heures";
+"Text font" = "Police du texte";
+"Text size" = "Taille du texte";
+"Applies to documents only. Set the terminal font under Terminal." = "S’applique uniquement aux documents. La police du terminal se règle dans « Terminal ».";

@@ -25,10 +25,8 @@
 /* 设置 */
 "Appearance" = "모양";
 "Theme" = "테마";
-"System" = "시스템 설정 따르기";
 "Light" = "라이트";
 "Dark" = "다크";
-"Paper" = "종이";
 "Text" = "본문";
 "Font" = "서체";
 "System Font" = "시스템 서체";
@@ -60,11 +58,6 @@
 "Reopen windows when Nib starts" = "시작할 때 윈도우 다시 열기";
 "Turning off recent documents also clears the existing list." = "최근 사용 문서 기억하기를 끄면 기존 목록도 지워집니다.";
 "None" = "없음";
-"Open Themes Folder" = "테마 폴더 열기";
-"Custom" = "사용자 설정";
-"Add CSS themes to the themes folder. Typora themes work too." = "테마 CSS를 테마 폴더에 넣으면 사용할 수 있습니다. Typora 테마도 지원합니다.";
-"Writing Themes" = "테마 만들기";
-"Themes Folder…" = "테마 폴더…";
 
 /* 快捷键设置 */
 "Shortcuts" = "단축키";
@@ -241,3 +234,21 @@
 "Pin Tab" = "탭 고정";
 "Unpin Tab" = "탭 고정 해제";
 "Pinned" = "고정됨";
+"Copy Claude Code’s Last Answer" = "Claude Code의 마지막 답변 복사";
+"Nib Help" = "Nib 도움말";
+"Report an Issue…" = "문제 보고…";
+"Open a file from the workspace" = "작업 공간에서 파일 열기";
+"New Terminal" = "새 터미널";
+"New Document" = "새 문서";
+"Usage" = "사용량";
+"5-hour limit" = "5시간 한도";
+"Weekly limit" = "주간 한도";
+"Context" = "컨텍스트";
+"Resets %@" = "%@에 재설정";
+"Claude Code already runs a status line (%@). Nib leaves it as it is." = "Claude Code가 이미 상태 표시줄을 사용 중입니다(%@). Nib은 그대로 둡니다.";
+"Usage shows your 5-hour and weekly limits and each tab’s context beside the inbox bell. It sets Nib as Claude Code’s status line, which Claude Code runs on this Mac after each answer, using no tokens; the line stays empty, and outside Nib it does nothing. An existing status line is never replaced." = "사용량은 5시간·주간 한도와 각 탭의 컨텍스트를 받은 편지함 벨 옆에 보여 줍니다. Nib을 Claude Code의 상태 표시줄로 설정하며, Claude Code가 이 Mac에서 답변할 때마다 실행합니다. 토큰은 쓰지 않습니다. 줄은 비어 있고 Nib 밖에서는 아무것도 하지 않습니다. 기존 상태 표시줄은 바꾸지 않습니다.";
+"%@: %lld%% used" = "%@: %lld%% 사용";
+"%lld-hour limit" = "%lld시간 한도";
+"Text font" = "본문 서체";
+"Text size" = "본문 크기";
+"Applies to documents only. Set the terminal font under Terminal." = "문서에만 적용됩니다. 터미널 서체는 '터미널'에서 설정하십시오.";

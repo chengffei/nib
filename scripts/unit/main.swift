@@ -53,5 +53,51 @@ check(GitLog.parseNameStatus("M\ta.md\nR100\told.md\tnew.md\n") == [GitLog.FileC
 check(GitLog.webURL(remote: "git@github-personal:chengffei/nib.git")?.absoluteString == "https://github.com/chengffei/nib", "ssh alias remote")
 check(GitLog.webURL(remote: "https://github.com/a/b.git")?.absoluteString == "https://github.com/a/b", "https remote")
 
+// ClaudeTranscript
+let transcript = [
+    #"{"type":"user","message":{"role":"user","content":"hi"}}"#,
+    #"{"type":"assistant","message":{"id":"m1","content":[{"type":"text","text":"Old answer"}]}}"#,
+    #"{"type":"user","message":{"role":"user","content":"again"}}"#,
+    #"{"type":"assistant","message":{"id":"m2","content":[{"type":"thinking","thinking":"x"}]}}"#,
+    #"{"type":"assistant","message":{"id":"m2","content":[{"type":"text","text":"Checking."}]}}"#,
+    #"{"type":"assistant","message":{"id":"m2","content":[{"type":"tool_use","name":"Bash"}]}}"#,
+    #"{"type":"user","message":{"role":"user","content":[{"type":"tool_result"}]}}"#,
+    #"{"type":"assistant","message":{"id":"m3","content":[{"type":"text","text":"Part one"}]}}"#,
+    #"{"type":"assistant","message":{"id":"m3","content":[{"type":"text","text":"Part two"}]}}"#,
+    #"{"type":"assistant","isSidechain":true,"message":{"id":"s1","content":[{"type":"text","text":"sub-agent"}]}}"#,
+    #"{"type":"system","subtype":"x"}"#,
+].joined(separator: "\n")
+check(ClaudeTranscript.lastAnswer(transcript) == "Part one\n\nPart two", "last assistant message, all its text blocks, sub-agents skipped")
+check(ClaudeTranscript.lastAnswer(#"{"type":"assistant","message":{"id":"a","content":[{"type":"tool_use"}]}}"#) == nil, "no text, no answer")
+
+let titled = #"{"type":"ai-title","aiTitle":"Old","sessionId":"s"}"# + "\n" + #"{"type":"user"}"# + "\n" + #"{"type":"ai-title","aiTitle":"C app 规划文档","sessionId":"s"}"# + "\n" + #"{"type":"assistant"}"#
+check(ClaudeTranscript.lastTitle(Data(titled.utf8)) == "C app 规划文档", "latest ai-title")
+check(ClaudeTranscript.lastTitle(Data(#"{"type":"user"}"#.utf8)) == nil, "no title")
+
+// Agents and the Claude Code adapter
+let claude = ClaudeCode()
+let usage = claude.usage(from: [
+    "rate_limits": ["five_hour": ["used_percentage": 23.5, "resets_at": 1738425600], "seven_day": ["used_percentage": 41.2]],
+    "context_window": ["used_percentage": 12, "context_window_size": 200000,
+                       "current_usage": ["input_tokens": 10, "cache_creation_input_tokens": 1000, "cache_read_input_tokens": 200000]],
+    "cost": ["total_cost_usd": 1.5],
+])
+check(usage.limits == [AgentUsage.Limit(usedPercent: 23.5, resetsAt: Date(timeIntervalSince1970: 1738425600), windowMinutes: 300),
+                       AgentUsage.Limit(usedPercent: 41.2, resetsAt: nil, windowMinutes: 10080)], "limits, shortest window first")
+check(usage.contextTokens == 201010 && usage.contextPercent == 12 && usage.costUSD == 1.5, "context and cost")
+check(claude.usage(from: ["context_window": ["used_percentage": 30]]).limits.isEmpty, "no limits without a plan (other providers)")
+check(AgentUsage.current([AgentUsage.Limit(usedPercent: 5, resetsAt: Date(timeIntervalSince1970: 0))]).isEmpty, "a reset window is dropped")
+check(AgentUsage.compact(201010) == "201k" && AgentUsage.compact(1_250_000) == "1.2M" && AgentUsage.compact(950) == "950", "compact counts")
+let stop = claude.state(from: ["hook_event_name": "Stop", "session_id": "s1", "transcript_path": "/t.jsonl",
+                               "background_tasks": [["type": "monitor", "status": "running"], ["type": "bash", "status": "running"]]])
+check(stop?.phase == .finished && stop?.backgroundTasks == 1 && stop?.transcript == "/t.jsonl" && stop?.kind == .claude, "Stop: monitors left out")
+check(claude.state(from: ["hook_event_name": "PermissionRequest", "session_id": "s", "tool_name": "Bash", "tool_input": ["command": "git push"]])?.approval == "Bash(git push)", "approval summary")
+check(claude.state(from: ["hook_event_name": "Unknown", "session_id": "s"]) == nil, "unknown events change nothing")
+check(claude.resumeCommand(sessionID: "abc-1") == "claude --resume abc-1" && claude.resumeCommand(sessionID: "a;rm") == nil, "resume command, safe ids only")
+let tid = UUID()
+check(Agents.parseReportName("\(tid.uuidString).json").map { $0.terminal == tid && $0.kind == .claude && !$0.usage } == true, "Claude event file")
+check(Agents.parseReportName("\(tid.uuidString).usage.json").map { $0.usage && $0.kind == .claude } == true, "Claude usage file")
+check(Agents.parseReportName("\(tid.uuidString).nope.json") == nil && Agents.parseReportName(".\(tid.uuidString).123") == nil, "unknown agents and temp files skipped")
+
 print(failures == 0 ? "unit checks passed" : "\(failures) failed")
 exit(failures == 0 ? 0 : 1)

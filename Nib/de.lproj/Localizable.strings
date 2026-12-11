@@ -25,10 +25,8 @@
 /* 设置 */
 "Appearance" = "Erscheinungsbild";
 "Theme" = "Thema";
-"System" = "System";
 "Light" = "Hell";
 "Dark" = "Dunkel";
-"Paper" = "Papier";
 "Text" = "Text";
 "Font" = "Schrift";
 "System Font" = "Systemschrift";
@@ -60,11 +58,6 @@
 "Reopen windows when Nib starts" = "Fenster beim Start von Nib wieder öffnen";
 "Turning off recent documents also clears the existing list." = "Beim Ausschalten wird auch die bestehende Liste gelöscht.";
 "None" = "Ohne";
-"Open Themes Folder" = "Themenordner öffnen";
-"Custom" = "Eigene";
-"Add CSS themes to the themes folder. Typora themes work too." = "Lege CSS-Themes in den Themenordner. Typora-Themes funktionieren ebenfalls.";
-"Writing Themes" = "Themes erstellen";
-"Themes Folder…" = "Themenordner …";
 
 /* 快捷键设置 */
 "Shortcuts" = "Kurzbefehle";
@@ -241,3 +234,21 @@
 "Pin Tab" = "Tab fixieren";
 "Unpin Tab" = "Tab nicht mehr fixieren";
 "Pinned" = "Fixiert";
+"Copy Claude Code’s Last Answer" = "Letzte Antwort von Claude Code kopieren";
+"Nib Help" = "Nib-Hilfe";
+"Report an Issue…" = "Problem melden …";
+"Open a file from the workspace" = "Öffne eine Datei aus dem Arbeitsbereich";
+"New Terminal" = "Neues Terminal";
+"New Document" = "Neues Dokument";
+"Usage" = "Nutzung";
+"5-hour limit" = "5-Stunden-Limit";
+"Weekly limit" = "Wochenlimit";
+"Context" = "Kontext";
+"Resets %@" = "Zurückgesetzt am %@";
+"Claude Code already runs a status line (%@). Nib leaves it as it is." = "Claude Code nutzt bereits eine Statuszeile (%@). Nib lässt sie unverändert.";
+"Usage shows your 5-hour and weekly limits and each tab’s context beside the inbox bell. It sets Nib as Claude Code’s status line, which Claude Code runs on this Mac after each answer, using no tokens; the line stays empty, and outside Nib it does nothing. An existing status line is never replaced." = "Die Nutzung zeigt dein 5-Stunden- und Wochenlimit und den Kontext jedes Tabs neben der Glocke. Nib wird dafür als Statuszeile von Claude Code eingetragen, die Claude Code nach jeder Antwort auf diesem Mac ausführt, ohne Tokens zu verbrauchen; die Zeile bleibt leer und außerhalb von Nib passiert nichts. Eine vorhandene Statuszeile wird nie ersetzt.";
+"%@: %lld%% used" = "%@: %lld %% genutzt";
+"%lld-hour limit" = "%lld-Stunden-Limit";
+"Text font" = "Textschrift";
+"Text size" = "Textgröße";
+"Applies to documents only. Set the terminal font under Terminal." = "Gilt nur für Dokumente. Die Terminalschrift legst du unter „Terminal“ fest.";

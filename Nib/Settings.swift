@@ -5,15 +5,25 @@ import SwiftUI
 final class AppSettings: ObservableObject {
     static let shared = AppSettings()
 
+    /// Light or dark, for every part of the window: document, sidebar, terminal, title bar (12-10). Custom CSS themes,
+    /// the warm paper theme and following the system were removed: they styled the document alone and the rest of the
+    /// window could not follow, which read as two apps in one window.
     enum Theme: String, CaseIterable, Identifiable {
-        case system, light, dark, paper
+        case light, dark
         var id: String { rawValue }
         var label: LocalizedStringKey {
             switch self {
-            case .system: "System"
             case .light: "Light"
             case .dark: "Dark"
-            case .paper: "Paper"
+            }
+        }
+
+        /// A value saved by an earlier version: paper was a light theme; "system" (or nothing) takes what macOS shows now.
+        static func migrated(_ stored: String?) -> Theme {
+            switch stored {
+            case "dark": .dark
+            case "light", "paper": .light
+            default: UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark" ? .dark : .light
             }
         }
     }
@@ -26,38 +36,18 @@ final class AppSettings: ObservableObject {
     /// "system", "serif", or an installed font family name.
     @Published var bodyFont: String { didSet { changed("bodyFont", bodyFont) } }
     @Published var monoFont: String { didSet { changed("monoFont", monoFont) } }
+    /// The terminal's font family and size (Settings › Terminal, 12-10). Defaults match Otty: Menlo at 14 pt.
+    @Published var terminalFont: String { didSet { changed("terminalFont", terminalFont) } }
+    @Published var terminalFontSize: Double { didSet { changed("terminalFontSize", terminalFontSize) } }
+    static let terminalFontSizeRange = 11.0...18.0
     @Published var fontSize: Double { didSet { changed("fontSize", fontSize) } }
     @Published var lineHeight: Double { didSet { changed("lineHeight", lineHeight) } }
     /// Text column width, as a multiple of the font size.
     @Published var contentWidth: Double { didSet { changed("contentWidth", contentWidth) } }
     /// Which mode to open a document in: "read", "edit", "source". An empty document always opens in edit.
     @Published var openMode: String { didSet { changed("openMode", openMode) } }
-    /// Path of the selected Typora theme .css; empty string means none.
-    @Published var typoraTheme: String {
-        didSet {
-            typoraCSS = typoraTheme.isEmpty ? nil : TyporaThemes.bundledCSS(path: typoraTheme)
-            typoraDark = nil
-            typoraBackground = nil
-            changed("typoraTheme", typoraTheme)
-        }
-    }
-    /// The expanded theme CSS: read from disk once when the theme changes, then shared by every engine.
-    private(set) var typoraCSS: String?
-    /// Light or dark as measured by the web page; the window appearance follows it, otherwise a dark theme would get a light title bar.
-    var typoraDark: Bool? {
-        didSet { if oldValue != typoraDark { applyAppearance() } }
-    }
-    /// Theme background colour as measured by the web page.
-    var typoraBackground: NSColor? {
-        didSet { if oldValue != typoraBackground { Self.applyChrome(); TerminalStore.shared.refreshTheme() } }
-    }
-
-    /// Title bar colour: same as the body background, not the default system grey.
-    var chromeColor: NSColor {
-        if !typoraTheme.isEmpty, let typoraBackground { return typoraBackground }
-        if theme == .paper { return NSColor(srgbRed: 0.973, green: 0.945, blue: 0.890, alpha: 1) }
-        return .textBackgroundColor
-    }
+    /// Title bar and tile colour: same as the body background, not the default system grey.
+    var chromeColor: NSColor { .textBackgroundColor }
 
     /// Paint the title bar colour onto the document window (the toolbar background is already transparent, so what shows through is the window background).
     static func applyChrome(_ window: NSWindow? = nil) {
@@ -160,18 +150,19 @@ final class AppSettings: ObservableObject {
 
     private init() {
         let store = UserDefaults.standard
-        theme = Theme(rawValue: store.string(forKey: "theme") ?? "") ?? .system
+        theme = Theme.migrated(store.string(forKey: "theme"))
         bodyFont = store.string(forKey: "bodyFont") ?? Self.systemFont
         monoFont = store.string(forKey: "monoFont") ?? Self.systemFont
+        // The terminal used to take the code font when one was picked; that choice carries over once.
+        let code = store.string(forKey: "monoFont")
+        terminalFont = store.string(forKey: "terminalFont")
+            ?? (code.flatMap { $0 != Self.systemFont && $0 != Self.serifFont ? $0 : nil } ?? "Menlo")
+        terminalFontSize = store.object(forKey: "terminalFontSize") as? Double ?? 14
         fontSize = store.object(forKey: "fontSize") as? Double ?? 16
         lineHeight = store.object(forKey: "lineHeight") as? Double ?? 1.75
         contentWidth = store.object(forKey: "contentWidth") as? Double ?? 44
         // Older versions stored only "whether to enter edit"; with no new value, derive it from that.
         openMode = store.string(forKey: "openMode") ?? (store.bool(forKey: "openInEdit") ? "edit" : "read")
-        var typora = store.string(forKey: "typoraTheme") ?? ""
-        if !typora.isEmpty && !TyporaThemes.isInFolder(typora) { typora = "" }
-        typoraTheme = typora
-        typoraCSS = typora.isEmpty ? nil : TyporaThemes.bundledCSS(path: typora)
         rememberRecents = store.object(forKey: "rememberRecents") as? Bool ?? true
         restoreWindows = store.bool(forKey: "restoreWindows")
         language = store.string(forKey: "language") ?? Self.systemLanguage
@@ -193,29 +184,17 @@ final class AppSettings: ObservableObject {
         wordCountUnit = store.string(forKey: "wordCountUnit") ?? "words"
         readingSpeed = store.object(forKey: "readingSpeed") as? Int ?? 300
         keepRunning = store.object(forKey: "keepRunning") == nil ? true : store.bool(forKey: "keepRunning")
-        // Re-read the theme when returning to Nib: changing the theme or user.css does not require selecting it again
-        NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { AppSettings.shared.reloadThemeCSS() }
-        }
-    }
-
-    func reloadThemeCSS() {
-        guard !typoraTheme.isEmpty else { return }
-        let css = TyporaThemes.bundledCSS(path: typoraTheme)
-        guard css != typoraCSS else { return }
-        typoraCSS = css
-        apply()
+        store.removeObject(forKey: "typoraTheme")
     }
 
     func restoreDefaults() {
-        theme = .system
+        theme = .light
         bodyFont = Self.systemFont
         monoFont = Self.systemFont
         fontSize = 16
         lineHeight = 1.75
         contentWidth = 44
         openMode = "read"
-        typoraTheme = ""
         rememberRecents = true
         restoreWindows = false
     }
@@ -262,23 +241,13 @@ final class AppSettings: ObservableObject {
         for webView in EditorWebView.all.allObjects { webView.send("nib.applySettings(s)", ["s": payload]) }
     }
 
-    /// With a Typora theme, window light/dark follows the theme; otherwise it follows Nib's own theme setting.
+    /// The whole app takes the theme's appearance, so every window, panel and the terminal follow it.
     private func applyAppearance() {
-        if !typoraTheme.isEmpty, let dark = typoraDark {
-            NSApp?.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-            return
-        }
-        switch theme {
-        case .system: NSApp?.appearance = nil
-        case .dark: NSApp?.appearance = NSAppearance(named: .darkAqua)
-        case .light, .paper: NSApp?.appearance = NSAppearance(named: .aqua)
-        }
+        NSApp?.appearance = NSAppearance(named: theme == .dark ? .darkAqua : .aqua)
     }
 
-    /// Background colour behind the editing area. The warm paper theme must supply its own; the others use the system text background.
-    var backgroundColor: Color {
-        theme == .paper ? Color(red: 0.973, green: 0.945, blue: 0.890) : Color(nsColor: .textBackgroundColor)
-    }
+    /// Background colour behind the editing area.
+    var backgroundColor: Color { Color(nsColor: .textBackgroundColor) }
 
     var javascriptPayload: [String: Any] {
         [
@@ -291,7 +260,6 @@ final class AppSettings: ObservableObject {
             "width": contentWidth,
             "defaultMode": openMode,
             "lang": Self.currentLanguage,
-            "typoraCSS": typoraCSS ?? NSNull(),
             "paragraphSpacing": paragraphSpacing,
             "focusMode": focusMode,
             "typewriterMode": typewriterMode,
@@ -312,28 +280,18 @@ struct SettingsView: View {
     @ObservedObject private var settings = AppSettings.shared
 
     private static let families = NSFontManager.shared.availableFontFamilies.filter { !$0.hasPrefix(".") }
+    /// Monospaced families for the terminal, Menlo first; a family picked earlier that is no longer installed stays listed.
+    private static var terminalFamilies: [String] {
+        var list = ["Menlo"] + monoFamilies.filter { $0 != "Menlo" }
+        let current = AppSettings.shared.terminalFont
+        if !list.contains(current) { list.insert(current, at: 1) }
+        return list
+    }
+
     private static let monoFamilies = families.filter { family in
         guard let member = NSFontManager.shared.availableMembers(ofFontFamily: family)?.first,
               let name = member.first as? String, let font = NSFont(name: name, size: 12) else { return false }
         return font.isFixedPitch
-    }
-
-    /// List again each time the Settings window opens, so a theme just dropped into the folder needs no Nib restart.
-    @State private var themes = TyporaThemes.all()
-
-    /// There is a single theme choice: Nib's four built-in themes and Typora themes share one menu. When a Typora theme is selected Nib's theme no longer applies; splitting them into two items would only confuse.
-    private var themeChoice: Binding<String> {
-        Binding(
-            get: { settings.typoraTheme.isEmpty ? "nib:" + settings.theme.rawValue : settings.typoraTheme },
-            set: { value in
-                if value.hasPrefix("nib:") {
-                    settings.typoraTheme = ""
-                    settings.theme = AppSettings.Theme(rawValue: String(value.dropFirst(4))) ?? .system
-                } else {
-                    settings.typoraTheme = value
-                }
-            }
-        )
     }
 
     // Keep only the items that get changed (the full page was too busy): line height, text width and code font are fine at defaults;
@@ -346,8 +304,6 @@ struct SettingsView: View {
             terminal.tabItem { Label("Terminal", systemImage: "apple.terminal") }
             ShortcutsSettingsView().tabItem { Label("Shortcuts", systemImage: "keyboard") }
         }
-        .onAppear { themes = TyporaThemes.all() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in themes = TyporaThemes.all() }
     }
 
     private func page(@ViewBuilder _ content: () -> some View) -> some View {
@@ -410,32 +366,23 @@ struct SettingsView: View {
     private var appearance: some View {
         page {
             Section {
-                Picker("Theme", selection: themeChoice) {
-                    ForEach(AppSettings.Theme.allCases) { Text($0.label).tag("nib:" + $0.rawValue) }
-                    if !themes.isEmpty {
-                        Section("Custom") {
-                            ForEach(themes) { Text(verbatim: $0.name).tag($0.id) }
-                        }
-                    }
+                Picker("Theme", selection: $settings.theme) {
+                    ForEach(AppSettings.Theme.allCases) { Text($0.label).tag($0) }
                 }
-            } footer: {
-                HStack(alignment: .firstTextBaseline) {
-                    Text("Add CSS themes to the themes folder. Typora themes work too.").foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Writing Themes") { TyporaThemes.openGuide() }.buttonStyle(.link)
-                    Button("Themes Folder…") { TyporaThemes.openFolder() }.buttonStyle(.link)
-                }
-                .font(.footnote)
+                .pickerStyle(.segmented)
             }
             Section {
-                Picker("Font", selection: $settings.bodyFont) {
+                Picker("Text font", selection: $settings.bodyFont) {
                     Text("System Font").tag(AppSettings.systemFont)
                     Text("Serif").tag(AppSettings.serifFont)
                     Divider()
                     ForEach(Self.families, id: \.self) { Text($0).tag($0) }
                 }
-                slider("Size", $settings.fontSize, AppSettings.fontSizeRange, 1) { "\(Int($0)) pt" }
+                slider("Text size", $settings.fontSize, AppSettings.fontSizeRange, 1) { "\(Int($0)) pt" }
                 slider("Paragraph spacing", $settings.paragraphSpacing, 0.25...1.5, 0.25) { String(format: "%.2g×", $0) }
+            } footer: {
+                Text("Applies to documents only. Set the terminal font under Terminal.")
+                    .font(.footnote).foregroundStyle(.secondary)
             }
             Section {
                 Toggle("Show line numbers in source mode", isOn: $settings.lineNumbers)
@@ -450,6 +397,12 @@ struct SettingsView: View {
                 Picker("Terminal position", selection: $settings.terminalPosition) {
                     ForEach(TerminalPosition.allCases) { Text($0.label).tag($0) }
                 }
+            }
+            Section {
+                Picker("Font", selection: $settings.terminalFont) {
+                    ForEach(Self.terminalFamilies, id: \.self) { Text(verbatim: $0).font(.custom($0, size: 13)).tag($0) }
+                }
+                slider("Size", $settings.terminalFontSize, AppSettings.terminalFontSizeRange, 1) { "\(Int($0)) pt" }
             }
             ClaudeCodeSection()
         }
@@ -469,7 +422,8 @@ struct SettingsView: View {
 /// Settings › Claude Code: connect the terminal tabs to Claude Code's hooks (AgentStatus). Changing a file of another app,
 /// so it is a button the user presses, says which file, and can be undone.
 private struct ClaudeCodeSection: View {
-    @State private var installed = AgentStatus.isInstalled
+    @State private var installed = ClaudeCode.hooksInstalled
+    @State private var usageInstalled = ClaudeCode.statusLineInstalled
     @State private var failure: String?
 
     var body: some View {
@@ -477,12 +431,12 @@ private struct ClaudeCodeSection: View {
             LabeledContent {
                 Button(installed ? "Disconnect" : "Connect") {
                     do {
-                        if installed { try AgentStatus.uninstall() } else { try AgentStatus.install() }
+                        if installed { try ClaudeCode.uninstallHooks() } else { try ClaudeCode.installHooks() }
                         failure = nil
                     } catch {
                         failure = error.localizedDescription
                     }
-                    installed = AgentStatus.isInstalled
+                    installed = ClaudeCode.hooksInstalled
                 }
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
@@ -490,9 +444,26 @@ private struct ClaudeCodeSection: View {
                     Text(installed ? "Connected" : "Not connected").font(.footnote).foregroundStyle(installed ? .green : .secondary)
                 }
             }
+            LabeledContent {
+                Button(usageInstalled ? "Disconnect" : "Connect") {
+                    do {
+                        if usageInstalled { try ClaudeCode.uninstallStatusLine() } else { try ClaudeCode.installStatusLine() }
+                        failure = nil
+                    } catch {
+                        failure = error.localizedDescription
+                    }
+                    usageInstalled = ClaudeCode.statusLineInstalled
+                }
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Usage")
+                    Text(usageInstalled ? "Connected" : "Not connected").font(.footnote).foregroundStyle(usageInstalled ? .green : .secondary)
+                }
+            }
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Connected, the inbox shows when Claude Code needs your approval, is working or has finished, tabs show it at work, and its sessions resume after Nib restarts. Connecting adds hooks to ~/.claude/settings.json (a backup is kept next to it); they do nothing outside Nib’s terminals.")
+                Text("Usage shows your 5-hour and weekly limits and each tab’s context beside the inbox bell. It sets Nib as Claude Code’s status line, which Claude Code runs on this Mac after each answer, using no tokens; the line stays empty, and outside Nib it does nothing. An existing status line is never replaced.")
                 if let failure { Text(verbatim: failure).foregroundStyle(.red) }
             }
             .font(.footnote).foregroundStyle(.secondary)

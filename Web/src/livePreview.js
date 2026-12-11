@@ -337,7 +337,7 @@ function build(view) {
           return false
         }
 
-        // Top-level paragraphs and lists mark their first and last lines: under a Typora theme, block spacing depends on block type (typoraEdit.js).
+        // Top-level paragraphs and lists mark their first and last lines (nib-p, nib-list); no style uses them since CSS themes were removed (12-10).
         if (name === 'Paragraph' && n.node.parent?.name === 'Document') {
           blockLines(n, range, 'nib-p')
           return true

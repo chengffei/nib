@@ -25,7 +25,6 @@ import { swift } from '@codemirror/legacy-modes/mode/swift'
 import { imageSizes, isLoneDash, links, livePreview, mermaidPreview, post, reading, resolveImage } from './livePreview.js'
 import { refreshMermaid } from './mermaid.js'
 import { createReadView } from './readView.js'
-import { createTyporaTheme } from './typoraTheme.js'
 import { phrases } from './i18n.js'
 import { createWordCounter } from './wordCount.js'
 import { createOutline } from './outline.js'
@@ -80,7 +79,7 @@ const frontmatter = {
   ],
 }
 
-// Bold, italic and strikethrough only get class names (style props on entries with a class have no effect); styles live in style.css, and typoraEdit.js overrides them under a Typora theme.
+// Bold, italic and strikethrough only get class names (style props on entries with a class have no effect); styles live in style.css.
 const highlight = HighlightStyle.define([
   { tag: t.processingInstruction, color: 'var(--text3)' },
   { tag: [t.labelName, t.url], color: 'var(--text2)' },
@@ -188,9 +187,6 @@ function applySettings(s) {
   set('--para', s.paragraphSpacing)
   defaultMode = ['edit', 'source'].includes(s.defaultMode) ? s.defaultMode : 'read'
   measureMono()
-  // Typora themes set their own font size; Nib's font-size setting scales the whole page proportionally in read mode.
-  reader.scroller.style.zoom = s.fontSize ? String(s.fontSize / 16) : ''
-  if (typora.setCSS(s.typoraCSS)) syncReader()
   setFocusModes(typeof view !== 'undefined' ? view : null, { focus: s.focusMode, typewriter: s.typewriterMode })
   showLineNumbers = !!s.lineNumbers
   if (typeof view !== 'undefined') view.dispatch({ effects: lineNumbersPart.reconfigure(lineNumbersFor(mode)) })
@@ -230,7 +226,6 @@ function setMode(next) {
   mode = next
   document.body.dataset.mode = mode
   view.dispatch({ effects: [previewPart.reconfigure(previewFor(mode)), readPart.reconfigure(readFor(mode)), lineNumbersPart.reconfigure(lineNumbersFor(mode))] })
-  syncReader()
   if (mode !== 'read') view.focus()
   post({ type: 'mode', mode })
   wordCounter.schedule()
@@ -359,9 +354,8 @@ function makeState(doc) {
   })
 }
 
-// With a Typora theme selected, read mode switches to HTML rendered by readView so the theme applies as-is; edit and source modes still use CodeMirror.
+// The document as plain HTML, for Print and Export (exportHTML). It is never shown: read mode is CodeMirror's live preview.
 let reader = createReadView({ codeLanguages, resolveImage, openLink: (href) => links.open(href), attachScrollbar })
-let typora = createTyporaTheme({ post })
 // Word count: when text is selected, the selection is reported separately. The read layer is a plain web page, so the selection comes from the DOM.
 // Caret and selection for Claude Code's editor connection (IDEServer in the shell): lines from 0, characters in UTF-16 units
 // (CodeMirror positions are UTF-16), the end just past the selection. Reported once it settles for 150 ms, and only when it changed.
@@ -428,32 +422,6 @@ document.addEventListener('selectionchange', () => {
 /** The layer that is currently visible and scrollable. */
 const activeScroller = () => (reader.visible ? reader.scroller : view.scrollDOM)
 
-/** Picks the layer read mode uses based on mode and theme; when switching layers, the scroll position is carried over proportionally. */
-function syncReader() {
-  if (typeof view === 'undefined') return
-  const want = mode === 'read' && typora.active
-  if (want === reader.visible) {
-    if (want) reader.render(currentText())
-    return
-  }
-  const from = activeScroller()
-  const ratio = from.scrollHeight > from.clientHeight ? from.scrollTop / (from.scrollHeight - from.clientHeight) : 0
-  if (want) {
-    reader.render(currentText())
-    typora.setReading(true)
-    document.body.classList.add('typora-reading')
-    reader.show()
-  } else {
-    reader.hide()
-    typora.setReading(false)
-    document.body.classList.remove('typora-reading')
-  }
-  const to = activeScroller()
-  requestAnimationFrame(() => {
-    to.scrollTop = ratio * (to.scrollHeight - to.clientHeight)
-  })
-}
-
 applySettings(window.__nibSettings || {})
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => requestAnimationFrame(() => refreshMermaid(document.body)))
 
@@ -473,7 +441,6 @@ function load(text, baseDir, top) {
   view.setState(makeState(text))
   view.scrollDOM.scrollTop = 0
   reader.invalidate()
-  syncReader()
   activeScroller().scrollTop = 0
   if (mode !== 'read') view.focus()
   wordCounter.reset()
@@ -564,15 +531,15 @@ window.nib = {
   setImageSizes(sizes) {
     for (const [path, size] of Object.entries(sizes || {})) imageSizes.set(path, size)
   },
-  /** A standalone HTML page of the document for Print / Export: the Typora theme if one is selected, else Nib's export style.
+  /** A standalone HTML page of the document for Print / Export, in Nib's export style.
    *  Local images keep their nib-file URLs; the shell inlines them for HTML export. */
   async exportHTML(title) {
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
-    const css = typora.exportCSS || EXPORT_CSS
+    const css = EXPORT_CSS
     const lang = document.documentElement.lang || 'zh-CN'
     return `<!doctype html>\n<html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">` +
       `<title>${esc(title || '')}</title><style>${css}</style></head>` +
-      `<body class="typora-export"><div class="typora-export-content"><div id="write">${await reader.renderHTML(currentText(), !!typora.exportCSS)}</div></div></body></html>`
+      `<body class="typora-export"><div class="typora-export-content"><div id="write">${await reader.renderHTML(currentText(), false)}</div></div></body></html>`
   },
   /** Paste and Match Style: the clipboard's plain text exactly as it is. */
   insertPlain(text) {

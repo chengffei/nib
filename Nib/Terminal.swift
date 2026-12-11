@@ -32,6 +32,10 @@ final class TerminalSession: Identifiable {
 
     /// What Claude Code reported about the session in this tab (nil when no Claude Code runs or the hooks are not installed).
     var agent: AgentState?
+    /// The title the agent gave its session (AgentAdapter.lastTitle), and the session it belongs to.
+    var aiTitle: (session: String, title: String)?
+    /// Typed in this tab since Claude Code last finished: the copy button at the end of the answer goes away.
+    var typedSinceAnswer = false
 
     init(workingDirectory: String, id: UUID = UUID()) {
         self.id = id
@@ -92,9 +96,11 @@ final class TerminalSession: Identifiable {
         }
     }
 
-    /// The tab's label: the user's name, else the running program, else the folder the shell started in.
+    /// The tab's label: the user's name, else the title Claude Code gave the session running here (12-10, as Otty does),
+    /// else the running program, else the folder the shell started in.
     var displayName: String {
         if let customName, !customName.isEmpty { return customName }
+        if let agent, agent.alive, let aiTitle, aiTitle.session == agent.sessionID, runningProgram != nil { return aiTitle.title }
         if let program = runningProgram {
             return runsClaude ? "claude" : program
         }
@@ -160,7 +166,7 @@ final class TerminalStore: ObservableObject {
     }
 
     /// Every change to the tabs: redraw, and save them for the next launch (TerminalRestore, debounced).
-    private func changed() {
+    func changed() {
         revision &+= 1
         TerminalRestore.scheduleSave()
     }
@@ -265,6 +271,59 @@ final class TerminalStore: ObservableObject {
         select(tabs.sessions[(tabs.selected + offset + count) % count], in: window)
     }
 
+    /// ⌘1 to ⌘8 by position, ⌘9 the last tab, as for document tabs (CommandHint.number).
+    func select(number: Int, in window: NSWindow?) {
+        guard let id = Self.owner(of: window), let tabs = owners[id], !tabs.sessions.isEmpty else { return }
+        let index = number == 9 ? tabs.sessions.count - 1 : number - 1
+        guard tabs.sessions.indices.contains(index) else { return }
+        select(tabs.sessions[index], in: window)
+        if let window { window.makeFirstResponder(tabs.sessions[index].view) }
+    }
+
+    /// Dragging a tab along the bar: it takes this position, and the selected tab stays selected.
+    func move(_ session: TerminalSession, to index: Int, in window: NSWindow?) {
+        guard let id = Self.owner(of: window), let tabs = owners[id],
+              let from = tabs.sessions.firstIndex(where: { $0 === session }) else { return }
+        let to = min(max(index, 0), tabs.sessions.count - 1)
+        guard from != to else { return }
+        let current = tabs.current
+        tabs.sessions.insert(tabs.sessions.remove(at: from), at: to)
+        if let current, let selected = tabs.sessions.firstIndex(where: { $0 === current }) { tabs.selected = selected }
+        changed()
+    }
+
+    /// Copies Claude Code's last answer in this tab to the clipboard as plain text (what /copy does); done(false) when there is none.
+    /// The transcript is read off the main thread: a long session's file runs to tens of megabytes.
+    func copyLastAnswer(of session: TerminalSession, done: @escaping @MainActor (Bool) -> Void) {
+        lastAnswer(of: session) { text in
+            if let text {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(text, forType: .string)
+            }
+            done(text != nil)
+        }
+    }
+
+    /// Claude Code's last answer in this tab, read from its transcript off the main thread (also for the copy button's preview).
+    func lastAnswer(of session: TerminalSession, done: @escaping @MainActor (String?) -> Void) {
+        guard let agent = session.agent else { done(nil); return }
+        let adapter = Agents.adapter(agent.kind)
+        DispatchQueue.global(qos: .userInitiated).async {
+            let text = adapter.transcriptFile(sessionID: agent.sessionID, reported: agent.transcript)
+                .flatMap { try? Data(contentsOf: $0, options: .mappedIfSafe) }
+                .flatMap(adapter.lastAnswer)
+            DispatchQueue.main.async { MainActor.assumeIsolated { done(text) } }
+        }
+    }
+
+    /// A key typed into a terminal (no ⌘): the copy button over the last answer is put away until the next answer.
+    func typed(in window: NSWindow?) {
+        guard let session = selected(in: window), !session.typedSinceAnswer,
+              session.agent?.phase == .finished || session.agent?.phase == .waiting else { return }
+        session.typedSinceAnswer = true
+        changed()
+    }
+
     private var pendingRename: DispatchWorkItem?
     private var keySince: [ObjectIdentifier: Date] = [:]
 
@@ -338,11 +397,9 @@ final class TerminalStore: ObservableObject {
             guard let self, let session else { return }
             self.remove(session)
         }
-        session.view.onTitle = { [weak self, weak session] title in
-            guard let self, let session else { return }
-            session.title = title
-            self.changed()
-        }
+        // The title is only the tab's tooltip, read on the bar's 1 s refresh. Claude Code animates a spinner in it many times a
+        // second while it works, and each change used to bump the revision: every window's tiles, tab bars and bells redrew (12-10).
+        session.view.onTitle = { [weak session] title in session?.title = title }
         session.view.onFocusChange = { [weak self, weak session] focused in
             guard let self, let session, let owner = self.owner(of: session) else { return }
             if focused {
@@ -386,7 +443,9 @@ final class TerminalStore: ObservableObject {
             owners[id] = nil
             openOwners.remove(id)
             if focusedOwner == id { focusedOwner = nil }
-            if let window = TerminalWindow.all.first(where: { ObjectIdentifier($0) == id }) { window.closeWithoutAsking() }
+            // A terminal window with a workspace stays as the workspace window; without one there is nothing left to show.
+            if AppSettings.shared.workspaceFolders.isEmpty,
+               let window = TerminalWindow.all.first(where: { ObjectIdentifier($0) == id }) { window.closeWithoutAsking() }
         } else {
             tabs.selected = min(index, tabs.sessions.count - 1)
             if hadKeyboard { focusPending.insert(id) }
@@ -407,8 +466,16 @@ final class TerminalStore: ObservableObject {
     }
 
     /// A document group closed its last tab. Live terminals are kept in a terminal window at the same place.
+    /// With no terminal but a workspace, the window stays as the workspace window: the workspace is the user's folders and
+    /// stays on screen whatever is open, as VS Code keeps its explorer when the last editor closes (12-10).
     private func groupClosed(_ id: ObjectIdentifier, frame: NSRect?) {
-        guard let tabs = owners[id], !tabs.sessions.isEmpty else { openOwners.remove(id); return }
+        guard let tabs = owners[id], !tabs.sessions.isEmpty else {
+            openOwners.remove(id)
+            if !quitting, !WindowTabs.shared.quitting, !AppSettings.shared.workspaceFolders.isEmpty {
+                TerminalWindow.make(frame: frame).makeKeyAndOrderFront(nil)
+            }
+            return
+        }
         if quitting {
             owners[id] = nil
             openOwners.remove(id)
@@ -452,30 +519,34 @@ final class TerminalStore: ObservableObject {
                 tabs: tabs.sessions.map { session in
                     TerminalRestore.Tab(id: session.id, name: session.customName,
                                         directory: Self.currentDirectory(of: session) ?? session.workingDirectory,
-                                        claudeSession: session.agent?.alive == true ? session.agent?.sessionID : nil)
+                                        claudeSession: session.agent?.alive == true ? session.agent?.sessionID : nil,
+                                        agent: session.agent?.alive == true ? session.agent?.kind : nil)
                 })
         }
     }
 
     /// Bring saved tabs back: the first owner into this document window's group (or a terminal window when there is none),
     /// the others into terminal windows. A tab whose Claude Code session was alive resumes it.
+    /// All saved tabs go into one window (12-10): the frontmost document window, else one terminal window. Documents are
+    /// not reopened at launch unless window restoration is on, so each group saved beyond the first used to come back as
+    /// a terminal window of its own, beside the Untitled document macOS opens: two windows where one was expected.
     func restore(_ saved: [TerminalRestore.Owner], into window: NSWindow?) {
-        for (index, owner) in saved.enumerated() where !owner.tabs.isEmpty {
-            let target: NSWindow
-            if index == 0, let window { target = window } else { target = TerminalWindow.make(frame: nil); target.makeKeyAndOrderFront(nil) }
-            guard let id = Self.owner(of: target) else { continue }
-            for tab in owner.tabs {
-                let directory = FileManager.default.fileExists(atPath: tab.directory) ? tab.directory : NSHomeDirectory()
-                let session = addSession(to: id, workingDirectory: directory, sessionID: tab.id)
-                session.customName = tab.name
-                if let claude = tab.claudeSession, claude.range(of: "^[A-Za-z0-9-]+$", options: .regularExpression) != nil {
-                    session.view.sendText("claude --resume \(claude)")
-                    session.view.pressReturn()
-                }
+        let owners = saved.filter { !$0.tabs.isEmpty }
+        guard let first = owners.first else { return }
+        let target: NSWindow
+        if let window { target = window } else { target = TerminalWindow.make(frame: nil); target.makeKeyAndOrderFront(nil) }
+        guard let id = Self.owner(of: target) else { return }
+        for tab in owners.flatMap(\.tabs) {
+            let directory = FileManager.default.fileExists(atPath: tab.directory) ? tab.directory : NSHomeDirectory()
+            let session = addSession(to: id, workingDirectory: directory, sessionID: tab.id)
+            session.customName = tab.name
+            if let resumed = tab.claudeSession, let command = Agents.adapter(tab.agent ?? .claude).resumeCommand(sessionID: resumed) {
+                session.view.sendText(command)
+                session.view.pressReturn()
             }
-            owners[id]?.selected = min(owner.selected, owner.tabs.count - 1)
-            if owner.open || target is TerminalWindow { openOwners.insert(id) }
         }
+        self.owners[id]?.selected = min(first.selected, first.tabs.count - 1)
+        if owners.contains(where: \.open) || target is TerminalWindow { openOwners.insert(id) }
         changed()
     }
 
@@ -486,14 +557,49 @@ final class TerminalStore: ObservableObject {
         // what happened last, with its background tasks.
         if state.phase == .waiting, state.alive, let previous = session.agent, previous.phase == .finished || previous.phase == .failed,
            previous.sessionID == state.sessionID { return }
+        let before = (session.agent, session.needsAttention)
+        // A new answer, or a session (re)started at its prompt (Nib relaunched, claude --resume): the copy button comes back.
+        if state.phase == .finished, before.0?.phase != .finished { session.typedSinceAnswer = false }
+        if state.phase == .waiting, before.0?.sessionID != state.sessionID { session.typedSinceAnswer = false }
         session.agent = state
+        // Claude Code writes and rewrites the title as the conversation goes: look again when a turn starts or ends.
+        if state.alive, before.0?.sessionID != state.sessionID || before.0?.phase != state.phase { refreshTitle(of: session) }
+        defer {
+            // PostToolUse arrives after every tool call with nothing new to show: redraw only when something shown changed.
+            if !Self.sameShown(before.0, state) || before.1 != session.needsAttention { changed() }
+        }
         // Needs approval, finished or failed while you look elsewhere: unread in the inbox (cleared when the tab gets the keyboard).
         switch state.phase {
         case .needsApproval, .finished, .failed: if !isVisibleAndFocused(session) { session.needsAttention = true }
         case .working: session.needsAttention = false
         case .waiting: break
         }
-        changed()
+    }
+
+    /// Reads the session's latest title off the main thread and relabels the tab if it changed.
+    private func refreshTitle(of session: TerminalSession) {
+        guard let agent = session.agent else { return }
+        let id = agent.sessionID, reported = agent.transcript, adapter = Agents.adapter(agent.kind)
+        DispatchQueue.global(qos: .utility).async {
+            let title = adapter.transcriptFile(sessionID: id, reported: reported)
+                .flatMap { try? Data(contentsOf: $0, options: .mappedIfSafe) }
+                .flatMap(adapter.lastTitle)
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let title, session.agent?.sessionID == id,
+                          session.aiTitle?.session != id || session.aiTitle?.title != title else { return }
+                    session.aiTitle = (id, title)
+                    TerminalStore.shared.changed()
+                }
+            }
+        }
+    }
+
+    /// What the tab bar and the inbox show of a state; the time stamp alone does not count.
+    private static func sameShown(_ a: AgentState?, _ b: AgentState) -> Bool {
+        guard let a else { return false }
+        return a.kind == b.kind && a.sessionID == b.sessionID && a.phase == b.phase && a.alive == b.alive && a.approval == b.approval
+            && a.backgroundTasks == b.backgroundTasks && a.transcript == b.transcript
     }
 
     // MARK: Inbox
@@ -579,13 +685,12 @@ final class TerminalStore: ObservableObject {
             background = background.usingColorSpace(.sRGB) ?? background
             foreground = foreground.usingColorSpace(.sRGB) ?? foreground
         }
-        if settings.typoraTheme.isEmpty, settings.theme == .paper { foreground = NSColor(srgbRed: 0.227, green: 0.192, blue: 0.157, alpha: 1) }
         dark = background.luminance < 0.4
         var colors = dark ? darkPalette : lightPalette
         colors["background"] = background.hex
-        // On a light page a dark grey rather than near-black: anti-aliased edges read smoother (option C, chosen 12-09).
-        let paper = settings.typoraTheme.isEmpty && settings.theme == .paper
-        colors["foreground"] = !dark && !paper ? "#3d4247" : foreground.hex
+        // Otty's own colours (Ayu Light #5c6166, Nord #f1f6ff), measured from its config (12-10): the darker grey and the
+        // thickening made the same Menlo 14 read heavier, and so larger, than in Otty.
+        colors["foreground"] = dark ? "#f1f6ff" : "#5c6166"
         colors["cursor"] = (NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .systemBlue).hex
         // Padding comes from the tile (TerminalTile), not from Ghostty: a surface keeps the padding it was created with.
         return GhosttyTheme(colors: colors, extraConfig: fontConfig() + ["cursor-style = block", "cursor-style-blink = false"])
@@ -594,15 +699,15 @@ final class TerminalStore: ObservableObject {
     /// The terminal font, matched to Otty's (12-09, side by side): Menlo at 14 pt, 20% more line height, macOS's own
     /// blending, light thickening; Chinese from the system fallback, which Ghostty sizes to the Latin letters, so Chinese
     /// characters keep a little air between them as they do in Otty. Before: bundled JetBrains Mono with cells 8% narrower
-    /// to pack Chinese tight, which read rougher and unlike Otty. The font picked in Settings › Font for code replaces Menlo.
+    /// to pack Chinese tight, which read rougher and unlike Otty. Family and size come from Settings › Terminal (12-10); Menlo stays as the fallback.
     /// `font-family = ""` first clears the list (every font-family line adds a fallback).
     private static func fontConfig() -> [String] {
-        let mono = AppSettings.shared.monoFont
-        let custom = mono != AppSettings.systemFont && mono != AppSettings.serifFont
-        return ["font-family = \"\"", "font-family = \(custom ? mono : "Menlo")", "font-family = Menlo",
-                "font-size = 14", "adjust-cell-height = 20%", "alpha-blending = native",
-                // Light thickening: Ghostty draws thinner than Terminal.app; full strength (255) read heavy and blurred
-                // (iGhostVT measured a third more ink), 50 evens the strokes out (option C, chosen 12-09).
+        let settings = AppSettings.shared
+        let size = Int(min(max(settings.terminalFontSize, AppSettings.terminalFontSizeRange.lowerBound), AppSettings.terminalFontSizeRange.upperBound))
+        return ["font-family = \"\"", "font-family = \"\(settings.terminalFont)\"", "font-family = Menlo",
+                "font-size = \(size)", "adjust-cell-height = 20%", "alpha-blending = native",
+                // Light thickening kept (12-10): without it, with Otty's lighter grey, the text read too thin.
+                // Ghostty draws thinner than Terminal.app; full strength (255) read heavy and blurred, 50 evens the strokes out.
                 "font-thicken = true", "font-thicken-strength = 50",
                 // Chinese in PingFang SC. Left to the system, Menlo's fallback picked a font with Japanese glyph forms
                 // and punctuation set in the middle of the cell (12-09). A codepoint map keeps Ghostty's fallback sizing.
@@ -670,9 +775,26 @@ enum TerminalKeys {
             let mods = event.modifierFlags.intersection([.command, .shift, .option, .control])
             let keyCode = event.keyCode
             let pressed = Shortcut(event: event)
-            let handled = MainActor.assumeIsolated { handle(keyCode: keyCode, mods: mods, pressed: pressed) }
+            let handled = MainActor.assumeIsolated {
+                let handled = handle(keyCode: keyCode, mods: mods, pressed: pressed)
+                if !handled, !mods.contains(.command), TerminalStore.terminalHasKeyboard(NSApp.keyWindow) {
+                    TerminalStore.shared.typed(in: NSApp.keyWindow)
+                }
+                return handled
+            }
             return handled ? nil : event
         }
+    }
+
+    /// ⌘B shows or hides the sidebar (12-10), as in VS Code, except while typing in Editing or Source mode, where it stays bold.
+    private static func toggleSidebar(in window: NSWindow?) -> Bool {
+        if window is TerminalWindow { AppSettings.shared.showSidebar.toggle(); return true }
+        guard let window,
+              let editor = window.contentView?.firstDescendant(of: EditorWebView.self),
+              let controller = editor.target?.controller else { return false }
+        if controller.mode != .read, let responder = window.firstResponder as? NSView, responder.isDescendant(of: editor) { return false }
+        controller.toggleSidebar()
+        return true
     }
 
     private static func handle(keyCode: UInt16, mods: NSEvent.ModifierFlags, pressed: Shortcut?) -> Bool {
@@ -688,12 +810,18 @@ enum TerminalKeys {
             NSSound.beep()
             return true
         }
+        if pressed == Shortcut("@b"), toggleSidebar(in: window) { return true }
         guard TerminalStore.terminalHasKeyboard(window), let pressed else { return false }
         // ⌘T and ⌘N follow the keyboard (12-09): in the terminal both open a terminal tab, as both open a document tab in a document.
         if pressed == store.current("New Tab") || pressed == Shortcut("@n") { terminals.newTab(in: window); return true }
         if pressed == Shortcut("@w"), let session = terminals.selected(in: window) { terminals.close(session, in: window); return true }
         if pressed == store.current("Show Next Tab") || pressed == Shortcut("^\t") { terminals.selectAdjacent(1, in: window); return true }
         if pressed == store.current("Show Previous Tab") || pressed == Shortcut("$^\t") { terminals.selectAdjacent(-1, in: window); return true }
+        // ⌘1 to ⌘9 switch terminal tabs while the terminal has the keyboard, document tabs otherwise (12-10).
+        if pressed.modifiers == .command, let number = Int(pressed.key), (1...9).contains(number) {
+            terminals.select(number: number, in: window)
+            return true
+        }
         return false
     }
 }

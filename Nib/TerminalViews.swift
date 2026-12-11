@@ -24,6 +24,9 @@ struct TileLayout: Layout {
     var sidebarShown: Bool
     var sidebarSide: SidebarSide
     var sidebarWidth: CGFloat
+    /// A gap is being dragged: the terminal follows the pointer exactly, with no snapping and no minimum for the document.
+    /// Snapping and the minimum are settled when the drag ends (TileGap.commit).
+    var live = false
 
     /// 6 pt (was 8, 12-09: read too wide): still enough to tell the cards apart and to grab a gap to resize.
     static let inset: CGFloat = 6
@@ -76,7 +79,8 @@ struct TileLayout: Layout {
         let snap: CGFloat = 80
         let inset = Self.inset
         func size(available: CGFloat) -> CGFloat? {
-            terminalSize >= available - snap ? nil : max(0, min(terminalSize, available - Self.minMain))
+            if live { return max(0, min(terminalSize, available)) }
+            return terminalSize >= available - snap ? nil : max(0, min(terminalSize, available - Self.minMain))
         }
         switch position {
         case .bottom:
@@ -133,24 +137,28 @@ struct TileArea<Main: View, Sidebar: View>: View {
         let terminalFocused = store.isFocused(window)
         let position = settings.terminalPosition
         let card = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        let sidebarWidth = liveSidebar ?? settings.sidebarWidth
         TileLayout(tiled: tiled, terminalOpen: open, position: position,
-                   terminalSize: position == .bottom ? settings.terminalHeight : settings.terminalWidth,
-                   sidebarShown: sidebarShown, sidebarSide: settings.sidebarSide, sidebarWidth: settings.sidebarWidth) {
+                   terminalSize: liveTerminal ?? (position == .bottom ? settings.terminalHeight : settings.terminalWidth),
+                   sidebarShown: sidebarShown, sidebarSide: settings.sidebarSide, sidebarWidth: sidebarWidth,
+                   live: liveTerminal != nil) {
             main
                 .background(Color(nsColor: settings.chromeColor))
                 .clipShape(RoundedRectangle(cornerRadius: tiled ? 10 : 0, style: .continuous))
                 .overlay { if tiled { TileOutline(focused: open && key && !terminalFocused) } }
             // Hidden tiles are empty placeholders: a Layout cannot shrink a view below its ideal size,
             // so a hidden tab bar placed at zero size still drew in the window's corner (12-09).
-            if open { TileGap(kind: .terminal(position), area: area) } else { Color.clear }
             if open {
-                TerminalTile(window: window)
+                TileGap(kind: .terminal(position), available: terminalRoom(position, sidebarWidth: sidebarWidth), live: $liveTerminal)
+            } else { Color.clear }
+            if open {
+                TerminalTile(window: window, inWindow: window is TerminalWindow)
                     .clipShape(card)
                     .overlay { TileOutline(focused: key && terminalFocused) }
             } else {
                 Color.clear
             }
-            if sidebarShown { TileGap(kind: .sidebar(settings.sidebarSide), area: area) } else { Color.clear }
+            if sidebarShown { TileGap(kind: .sidebar(settings.sidebarSide), available: 0, live: $liveSidebar) } else { Color.clear }
             if sidebarShown {
                 sidebar
                     .background(Color(nsColor: settings.chromeColor))
@@ -166,6 +174,18 @@ struct TileArea<Main: View, Sidebar: View>: View {
 
     /// The size of the tiled area, so a drag that starts from a maximized terminal starts from its real size.
     @State private var area: CGSize = .zero
+    /// Sizes while a gap is dragged. Kept here, not in the settings, until the drag ends: each settings change redrew every
+    /// view that watches the settings in every window and wrote the defaults, many times a second (12-10).
+    @State private var liveTerminal: Double?
+    @State private var liveSidebar: Double?
+
+    /// Room the terminal can take: the tiled area less the margins, the gap, and the pinned sidebar beside it.
+    private func terminalRoom(_ position: TerminalPosition, sidebarWidth: Double) -> Double {
+        let gap = TileLayout.gap, inset = TileLayout.inset
+        if position == .bottom { return area.height - inset * 2 - gap }
+        let sidebar = sidebarShown ? min(sidebarWidth, area.width - inset * 2 - gap - TileLayout.minMain) + gap : 0
+        return area.width - inset * 2 - gap - sidebar
+    }
 }
 
 /// Hairline around a card; the accent colour on the card that has the keyboard.
@@ -185,40 +205,69 @@ private struct TileGap: View {
         case sidebar(SidebarSide)
     }
     let kind: Kind
-    /// The whole tiled area: the most the terminal can really be, however large its stored size (maximized).
-    let area: CGSize
+    /// For the terminal: the room it can take at most (the whole tiled area less margins and sidebar).
+    let available: Double
+    /// The size while dragging, shown by the layout; written to the settings once, when the drag ends.
+    @Binding var live: Double?
     @ObservedObject private var settings = AppSettings.shared
     @State private var start: Double?
 
+    /// Compared with WeChat's input-box divider (12-10): the divider tracks the pointer 1:1 from the first point, the resize
+    /// cursor stays for the whole drag, and the grab area is wider than the 6 pt gap. Nib had a dead zone of up to 160 pt
+    /// near a maximized terminal (snap and minimum applied while dragging), lost the cursor once the pointer left the gap,
+    /// and redrew every window on each step.
     var body: some View {
         let vertical: Bool = { if case .terminal(.bottom) = kind { return false }; return true }()
+        let cursor = vertical ? NSCursor.resizeLeftRight : NSCursor.resizeUpDown
         Color.clear
-            .contentShape(Rectangle())
-            .onHover { inside in
-                if inside { (vertical ? NSCursor.resizeLeftRight : NSCursor.resizeUpDown).push() } else { NSCursor.pop() }
+            // 4 pt more on each side to grab; the gap is drawn on top of the tiles beside it (zIndex) so this reaches them.
+            .contentShape(Rectangle().inset(by: -4))
+            .zIndex(1)
+            .onContinuousHover { phase in
+                if case .active = phase { cursor.set() } else if start == nil { NSCursor.arrow.set() }
             }
             // Measured in window coordinates: the gap moves as the tile resizes, so in its own coordinates the
             // translation fed back on itself and the divider shook while dragged (12-09).
-            .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
+            .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
                 .onChanged { value in
+                    cursor.set()
                     switch kind {
                     case .terminal(.bottom):
-                        let base = start ?? min(settings.terminalHeight, area.height - TileLayout.inset * 2 - TileLayout.gap)
+                        let base = start ?? min(settings.terminalHeight, available)
                         start = base
-                        settings.terminalHeight = min(TerminalSize.maximized, max(100, base - value.translation.height))
+                        live = min(available, max(100, base - value.translation.height))
                     case .terminal(let position):
-                        let base = start ?? min(settings.terminalWidth, area.width - TileLayout.inset * 2 - TileLayout.gap)
+                        let base = start ?? min(settings.terminalWidth, available)
                         start = base
                         let delta = position == .left ? value.translation.width : -value.translation.width
-                        settings.terminalWidth = min(TerminalSize.maximized, max(240, base + delta))
+                        live = min(available, max(240, base + delta))
                     case .sidebar(let side):
                         let base = start ?? settings.sidebarWidth
                         start = base
                         let delta = side == .left ? value.translation.width : -value.translation.width
-                        settings.sidebarWidth = min(420, max(180, base + delta))
+                        live = min(420, max(180, base + delta))
                     }
                 }
-                .onEnded { _ in start = nil })
+                .onEnded { _ in commit() })
+    }
+
+    /// The drag ended: snap and save. A terminal leaving the document less than half its minimum takes the whole area;
+    /// one leaving less than the minimum settles at it.
+    private func commit() {
+        defer { start = nil; live = nil }
+        guard let value = live else { return }
+        switch kind {
+        case .terminal(let position):
+            let left = available - value
+            var size = value
+            if left < TileLayout.minMain / 2 { size = TerminalSize.maximized }
+            else if left < TileLayout.minMain { size = available - TileLayout.minMain }
+            withAnimation(.easeOut(duration: 0.15)) {
+                if position == .bottom { settings.terminalHeight = size } else { settings.terminalWidth = size }
+            }
+        case .sidebar:
+            settings.sidebarWidth = value
+        }
     }
 }
 
@@ -234,21 +283,41 @@ struct TerminalTile: View {
         VStack(spacing: 0) {
             TerminalTabBar(window: window, inWindow: inWindow)
             TerminalSlot(revision: store.revision, open: inWindow || store.isOpen(window))
+                .overlay(alignment: .bottomTrailing) {
+                    if let session = store.selected(in: window), let agent = session.agent, agent.alive,
+                       agent.phase == .finished || agent.phase == .waiting, !session.typedSinceAnswer {
+                        CopyAnswerButton(session: session)
+                            .id(agent.sessionID + "\(agent.updated.timeIntervalSinceReferenceDate)")
+                            .padding(.trailing, 16)
+                            .padding(.bottom, CopyAnswerButton.bottomOffset)
+                            .transition(.opacity)
+                    }
+                }
+                .animation(.easeOut(duration: 0.15), value: store.revision)
         }
         .background(Color(nsColor: settings.chromeColor))
     }
 }
 
 /// As in Otty (12-09): the tabs share the bar's width equally, each label at its left edge, the selected one filled; when
-/// they no longer fit at a minimum width the row scrolls. Then, on the right: new tab, the inbox bell (it reports on terminals,
+/// they no longer fit at a minimum width the row scrolls. Then, on the right: copy Claude Code's last answer (while the tab runs it), new tab, the inbox bell (it reports on terminals,
 /// so it lives here rather than among the document's tools), a layout menu (position and maximize) and hide.
 private struct TerminalTabBar: View {
     let window: NSWindow?
     let inWindow: Bool
     @ObservedObject private var store = TerminalStore.shared
     @ObservedObject private var settings = AppSettings.shared
+    @ObservedObject private var hint = CommandHint.shared
+    /// The tab being dragged along the bar, the position it started from, and how far it sits off its current slot.
+    @State private var dragging: UUID?
+    @State private var dragOrigin = 0
+    @State private var dragOffset: CGFloat = 0
+    @State private var layoutHover = false
+    @State private var hoveredTab: UUID?
 
-    static let minTabWidth: CGFloat = 96
+    static let minTabWidth: CGFloat = 110
+    /// Tab and bar heights: at 24/32 the tabs looked thin once the terminal became a tile of its own (12-10).
+    static let tabHeight: CGFloat = TileHeader.itemHeight
 
     var body: some View {
         HStack(spacing: 2) {
@@ -262,18 +331,40 @@ private struct TerminalTabBar: View {
                     let width = max(Self.minTabWidth, fitted)
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: spacing) {
-                            ForEach(tabs) { session in
+                            ForEach(Array(tabs.enumerated()), id: \.element.id) { index, session in
                                 TerminalTabItem(session: session, selected: session === selected, window: window,
-                                                canClose: tabs.count > 1 || !inWindow)
+                                                canClose: tabs.count > 1 || !inWindow || !settings.workspaceFolders.isEmpty,
+                                                shortcut: hint.terminalVisible ? CommandHint.number(at: index, of: tabs.count) : nil)
                                     .frame(width: width)
+                                    .onHover { inside in
+                                        if inside { hoveredTab = session.id } else if hoveredTab == session.id { hoveredTab = nil }
+                                    }
+                                    // A thin rule between tabs, as the document tab strip has; not beside the selected or hovered tab.
+                                    .overlay(alignment: .leading) {
+                                        if index > 0 {
+                                            let previous = tabs[index - 1]
+                                            let hidden = session === selected || previous === selected || hoveredTab == session.id
+                                                || hoveredTab == previous.id || dragging != nil
+                                            Rectangle().fill(Color.primary.opacity(hidden ? 0 : 0.12))
+                                                .frame(width: 1, height: 14)
+                                                .offset(x: -spacing / 2 - 0.5)
+                                        }
+                                    }
+                                    .offset(x: dragging == session.id ? dragOffset : 0)
+                                    .zIndex(dragging == session.id ? 1 : 0)
+                                    .gesture(reorder(session, step: width + spacing))
                             }
                         }
+                        .coordinateSpace(name: "terminalTabs")
                     }
                     .scrollDisabled(fitted >= Self.minTabWidth)
                 }
             }
-            .frame(height: 24)
+            .frame(height: Self.tabHeight)
             BarButton(symbol: "plus", help: "New Terminal Tab") { store.newTab(in: window) }
+            if let session = store.selected(in: window), let agent = session.agent, agent.alive {
+                UsageButton(terminal: session.id, kind: agent.kind)
+            }
             InboxButton(inTerminalBar: true)
             layoutMenu
             if inWindow {
@@ -282,11 +373,33 @@ private struct TerminalTabBar: View {
                 BarButton(symbol: "xmark", help: "Hide Terminal") { store.hide(window) }
             }
         }
-        .font(.system(size: 12))
+        .font(.system(size: 13))
         .foregroundStyle(.secondary)
-        .padding(.horizontal, 6)
-        .frame(height: 32)
+        // 5 pt round the tabs on every side, and their corners 5 pt: concentric with the tile's 10 pt corner (10 − 5), so
+        // the selected tab's corner follows the card's instead of sitting in it at a different curve (12-10).
+        .padding(.horizontal, TileHeader.inset)
+        .frame(height: TileHeader.height)
         .overlay(alignment: .bottom) { Rectangle().fill(Color.primary.opacity(0.07)).frame(height: 1) }
+    }
+
+    /// Drag a tab along the bar to reorder (12-10): it follows the pointer and takes a neighbour's place once past half of it.
+    private func reorder(_ session: TerminalSession, step: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 4, coordinateSpace: .named("terminalTabs"))
+            .onChanged { value in
+                let tabs = store.tabs(of: window)
+                guard let current = tabs.firstIndex(where: { $0 === session }) else { return }
+                if dragging != session.id {
+                    dragging = session.id
+                    dragOrigin = current
+                }
+                let target = min(max(dragOrigin + Int((value.translation.width / step).rounded()), 0), tabs.count - 1)
+                if target != current { store.move(session, to: target, in: window) }
+                dragOffset = value.translation.width - CGFloat(target - dragOrigin) * step
+            }
+            .onEnded { _ in
+                withAnimation(.easeOut(duration: 0.15)) { dragOffset = 0 }
+                dragging = nil
+            }
     }
 
     /// Where the terminal sits, and (beside a document) maximize: one menu instead of two look-alike buttons.
@@ -305,15 +418,188 @@ private struct TerminalTabBar: View {
                 }
             }
         } label: {
-            Image(systemName: settings.terminalPosition.symbol).frame(width: 22, height: 22)
+            Image(systemName: settings.terminalPosition.symbol)
         }
         .menuStyle(.button)
-        .buttonStyle(.borderless)
+        .buttonStyle(HoverFillStyle(hovering: layoutHover))
         .menuIndicator(.hidden)
         .fixedSize()
+        .onHover { layoutHover = $0 }
         .help(String(localized: "Terminal Layout"))
         .accessibilityLabel(Text("Terminal Layout"))
     }
+}
+
+/// Copies Claude Code's last answer as plain text, as /copy does. It sits where the answer ends: at the terminal's lower
+/// right, just above Claude Code's input box, while the answer is finished and nothing has been typed since (12-10; it was
+/// a button in the tab bar, away from the text). Hover shows the answer's first lines; a check mark shows it was copied.
+private struct CopyAnswerButton: View {
+    let session: TerminalSession
+    /// Clears Claude Code's input box, its rule and the status line below it (about four rows of the 14 pt font).
+    static let bottomOffset: CGFloat = 78
+    @State private var copied = false
+    @State private var hovering = false
+    @State private var preview: String?
+    /// Whether the session has an answer to copy: a resumed or new session waits at its prompt too, with or without one.
+    @State private var available = false
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 6) {
+          if available {
+            if hovering, let preview {
+                Text(verbatim: preview)
+                    .font(.system(size: 12))
+                    .lineLimit(2)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 10).padding(.vertical, 7)
+                    .frame(maxWidth: 320, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color(nsColor: .windowBackgroundColor)))
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.primary.opacity(0.12)))
+                    .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+                    .transition(.opacity)
+            }
+            Button {
+                TerminalStore.shared.copyLastAnswer(of: session) { ok in
+                    guard ok else { NSSound.beep(); return }
+                    copied = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { copied = false }
+                }
+            } label: {
+                Image(systemName: copied ? "checkmark" : "doc.on.doc").font(.system(size: 12, weight: .medium))
+            }
+            .buttonStyle(HoverFillStyle(hovering: hovering, size: 28, tint: copied ? .green : nil))
+            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(nsColor: .windowBackgroundColor)))
+            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Color.primary.opacity(0.12)))
+            .shadow(color: .black.opacity(0.1), radius: 4, y: 1)
+            .onHover { inside in withAnimation(.easeOut(duration: 0.12)) { hovering = inside } }
+            .help("Copy Claude Code’s Last Answer")
+            .accessibilityLabel(Text("Copy Claude Code’s Last Answer"))
+          }
+        }
+        .onAppear {
+            TerminalStore.shared.lastAnswer(of: session) { text in
+                preview = text.map { $0.split(separator: "\n", omittingEmptySubsequences: true).prefix(2).joined(separator: "\n") }
+                withAnimation(.easeOut(duration: 0.15)) { available = text != nil }
+            }
+        }
+    }
+}
+
+/// The agent's usage beside the inbox bell (12-10): a ring filled to its shortest limit used (Claude Code's 5 hours),
+/// orange past 80%, red past 95%, or to the context used when there are no limits (other plans, other providers such as
+/// DeepSeek through Claude Code); click for every limit with its reset, and this tab's context. Shown once the agent has
+/// reported usage and while the selected tab runs it.
+private struct UsageButton: View {
+    let terminal: UUID
+    let kind: AgentKind
+    @ObservedObject private var usage = UsageStore.shared
+    @State private var open = false
+    @State private var hovering = false
+
+    var body: some View {
+        let limits = AgentUsage.current(usage.limits[kind]?.limits ?? [])
+        let session = usage.sessions[terminal]
+        if !limits.isEmpty || session?.contextPercent != nil {
+            let first = limits.first
+            Button { open.toggle() } label: {
+                Ring(fraction: (first?.usedPercent ?? session?.contextPercent ?? 0) / 100, color: Self.color(first?.usedPercent ?? 0))
+                    .frame(width: 13, height: 13)
+            }
+            .buttonStyle(HoverFillStyle(hovering: hovering || open))
+            .onHover { hovering = $0 }
+            .help(first.map { String(format: String(localized: "%@: %lld%% used"), Self.title($0), Int($0.usedPercent.rounded())) }
+                  ?? String(localized: "Usage"))
+            .accessibilityLabel(Text("Usage"))
+            .popover(isPresented: $open, arrowEdge: .bottom) {
+                UsageCard(name: Agents.adapter(kind).name, limits: limits, session: session)
+            }
+        }
+    }
+
+    static func color(_ percent: Double) -> Color {
+        percent >= 95 ? .red : percent >= 80 ? .orange : .accentColor
+    }
+
+    /// "5-hour limit", "Weekly limit", or the window's hours.
+    static func title(_ limit: AgentUsage.Limit) -> String {
+        switch limit.windowMinutes {
+        case 300: String(localized: "5-hour limit")
+        case 10080: String(localized: "Weekly limit")
+        case let minutes?: String(format: String(localized: "%lld-hour limit"), max(1, minutes / 60))
+        case nil: String(localized: "Usage")
+        }
+    }
+
+    private struct Ring: View {
+        let fraction: Double
+        let color: Color
+        var body: some View {
+            ZStack {
+                Circle().stroke(Color.primary.opacity(0.15), lineWidth: 2)
+                Circle().trim(from: 0, to: max(0.02, min(fraction, 1)))
+                    .stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+        }
+    }
+}
+
+private struct UsageCard: View {
+    let name: String
+    let limits: [AgentUsage.Limit]
+    let session: AgentUsage?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(verbatim: name).font(.system(size: 13, weight: .semibold))
+            ForEach(Array(limits.enumerated()), id: \.offset) { _, limit in limitRow(limit) }
+            if let session, session.contextTokens != nil || session.contextPercent != nil {
+                if !limits.isEmpty { Divider() }
+                HStack {
+                    Text("Context")
+                    Spacer()
+                    Text(verbatim: contextText(session)).monospacedDigit().foregroundStyle(.secondary)
+                }
+                .font(.system(size: 12))
+            }
+        }
+        .padding(14)
+        .frame(width: 260)
+    }
+
+    private func limitRow(_ limit: AgentUsage.Limit) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(verbatim: UsageButton.title(limit))
+                Spacer()
+                Text(verbatim: "\(Int(limit.usedPercent.rounded()))%").monospacedDigit().foregroundStyle(.secondary)
+            }
+            .font(.system(size: 12))
+            ProgressView(value: min(limit.usedPercent, 100), total: 100)
+                .progressViewStyle(.linear)
+                .tint(UsageButton.color(limit.usedPercent))
+            if let resets = limit.resetsAt {
+                Text(String(format: String(localized: "Resets %@"), resets.formatted(date: .abbreviated, time: .shortened)))
+                    .font(.system(size: 11)).foregroundStyle(.tertiary)
+            }
+        }
+    }
+
+    private func contextText(_ usage: AgentUsage) -> String {
+        var parts: [String] = []
+        if let tokens = usage.contextTokens { parts.append(AgentUsage.compact(tokens)) }
+        if let percent = usage.contextPercent { parts.append("\(Int(percent.rounded()))%") }
+        return parts.joined(separator: " · ")
+    }
+}
+
+/// The header row of a tile (the terminal's tab bar, the sidebar's view bar): one height and one inset, so the rows of tiles
+/// side by side line up (12-10: the sidebar's sat 2 pt lower), and corners concentric with the tile's.
+enum TileHeader {
+    static let height: CGFloat = 38
+    static let inset: CGFloat = 5
+    static let itemHeight: CGFloat = height - inset * 2
+    static let radius: CGFloat = 10 - inset
 }
 
 /// An icon button of the tab bar: borderless, 22 pt square, with a tooltip and a spoken label.
@@ -321,9 +607,11 @@ private struct BarButton: View {
     let symbol: String
     let help: LocalizedStringKey
     let action: () -> Void
+    @State private var hovering = false
     var body: some View {
-        Button(action: action) { Image(systemName: symbol).frame(width: 22, height: 22).contentShape(Rectangle()) }
-            .buttonStyle(.borderless)
+        Button(action: action) { Image(systemName: symbol) }
+            .buttonStyle(HoverFillStyle(hovering: hovering))
+            .onHover { hovering = $0 }
             .help(help)
             .accessibilityLabel(Text(help))
     }
@@ -336,8 +624,26 @@ private struct TerminalTabItem: View {
     let selected: Bool
     let window: NSWindow?
     let canClose: Bool
+    /// ⌘1… shown while ⌘ is held and the terminal has the keyboard.
+    var shortcut: Int? = nil
     @ObservedObject private var store = TerminalStore.shared
     @State private var hovering = false
+
+    private static func dotColor(_ phase: AgentState.Phase) -> Color {
+        switch phase {
+        case .needsApproval: .orange
+        case .failed: .red
+        default: .accentColor
+        }
+    }
+
+    private static func dotHelp(_ phase: AgentState.Phase) -> LocalizedStringKey {
+        switch phase {
+        case .needsApproval: "Waiting for your approval"
+        case .failed: "Finished with an error"
+        default: "Finished — not read yet"
+        }
+    }
 
     var body: some View {
         let renaming = store.renaming == session.id
@@ -345,9 +651,15 @@ private struct TerminalTabItem: View {
             // Claude Code at work in this tab (or its background tasks): a turning arc, as Otty's tabs show it.
             if let agent = session.agent, agent.alive, agent.phase == .working || (agent.phase == .finished && agent.backgroundTasks > 0) {
                 WorkingArc().frame(width: 12, height: 12)
+            } else if session.needsAttention, let agent = session.agent, agent.alive {
+                // Done (or waiting on you) while you looked elsewhere: a dot until the tab is looked at, as the document tab
+                // shows unsaved changes. Blue for a finished answer, orange for an approval asked, red for a failure (12-10).
+                Circle().fill(Self.dotColor(agent.phase)).frame(width: 7, height: 7)
+                    .frame(width: 12, height: 12)
+                    .help(Self.dotHelp(agent.phase))
             }
             if renaming {
-                RenameField(initial: session.displayName, font: .systemFont(ofSize: 12), alignment: .leading,
+                RenameField(initial: session.displayName, font: .systemFont(ofSize: 13), alignment: .leading,
                             selectsBaseName: false) { name in
                     if let name { store.rename(session, to: name) }
                     store.renaming = nil
@@ -357,23 +669,25 @@ private struct TerminalTabItem: View {
                 Text(verbatim: session.displayName).lineLimit(1).truncationMode(.tail)
             }
             Spacer(minLength: 0)
+            if let shortcut, !renaming {
+                Text(verbatim: "⌘\(shortcut)")
+                    .font(.system(size: 10, weight: .medium).monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 4)
+                    .background(Capsule(style: .continuous).fill(Color.primary.opacity(0.08)))
+            }
             if canClose {
-                Button { store.close(session, in: window) } label: {
-                    Image(systemName: "xmark").font(.system(size: 8, weight: .bold)).frame(width: 14, height: 14).contentShape(Rectangle())
-                }
-                .buttonStyle(.borderless)
-                .opacity((hovering || selected) && !renaming ? 1 : 0)
-                .help(String(localized: "Close Tab"))
-                .accessibilityLabel(Text("Close Tab"))
+                CloseButton { store.close(session, in: window) }
+                    .opacity((hovering || selected) && !renaming ? 1 : 0)
             }
         }
         // Renaming: the edit box starts a little left of the label so the text inside stays where it was.
         .padding(.leading, renaming ? 10 - RenameField.padding - 2 : 10)
-        .padding(.trailing, canClose ? 4 : 10)
-        .frame(height: 24)
+        .padding(.trailing, canClose ? 5 : 10)
+        .frame(height: TerminalTabBar.tabHeight)
         .frame(maxWidth: .infinity)
-        .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
-            .fill(Color.primary.opacity(selected ? 0.09 : (hovering ? 0.045 : 0))))
+        .background(RoundedRectangle(cornerRadius: TileHeader.radius, style: .continuous)
+            .fill(Color.primary.opacity(selected ? 0.09 : (hovering ? 0.05 : 0))))
         .foregroundStyle(selected ? .primary : .secondary)
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
@@ -517,6 +831,8 @@ final class TerminalWindow: NSWindow, NSWindowDelegate {
         window.isReleasedWhenClosed = false
         window.isRestorable = false
         window.title = String(localized: "Terminal")
+        // As in document windows, no title in the bar: the terminal tab and the workspace already name what is here.
+        window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.tabbingMode = .disallowed
         // Full screen (green button) and the system's tiling (drag to a screen edge, Window › Move & Resize), as document windows have.
@@ -554,24 +870,76 @@ final class TerminalWindow: NSWindow, NSWindowDelegate {
 
     func windowDidBecomeKey(_ notification: Notification) { Self.noteKey(self) }
 
+    /// The title bar is the content view's (full-size content), so its double-click never reached the system: do what
+    /// System Settings › Desktop & Dock asks for, as a document window's title bar does (12-10).
+    override func sendEvent(_ event: NSEvent) {
+        super.sendEvent(event)
+        guard event.type == .leftMouseDown, event.clickCount == 2, let content = contentView,
+              event.locationInWindow.y >= content.bounds.height - 28,
+              !(content.superview?.hitTest(event.locationInWindow) is NSButton) else { return }
+        switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") {
+        case "Minimize": performMiniaturize(nil)
+        case "None": break
+        default: performZoom(nil)
+        }
+    }
+
     /// Close without the running-program question: the shell already ended, or the terminal moved to a document group.
     func closeWithoutAsking() { close() }
 }
 
-/// A terminal window: the tile fills the window under its transparent title bar; the title follows the selected tab.
+/// A terminal window: laid out as a document window is (TileArea), with an empty document tile where the document was,
+/// the terminal at its usual position and size, and the workspace beside them when shown (12-10). Before, the terminal
+/// filled the window and nothing showed where a document could go; a click there still left the keyboard in the terminal,
+/// so ⌘N opened another terminal tab instead of a document. Opening a file brings a document back into this window's place.
 private struct TerminalWindowContent: View {
     let window: NSWindow
     @ObservedObject private var store = TerminalStore.shared
     @ObservedObject private var settings = AppSettings.shared
+    @StateObject private var tree = FileTree()
 
     var body: some View {
-        TerminalTile(window: window, inWindow: true)
-            .padding(.top, 28)
-            .background(Color(nsColor: settings.chromeColor))
-            .frame(minWidth: 480, minHeight: 320)
-            .onChange(of: store.revision) {
-                window.title = store.selected(in: window)?.displayName ?? String(localized: "Terminal")
+        TileArea(window: window, sidebarShown: settings.showSidebar && !settings.workspaceFolders.isEmpty) {
+            EmptyDocument(window: window, hasTerminal: store.isOpen(window))
+        } sidebar: {
+            FileSidebar(documentURL: nil, tree: tree, pinned: true) { settings.showSidebar = false }
+        }
+        .padding(.top, 28 - TileLayout.inset)
+        .background(Color(nsColor: settings.chromeColor))
+        .frame(minWidth: 480, minHeight: 320)
+        .onChange(of: store.revision, initial: true) {
+            window.title = store.selected(in: window)?.displayName
+                ?? settings.workspaceFolders.first.map { ($0 as NSString).lastPathComponent } ?? String(localized: "Terminal")
+        }
+    }
+}
+
+/// Where the document would be in a terminal window: the ways to start one. A click anywhere on it takes the keyboard
+/// from the terminal, so ⌘N and ⌘T open a document, as they do with a document shown.
+private struct EmptyDocument: View {
+    let window: NSWindow
+    let hasTerminal: Bool
+    @ObservedObject private var settings = AppSettings.shared
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "doc.text").font(.system(size: 34, weight: .light)).foregroundStyle(.tertiary)
+            if !settings.workspaceFolders.isEmpty {
+                Text("Open a file from the workspace").font(.system(size: 13)).foregroundStyle(.secondary)
             }
+            HStack(spacing: 10) {
+                Button("New Document") { NSDocumentController.shared.newDocument(nil) }
+                Button("Open Document…") { NSDocumentController.shared.openDocument(nil) }
+                if !hasTerminal { Button("New Terminal") { TerminalStore.shared.toggle(window) } }
+            }
+            .controlSize(.regular)
+            if !settings.showSidebar && !settings.workspaceFolders.isEmpty {
+                Button("Show Sidebar") { settings.showSidebar = true }.buttonStyle(.link).font(.system(size: 12))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
+        .onTapGesture { window.makeFirstResponder(nil) }
     }
 }
 
@@ -601,17 +969,69 @@ enum TerminalSize {
 }
 
 /// A thin ring with a darker arc turning round it: "working", quiet enough to sit in a tab.
+/// Turned by Core Animation in the render server: a TimelineView(.animation) re-ran SwiftUI on the main thread at the
+/// display's refresh rate for as long as Claude Code worked, a large share of Nib's CPU (12-10).
 struct WorkingArc: View {
     var body: some View {
-        TimelineView(.animation) { context in
-            let angle = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1) * 360
-            ZStack {
-                Circle().stroke(Color.primary.opacity(0.15), lineWidth: 1.6)
-                Circle().trim(from: 0, to: 0.3)
-                    .stroke(Color.primary.opacity(0.6), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
-                    .rotationEffect(.degrees(angle))
-            }
+        ArcSpinner().accessibilityLabel(Text("Working"))
+    }
+}
+
+private struct ArcSpinner: NSViewRepresentable {
+    func makeNSView(context: Context) -> ArcSpinnerView { ArcSpinnerView() }
+    func updateNSView(_ view: ArcSpinnerView, context: Context) {}
+}
+
+final class ArcSpinnerView: NSView {
+    private let ring = CAShapeLayer()
+    private let arc = CAShapeLayer()
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        for shape in [ring, arc] {
+            shape.fillColor = nil
+            shape.lineWidth = 1.6
+            shape.lineCap = .round
+            layer?.addSublayer(shape)
         }
-        .accessibilityLabel(Text("Working"))
+        arc.strokeEnd = 0.3
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func layout() {
+        super.layout()
+        let rect = bounds.insetBy(dx: 0.8, dy: 0.8)
+        for shape in [ring, arc] {
+            shape.frame = bounds
+            shape.path = CGPath(ellipseIn: rect, transform: nil)
+        }
+        updateColors()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateColors()
+    }
+
+    /// Spins only while on screen; the animation is added again when the view comes back (a layer drops it when removed).
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        arc.removeAnimation(forKey: "spin")
+        guard window != nil else { return }
+        let spin = CABasicAnimation(keyPath: "transform.rotation.z")
+        spin.fromValue = 0
+        spin.toValue = -2 * Double.pi
+        spin.duration = 1
+        spin.repeatCount = .infinity
+        arc.add(spin, forKey: "spin")
+    }
+
+    private func updateColors() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            ring.strokeColor = NSColor.labelColor.withAlphaComponent(0.15).cgColor
+            arc.strokeColor = NSColor.labelColor.withAlphaComponent(0.6).cgColor
+        }
     }
 }

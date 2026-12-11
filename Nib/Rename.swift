@@ -99,6 +99,7 @@ struct RenameField: View {
                 // Every window in the same group has a tab strip; only the one on screen takes over the keyboard.
                 guard let window = field.window, window.isVisible, window.makeFirstResponder(field) else { return }
                 context.coordinator.focused = true
+                context.coordinator.watchClicks(outside: field)
                 let name = selectsBaseName ? (initial as NSString).deletingPathExtension : initial
                 field.currentEditor()?.selectedRange = NSRange(location: 0, length: (name as NSString).length)
             }
@@ -116,6 +117,37 @@ struct RenameField: View {
             let changed: (String) -> Void
             var focused = false
             private var done = false
+            nonisolated(unsafe) private var clickMonitor: Any?
+            nonisolated(unsafe) private var resignObserver: NSObjectProtocol?
+
+            /// A click anywhere but the box ends the rename and keeps the name, as in Finder (12-10). Ending editing was
+            /// left to the field losing the keyboard, which a click on the title bar, the sidebar or a terminal never took.
+            /// Nib going to the background ends it too.
+            func watchClicks(outside field: NSTextField) {
+                clickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self, weak field] event in
+                    MainActor.assumeIsolated {
+                        guard let self, let field else { return }
+                        let inside = event.window === field.window && field.bounds.contains(field.convert(event.locationInWindow, from: nil))
+                        if !inside { self.end(field.stringValue) }
+                    }
+                    return event
+                }
+                resignObserver = NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self, weak field] _ in
+                    MainActor.assumeIsolated { if let self, let field { self.end(field.stringValue) } }
+                }
+            }
+
+            private func stopWatching() {
+                if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
+                if let resignObserver { NotificationCenter.default.removeObserver(resignObserver) }
+                clickMonitor = nil
+                resignObserver = nil
+            }
+
+            deinit {
+                if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
+                if let resignObserver { NotificationCenter.default.removeObserver(resignObserver) }
+            }
 
             init(initial: String, finish: @escaping (String?) -> Void, changed: @escaping (String) -> Void) {
                 self.initial = initial
@@ -149,6 +181,7 @@ struct RenameField: View {
                 // Unchanged is no rename (an untitled document would otherwise ask where to save).
                 let value = value == initial ? nil : value
                 done = true
+                stopWatching()
                 let finish = finish
                 DispatchQueue.main.async { MainActor.assumeIsolated { finish(value) } }
             }

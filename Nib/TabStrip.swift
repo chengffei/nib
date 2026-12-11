@@ -403,9 +403,11 @@ final class TabStripModel: ObservableObject {
         self.window = window
         // didUpdate fires very often, but it only publishes when the content changed, at the cost of comparing a few strings; renames, unsaved dots and window width all keep up through it.
         let names: [Notification.Name] = [WindowTabs.changed, NSWindow.didUpdateNotification, NSWindow.didResizeNotification]
+        // Every window has a model and didUpdate fires for any window on nearly every event: a window not on screen (a tab in
+        // the background) skips it, and several notifications in one pass make one refresh (12-10).
         observers = names.map { name in
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.refresh() }
+                MainActor.assumeIsolated { self?.refreshSoon() }
             }
         }
         let center = NotificationCenter.default
@@ -440,6 +442,17 @@ final class TabStripModel: ObservableObject {
 
     deinit {
         for observer in observers { NotificationCenter.default.removeObserver(observer) }
+    }
+
+    private var refreshQueued = false
+
+    private func refreshSoon() {
+        guard let window, window.isVisible, !refreshQueued else { return }
+        refreshQueued = true
+        DispatchQueue.main.async { [weak self] in
+            self?.refreshQueued = false
+            self?.refresh()
+        }
     }
 
     func refresh() {
@@ -711,7 +724,9 @@ private struct ModeItems: View {
 @MainActor
 final class CommandHint: ObservableObject {
     static let shared = CommandHint()
+    /// On the document tabs; on the terminal tabs instead while the terminal has the keyboard, since ⌘1… then switch those (12-10).
     @Published private(set) var visible = false
+    @Published private(set) var terminalVisible = false
     nonisolated(unsafe) private var monitor: Any?
 
     private init() {
@@ -726,7 +741,9 @@ final class CommandHint: ObservableObject {
     }
 
     private func set(_ value: Bool) {
-        if visible != value { visible = value }
+        let terminal = value && TerminalStore.terminalHasKeyboard(NSApp.keyWindow)
+        if visible != (value && !terminal) { visible = value && !terminal }
+        if terminalVisible != terminal { terminalVisible = terminal }
     }
 
     /// The number shown on the tab at this position: ⌘1 to ⌘8 by position, ⌘9 on the last tab when there are more than eight.
@@ -950,22 +967,44 @@ private struct PinButton: View {
     }
 }
 
-private struct CloseButton: View {
+/// A tab's close button, for document and terminal tabs alike: on hover a soft circle comes up behind the cross and the
+/// cross darkens, pressed the circle deepens (as in Safari and Otty), so it reads as a button before it is clicked (12-10).
+struct CloseButton: View {
     let action: () -> Void
     @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: "xmark")
-                .font(.system(size: 8, weight: .bold))
-                .foregroundStyle(.secondary)
-                .frame(width: 18, height: 18)
-                .background(Circle().fill(Color.primary.opacity(hovering ? 0.1 : 0)))
-                .contentShape(Circle())
+            Image(systemName: "xmark").font(.system(size: 8, weight: .bold))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(HoverFillStyle(hovering: hovering, shape: .circle, size: 18))
         .onHover { hovering = $0 }
         .help("Close Tab")
+        .accessibilityLabel(Text("Close Tab"))
+    }
+}
+
+/// Icon buttons in bars: secondary at rest; on hover a light fill behind and the icon in the primary colour; pressed a deeper fill.
+struct HoverFillStyle: ButtonStyle {
+    enum Shape { case circle, rounded }
+    let hovering: Bool
+    var shape: Shape = .rounded
+    var size: CGFloat = 26
+    var tint: Color? = nil
+
+    func makeBody(configuration: Configuration) -> some View {
+        let fill = Color.primary.opacity(configuration.isPressed ? 0.16 : (hovering ? 0.08 : 0))
+        configuration.label
+            .foregroundStyle(tint ?? (hovering ? Color.primary : Color.secondary))
+            .frame(width: size, height: size)
+            .background {
+                switch shape {
+                case .circle: Circle().fill(fill)
+                case .rounded: RoundedRectangle(cornerRadius: 6, style: .continuous).fill(fill)
+                }
+            }
+            .contentShape(Rectangle())
+            .animation(.easeOut(duration: 0.1), value: hovering)
     }
 }
 

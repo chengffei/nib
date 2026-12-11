@@ -1,4 +1,4 @@
-// Stylesheet for Print, Export as PDF and Export as HTML when no Typora theme is selected.
+// Stylesheet for Print, Export as PDF and Export as HTML.
 // Same look as Nib's own reading view, light only (paper is white), sized for A4 when printed.
 export const EXPORT_CSS = `
 :root { color-scheme: light; -webkit-print-color-adjust: exact; print-color-adjust: exact; }

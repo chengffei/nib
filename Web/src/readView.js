@@ -1,5 +1,5 @@
-// Read mode with a Typora theme selected: renders markdown into HTML with the same structure as a Typora export (h1, p, pre.md-fences inside #write,
-// figure.table-figure, ...) so the theme CSS applies as-is. Edit and source modes still use CodeMirror.
+// Renders markdown into HTML with the structure of a Typora export (h1, p, pre.md-fences inside #write, figure.table-figure, ...),
+// for Print and Export (exportHTML in main.js). It was also read mode under a CSS theme; themes were removed (12-10).
 
 import MarkdownIt from 'markdown-it'
 import { autoFit, keepShortColumns } from './tableColumns.js'
@@ -118,7 +118,7 @@ export function createReadView({ codeLanguages, resolveImage, openLink, attachSc
   const toHTML = (source, meta) => meta + md.render(source)
 
   /** The whole document as HTML with the Typora export structure, for Print and Export (never touches the visible layer).
-   *  themed: exporting with the Typora theme, so diagrams follow its light or dark text; otherwise the light export style. */
+   *  themed: diagrams follow the page's light or dark text; false (always, since CSS themes were removed) uses the light export style. */
   async function renderHTML(text, themed) {
     const { source, meta } = split(text)
     const root = document.createElement('div')

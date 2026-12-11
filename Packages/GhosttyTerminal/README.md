@@ -12,6 +12,8 @@ Changes from upstream:
 - `GhosttyLinkOpener.openFile`: the host opens clicked local files first; a path cut by a line break is completed when one file matches.
 - ⌘V: copied files paste as their escaped paths; with no text on the clipboard (an image) the host's `onPasteWithoutText` decides.
 - Block cursor by default.
+- A new surface starts in the host's theme: the app config is set to it before the surface is created, so the first frame never shows the fallback colours.
+- Size changes in quick succession reach the PTY once they settle (0.12 s, or at the end of a live resize), so full-screen programs redraw once per drag.
 - User-facing strings are English and looked up in the host app's Localizable.strings (upstream's were Korean).
 - `GhosttySessionStage` and the tests are left out.
 

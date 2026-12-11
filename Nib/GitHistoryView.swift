@@ -114,19 +114,36 @@ private struct CommitRow: View {
     let isOpen: Bool
     let toggle: () -> Void
     @State private var hovering = false
+    /// The hover card: the full message, shown after the pointer rests on the row (12-10). The system tooltip it replaces
+    /// came late, or not at all inside the list, and cut long messages.
+    @State private var card = false
+    @State private var pendingCard: DispatchWorkItem?
 
     static let laneWidth: CGFloat = 12
-    static let height: CGFloat = 22
+    static let height: CGFloat = 26
 
     /// A plain button, not a tap gesture: VoiceOver and other accessibility clients can open it too.
     var body: some View {
         Button(action: toggle) { row }
             .buttonStyle(.plain)
             .padding(.horizontal, 4)
-            .onHover { hovering = $0 }
-            // The system tooltip: author, when, and the message without trailers, as the Otty page's hover card had.
-            .help(tooltip)
+            .onHover(perform: hover)
+            .popover(isPresented: $card, arrowEdge: AppSettings.shared.sidebarSide == .left ? .trailing : .leading) {
+                CommitCard(commit: commit)
+            }
+            .onChange(of: isOpen) { if isOpen { pendingCard?.cancel(); card = false } }
             .accessibilityAddTraits(isOpen ? [.isSelected] : [])
+    }
+
+    /// Rest 0.45 s on a row to see its card; leaving the row, or opening it, puts the card away.
+    private func hover(_ inside: Bool) {
+        hovering = inside
+        pendingCard?.cancel()
+        pendingCard = nil
+        guard inside, !isOpen else { card = false; return }
+        let work = DispatchWorkItem { card = true }
+        pendingCard = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: work)
     }
 
     private var row: some View {
@@ -149,15 +166,47 @@ private struct CommitRow: View {
         .padding(.leading, 6)
         .padding(.trailing, 8)
         .frame(height: Self.height)
-        .background(RoundedRectangle(cornerRadius: 5, style: .continuous)
-            .fill(isOpen ? Color.accentColor.opacity(0.14) : Color.primary.opacity(hovering ? 0.05 : 0)))
+        .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
+            .fill(isOpen ? Color.accentColor.opacity(0.14) : Color.primary.opacity(hovering ? 0.07 : 0)))
         .contentShape(Rectangle())
     }
 
-    private var tooltip: String {
-        let when = commit.time.formatted(date: .abbreviated, time: .shortened)
-        let body = commit.bodyWithoutTrailers
-        return "\(commit.author) · \(when)\n\n\(commit.subject)" + (body.isEmpty ? "" : "\n\n\(body)")
+}
+
+/// The commit's message in full (trailers left out), then who and when, the short hash and every label.
+private struct CommitCard: View {
+    let commit: GitLog.Commit
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(verbatim: commit.subject)
+                .font(.system(size: 13, weight: .semibold))
+                .fixedSize(horizontal: false, vertical: true)
+            let body = commit.bodyWithoutTrailers
+            if !body.isEmpty {
+                Text(verbatim: body)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(20)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Divider()
+            HStack(spacing: 6) {
+                Text(verbatim: commit.author).fontWeight(.medium)
+                Text(verbatim: commit.time.formatted(date: .abbreviated, time: .shortened)).foregroundStyle(.secondary)
+                Spacer(minLength: 8)
+                Text(verbatim: commit.short).font(.system(size: 11, design: .monospaced)).foregroundStyle(.tertiary)
+            }
+            .font(.system(size: 11))
+            let labels = GitLog.labels(commit.refs)
+            if !labels.isEmpty {
+                HStack(spacing: 4) {
+                    ForEach(Array(labels.enumerated()), id: \.offset) { _, ref in RefPill(ref: ref).fixedSize() }
+                }
+            }
+        }
+        .padding(14)
+        .frame(width: 340, alignment: .leading)
     }
 }
 
@@ -316,9 +365,9 @@ private struct FileChangeRow: View {
                 .foregroundStyle(statusColor)
                 .help(statusHelp)
         }
-        .frame(height: 20)
-        .padding(.horizontal, 4)
-        .background(RoundedRectangle(cornerRadius: 4).fill(Color.primary.opacity(hovering ? 0.05 : 0)))
+        .frame(height: 24)
+        .padding(.horizontal, 6)
+        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(hovering ? 0.07 : 0)))
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .onTapGesture { history.open(change, in: sha) }

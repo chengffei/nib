@@ -48,22 +48,6 @@
   }
 }
 
-/* Warm paper theme: a warm palette on top of the light base. The shell pins the window appearance to light. */
-:root[data-theme="paper"] {
-  --bg: #f8f1e3;
-  --text: #3a3128;
-  --text2: #7b6b59;
-  --text3: #a99a86;
-  --accent: #a4532a;
-  --fill: rgba(96, 64, 24, 0.075);
-  --sep: rgba(96, 64, 24, 0.18);
-  --panel: #efe5d2;
-  --thumb: rgba(70, 48, 20, 0.3);
-  --thumb-strong: rgba(70, 48, 20, 0.48);
-  --field: #fffaf0;
-  --btn: #fffaf0;
-}
-
 html, body { margin: 0; height: 100%; background: var(--bg, transparent); }
 
 .nib .cm-editor { height: 100vh; font-size: var(--fs); color: var(--text); background: transparent; }
@@ -156,7 +140,7 @@ img:not(.nib-img-pending) { transition: opacity 0.15s ease-out; }
 
 /* Source mode syntax colours. Colour only: no size, weight or background is added (bold and italic keep the weight and slant they
    already have everywhere). Each construct has its own hue; its marks (#, >, **, `, [](…)) are the same hue, fainter, so the text reads first.
-   Palettes: light, dark, warm paper; Typora themes pick light or dark by their background. */
+   Palettes: light and dark. */
 :root {
   --md-heading: #b8441e; --md-quote: #2f68a6; --md-list: #b03a7e; --md-link: #0a69c7; --md-url: #6f7f94;
   --md-strong: #9a5f00; --md-em: #7a4cc2; --md-code: #227a4b; --md-label: #8a6d3b; --md-mark-alpha: 0.55;
@@ -166,18 +150,6 @@ img:not(.nib-img-pending) { transition: opacity 0.15s ease-out; }
     --md-heading: #ff8f6b; --md-quote: #85b4ec; --md-list: #f27ebd; --md-link: #5cb1ff; --md-url: #8e9cb0;
     --md-strong: #e8b553; --md-em: #c4a2f7; --md-code: #7fd39e; --md-label: #cfb27a; --md-mark-alpha: 0.6;
   }
-}
-:root[data-theme="paper"] {
-  --md-heading: #a63d1a; --md-quote: #3a6690; --md-list: #a33a6e; --md-link: #2c6aa3; --md-url: #8a7a66;
-  --md-strong: #8a5600; --md-em: #74479f; --md-code: #3b7436; --md-label: #8a6d3b;
-}
-:root[data-typora-dark="false"] body.typora-active {
-  --md-heading: #b8441e; --md-quote: #2f68a6; --md-list: #b03a7e; --md-link: #0a69c7; --md-url: #6f7f94;
-  --md-strong: #9a5f00; --md-em: #7a4cc2; --md-code: #227a4b; --md-label: #8a6d3b; --md-mark-alpha: 0.55;
-}
-:root[data-typora-dark="true"] body.typora-active {
-  --md-heading: #ff8f6b; --md-quote: #85b4ec; --md-list: #f27ebd; --md-link: #5cb1ff; --md-url: #8e9cb0;
-  --md-strong: #e8b553; --md-em: #c4a2f7; --md-code: #7fd39e; --md-label: #cfb27a; --md-mark-alpha: 0.6;
 }
 /* Later rules win where constructs nest: bold inside a quote is amber, code inside a heading is green. */
 .nib[data-mode="source"] .nib-t-mark { color: var(--text3); }
@@ -245,24 +217,15 @@ img:not(.nib-img-pending) { transition: opacity 0.15s ease-out; }
 .nib .nib-table-wrap::-webkit-scrollbar-track { background: transparent; }
 .nib .nib-table-wrap::-webkit-scrollbar-thumb { background: var(--thumb); border-radius: 3px; }
 
-/* Typora theme (readView.js / typoraTheme.js). The read layer covers the whole page and the editor is hidden. */
+/* The read layer of readView.js; it renders Print and Export and is not shown on screen. */
 #nib-typora { position: fixed; inset: 0; overflow-y: auto; scrollbar-width: none; }
 #nib-typora::-webkit-scrollbar { display: none; }
-/* Typora themes ship a fixed content width (mostly 860px plus breakpoints); here it is overridden to follow the window. */
 #nib-typora #write { max-width: none !important; padding-left: var(--gutter) !important; padding-right: var(--gutter) !important; }
 #nib-typora #write figure.table-figure { overflow-x: auto; }
 #nib-typora[hidden], .nib-find[hidden] { display: none; }
-body.typora-reading .cm-editor { display: none !important; }
 .nib-find-floating { position: fixed; top: 0; left: 0; right: 0; z-index: 30; background: var(--panel); color: var(--text); border-bottom: 0.5px solid var(--sep); }
 ::highlight(nib-find) { background-color: rgba(255, 204, 0, 0.4); color: inherit; }
 ::highlight(nib-find-current) { background-color: rgba(255, 170, 0, 0.9); color: #000; }
-/* Edit and source modes borrow the theme's background, text colour, link colour and font. */
-body.nib.typora-active { --bg: var(--t-bg); --text: var(--t-text); --text2: var(--t-text2); --text3: var(--t-text3);
-  --accent: var(--t-accent); --sans: var(--t-sans); --mono: var(--t-mono); background: var(--t-bg);
-  --thumb: var(--t-thumb); --thumb-strong: var(--t-thumb-strong); }
-html:has(body.typora-active) { background: var(--t-bg); }
-:root[data-typora-dark="true"] body.typora-active { --fill: rgba(255, 255, 255, 0.07); --sep: rgba(255, 255, 255, 0.16); --panel: rgba(255, 255, 255, 0.06);
-  --field: rgba(255, 255, 255, 0.08); --btn: rgba(255, 255, 255, 0.12); }
 
 /* Focus mode: everything except the block under the cursor is dimmed (focusModes.js). Has no effect in read mode. */
 body.nib-focus:not([data-mode="read"]) .cm-content > .cm-line,

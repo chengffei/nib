@@ -25,10 +25,8 @@
 /* 设置 */
 "Appearance" = "Apariencia";
 "Theme" = "Tema";
-"System" = "Sistema";
 "Light" = "Claro";
 "Dark" = "Oscuro";
-"Paper" = "Papel";
 "Text" = "Texto";
 "Font" = "Tipo de letra";
 "System Font" = "Tipo de letra del sistema";
@@ -60,11 +58,6 @@
 "Reopen windows when Nib starts" = "Reabrir ventanas al iniciar Nib";
 "Turning off recent documents also clears the existing list." = "Al desactivarlo también se borra la lista actual.";
 "None" = "Ninguno";
-"Open Themes Folder" = "Abrir carpeta de temas";
-"Custom" = "Personalizados";
-"Add CSS themes to the themes folder. Typora themes work too." = "Coloca temas CSS en la carpeta de temas. También funcionan los temas de Typora.";
-"Writing Themes" = "Crear temas";
-"Themes Folder…" = "Carpeta de temas…";
 
 /* 快捷键设置 */
 "Shortcuts" = "Atajos";
@@ -241,3 +234,21 @@
 "Pin Tab" = "Fijar pestaña";
 "Unpin Tab" = "Dejar de fijar pestaña";
 "Pinned" = "Fijada";
+"Copy Claude Code’s Last Answer" = "Copiar la última respuesta de Claude Code";
+"Nib Help" = "Ayuda de Nib";
+"Report an Issue…" = "Informar de un problema…";
+"Open a file from the workspace" = "Abre un archivo del espacio de trabajo";
+"New Terminal" = "Nuevo terminal";
+"New Document" = "Nuevo documento";
+"Usage" = "Uso";
+"5-hour limit" = "Límite de 5 horas";
+"Weekly limit" = "Límite semanal";
+"Context" = "Contexto";
+"Resets %@" = "Se restablece el %@";
+"Claude Code already runs a status line (%@). Nib leaves it as it is." = "Claude Code ya usa una línea de estado (%@). Nib no la toca.";
+"Usage shows your 5-hour and weekly limits and each tab’s context beside the inbox bell. It sets Nib as Claude Code’s status line, which Claude Code runs on this Mac after each answer, using no tokens; the line stays empty, and outside Nib it does nothing. An existing status line is never replaced." = "El uso muestra tus límites de 5 horas y semanal y el contexto de cada pestaña junto a la campana. Configura Nib como la línea de estado de Claude Code, que Claude Code ejecuta en este Mac tras cada respuesta, sin gastar tokens; la línea queda vacía y fuera de Nib no hace nada. Nunca se reemplaza una línea de estado existente.";
+"%@: %lld%% used" = "%@: %lld %% usado";
+"%lld-hour limit" = "Límite de %lld horas";
+"Text font" = "Tipo de letra del texto";
+"Text size" = "Tamaño del texto";
+"Applies to documents only. Set the terminal font under Terminal." = "Solo se aplica a los documentos. El tipo de letra del terminal se ajusta en «Terminal».";

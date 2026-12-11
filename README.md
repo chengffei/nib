@@ -75,7 +75,7 @@ Status and session restore use Claude Code hooks, which Nib adds to `~/.claude/s
 
 ## Make it yours
 
-- **Themes.** Light, dark, warm paper, or follow the system. Nib also reads [Typora themes](Nib/Resources/docs/themes.md).
+- **Light or dark.** One switch for the whole window: document, sidebar and terminal alike.
 - **Type.** Body and code fonts, size and paragraph spacing. The terminal uses your code font.
 - **Shortcuts.** Change the keys for the commands in Settings › Shortcuts.
 - **Eight languages.** English, Simplified Chinese, Traditional Chinese, Japanese, Korean, French, German and Spanish.
@@ -137,7 +137,7 @@ The app is in `.build/DerivedData/Build/Products/Release/Nib.app`. The shell is 
 
 ## Credits
 
-Terminal by [Ghostty](https://ghostty.org)'s libghostty, through a fork of [GhosttyTerminal](https://github.com/oesoll/GhosttyTerminal). Editing by [CodeMirror 6](https://codemirror.net/). Reading view and export by [markdown-it](https://github.com/markdown-it/markdown-it). Web paste by [Turndown](https://github.com/mixmark-io/turndown). All bundled packages and their licenses are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Nib reads the Typora theme format but ships no Typora code or themes, and isn't affiliated with Typora, Ghostty or Anthropic.
+Terminal by [Ghostty](https://ghostty.org)'s libghostty, through a fork of [GhosttyTerminal](https://github.com/oesoll/GhosttyTerminal). Editing by [CodeMirror 6](https://codemirror.net/). Reading view and export by [markdown-it](https://github.com/markdown-it/markdown-it). Web paste by [Turndown](https://github.com/mixmark-io/turndown). All bundled packages and their licenses are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Nib isn't affiliated with Typora, Ghostty or Anthropic.
 
 ## Contributing
 

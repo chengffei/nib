@@ -1,5 +1,5 @@
 // Outline: takes headings from the syntax tree (a # inside a code block does not count) and reports them to the shell, which draws them in the title bar's outline panel;
-// on scroll it reports the section currently being read; clicking an item in the panel scrolls to that heading. The read layer (Typora theme) maps by heading index.
+// on scroll it reports the section currently being read; clicking an item in the panel scrolls to that heading.
 import { ensureSyntaxTree } from '@codemirror/language'
 import { EditorView } from '@codemirror/view'
 import { typingListUnder } from './livePreview.js'

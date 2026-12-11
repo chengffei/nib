@@ -17,9 +17,6 @@ targets:
       - path: Nib/Editor
         type: folder
         buildPhase: resources
-      - path: Nib/Resources/docs
-        type: folder
-        buildPhase: resources
     dependencies:
       - package: GhosttyTerminal
     entitlements:

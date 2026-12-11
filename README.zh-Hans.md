@@ -75,7 +75,7 @@
 
 ## 按你的习惯
 
-- **主题。** 浅色、深色、暖纸，或跟随系统。也兼容 [Typora 主题](Nib/Resources/docs/themes.md)。
+- **浅色或深色。** 一个开关管整个窗口：文档、侧栏和终端一起变。
 - **字体。** 正文与代码字体、字号、段落间距。终端使用你的代码字体。
 - **快捷键。** 在「设置 › 快捷键」里修改。
 - **8 种语言。** 英文、简体中文、繁体中文、日文、韩文、法文、德文、西班牙文。
@@ -137,7 +137,7 @@ xcodebuild -project Nib.xcodeproj -scheme Nib -configuration Release -derivedDat
 
 ## 致谢
 
-终端基于 [Ghostty](https://ghostty.org) 的 libghostty，经由 [GhosttyTerminal](https://github.com/oesoll/GhosttyTerminal) 的分支接入。编辑基于 [CodeMirror 6](https://codemirror.net/)，阅读视图与导出基于 [markdown-it](https://github.com/markdown-it/markdown-it)，网页粘贴基于 [Turndown](https://github.com/mixmark-io/turndown)。打包的全部依赖及其许可证见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。Nib 兼容 Typora 主题格式，但不含 Typora 的代码或主题；与 Typora、Ghostty、Anthropic 均无关联。
+终端基于 [Ghostty](https://ghostty.org) 的 libghostty，经由 [GhosttyTerminal](https://github.com/oesoll/GhosttyTerminal) 的分支接入。编辑基于 [CodeMirror 6](https://codemirror.net/)，阅读视图与导出基于 [markdown-it](https://github.com/markdown-it/markdown-it)，网页粘贴基于 [Turndown](https://github.com/mixmark-io/turndown)。打包的全部依赖及其许可证见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。Nib 与 Typora、Ghostty、Anthropic 均无关联。
 
 ## 参与贡献
 

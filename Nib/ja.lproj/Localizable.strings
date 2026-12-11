@@ -25,10 +25,8 @@
 /* 设置 */
 "Appearance" = "外観";
 "Theme" = "テーマ";
-"System" = "システムに合わせる";
 "Light" = "ライト";
 "Dark" = "ダーク";
-"Paper" = "ペーパー";
 "Text" = "本文";
 "Font" = "フォント";
 "System Font" = "システムフォント";
@@ -60,11 +58,6 @@
 "Reopen windows when Nib starts" = "起動時にウインドウを再度開く";
 "Turning off recent documents also clears the existing list." = "「最近使った書類を記憶」をオフにすると、既存のリストも消去されます。";
 "None" = "なし";
-"Open Themes Folder" = "テーマフォルダを開く";
-"Custom" = "カスタム";
-"Add CSS themes to the themes folder. Typora themes work too." = "テーマの CSS をテーマフォルダに入れると使えます。Typora のテーマにも対応。";
-"Writing Themes" = "テーマの作り方";
-"Themes Folder…" = "テーマフォルダ…";
 
 /* 快捷键设置 */
 "Shortcuts" = "ショートカット";
@@ -241,3 +234,21 @@
 "Pin Tab" = "タブを固定";
 "Unpin Tab" = "タブの固定を解除";
 "Pinned" = "固定済み";
+"Copy Claude Code’s Last Answer" = "Claude Code の最後の回答をコピー";
+"Nib Help" = "Nib ヘルプ";
+"Report an Issue…" = "問題を報告…";
+"Open a file from the workspace" = "ワークスペースからファイルを開く";
+"New Terminal" = "新規ターミナル";
+"New Document" = "新規書類";
+"Usage" = "使用量";
+"5-hour limit" = "5 時間の上限";
+"Weekly limit" = "週の上限";
+"Context" = "コンテキスト";
+"Resets %@" = "%@ にリセット";
+"Claude Code already runs a status line (%@). Nib leaves it as it is." = "Claude Code はすでにステータスラインを使っています（%@）。Nib は変更しません。";
+"Usage shows your 5-hour and weekly limits and each tab’s context beside the inbox bell. It sets Nib as Claude Code’s status line, which Claude Code runs on this Mac after each answer, using no tokens; the line stays empty, and outside Nib it does nothing. An existing status line is never replaced." = "使用量は 5 時間と週の上限、各タブのコンテキストを受信トレイのベルの横に表示します。Nib を Claude Code のステータスラインとして設定し、Claude Code がこの Mac で回答のたびに実行します。トークンは消費しません。行は空のままで、Nib の外では何もしません。既存のステータスラインは置き換えません。";
+"%@: %lld%% used" = "%@：%lld%% 使用";
+"%lld-hour limit" = "%lld 時間の上限";
+"Text font" = "本文のフォント";
+"Text size" = "本文のサイズ";
+"Applies to documents only. Set the terminal font under Terminal." = "書類にのみ適用されます。ターミナルのフォントは「ターミナル」で設定します。";

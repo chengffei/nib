@@ -97,7 +97,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             IDEServer.shared.start()
             AgentStatus.start()
-            AgentStatus.upgradeIfConnected()
+            let added = ClaudeCode.upgradeHooksIfConnected()
+            if added > 0 { NibApp.log("agent hooks: added \(added) events") }
             TerminalRestore.restoreAtLaunch()
             // After the documents macOS opens at launch (a file double-clicked, or the Untitled one) are up.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { WindowTabs.shared.restorePins() }
@@ -232,6 +233,13 @@ struct EditorCommands: Commands {
                 ForEach(TerminalPosition.allCases) { Text($0.label).tag($0) }
             } label: { Label("Terminal Position", systemImage: settings.terminalPosition.symbol) }
         }
+        // The default "Nib Help" item looks for a Help Book, which Nib does not ship, and only said "Help isn't available" (12-10).
+        // It opens the website's guide in the app's language instead; the bundled theme guide and the issue tracker sit below it.
+        CommandGroup(replacing: .help) {
+            Button("Nib Help") { NSWorkspace.shared.open(Self.helpURL) }
+            Divider()
+            Button("Report an Issue…") { NSWorkspace.shared.open(URL(string: "https://github.com/chengffei/nib/issues")!) }
+        }
         CommandGroup(before: .windowList) {
             // Like Safari: previous/next switching lives in the Window menu (⇧⌘[ ]; ⌃⇥ is swallowed by the web view as a focus change and was observed not to fire), and ⌘1 to ⌘9 go into a submenu so the Window menu does not grow long.
             Button("Show Previous Tab") { WindowTabs.shared.selectAdjacent(-1) }
@@ -261,6 +269,14 @@ struct EditorCommands: Commands {
         guard let controller, let url = controller.fileURL, url.isPlainText,
               let window = controller.webView?.window ?? NSApp.keyWindow else { return }
         DocumentRename.rename(window, to: url.deletingPathExtension().lastPathComponent + ".md")
+    }
+
+    /// The website in the app's language (docs/<lang>/), English at the root.
+    static var helpURL: URL {
+        let paths = ["zh-Hans": "zh/", "zh-Hant": "zh-hant/", "de": "de/", "es": "es/", "fr": "fr/", "ja": "ja/", "ko": "ko/"]
+        let language = AppSettings.currentLanguage
+        let path = paths.first { language.hasPrefix($0.key) }?.value ?? ""
+        return URL(string: "https://chengffei.github.io/nib/" + path)!
     }
 
     @MainActor
@@ -321,7 +337,8 @@ extension DocumentView {
                 }
                     .frame(width: settings.sidebarWidth)
                     .frame(maxHeight: .infinity)
-                    .background(.regularMaterial)
+                    // The document's own colour, as the pinned tile has: the system material was a grey unrelated to the theme (12-10).
+                    .background(Color(nsColor: settings.chromeColor))
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.primary.opacity(0.1)))
                     .shadow(color: .black.opacity(0.18), radius: 12, x: side == .left ? 2 : -2)

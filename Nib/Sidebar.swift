@@ -44,6 +44,12 @@ final class FileTree: ObservableObject {
         changeObserver = NotificationCenter.default.addObserver(forName: .nibFilesChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.reloadSoon() }
         }
+        collapsedObserver = NotificationCenter.default.addObserver(forName: Self.collapsedChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.collapsedRoots != Self.savedCollapsedRoots else { return }
+                self.collapsedRoots = Self.savedCollapsedRoots
+            }
+        }
     }
 
     func entries(of folder: URL) -> [Entry] {
@@ -67,8 +73,22 @@ final class FileTree: ObservableObject {
         children = next
     }
 
-    /// Workspace sections are expanded by default; the collapsed ones are recorded here.
-    @Published var collapsedRoots = Set<URL>()
+    /// Workspace sections are expanded by default; the collapsed ones are recorded here, shared by every window and kept
+    /// across launches: each window has its own tree, so a section collapsed in one came back open in the next tab (12-10).
+    @Published var collapsedRoots: Set<URL> = FileTree.savedCollapsedRoots {
+        didSet {
+            UserDefaults.standard.set(collapsedRoots.map(\.path).sorted(), forKey: Self.collapsedKey)
+            if Self.savedCollapsedRoots != collapsedRoots { Self.savedCollapsedRoots = collapsedRoots }
+        }
+    }
+    private static let collapsedKey = "collapsedWorkspaceRoots"
+    /// The shared copy; trees in other windows follow it when it changes.
+    private static var savedCollapsedRoots: Set<URL> = Set((UserDefaults.standard.stringArray(forKey: collapsedKey) ?? [])
+        .map { URL(fileURLWithPath: $0, isDirectory: true) }) {
+        didSet { NotificationCenter.default.post(name: collapsedChanged, object: nil) }
+    }
+    private static let collapsedChanged = Notification.Name("NibCollapsedRootsChanged")
+    private var collapsedObserver: NSObjectProtocol?
 
     func isRootExpanded(_ url: URL) -> Binding<Bool> {
         Binding(get: { !self.collapsedRoots.contains(url) }, set: { open in
@@ -226,6 +246,10 @@ struct FileSidebar: View {
     /// The row just clicked. The list's own selection opens it (then clears): a tap gesture on the rows competed with
     /// dragging them, so drags into the terminal often did not start and a click opened the file instead (12-09).
     @State private var picked: FileTree.Entry?
+    @State private var menuHover = false
+    @State private var commitsShown = false
+    @Namespace private var tabSelection
+    @State private var pinHover = false
 
     private var workspace: [URL] { settings.workspaceFolders.map { URL(fileURLWithPath: $0, isDirectory: true) } }
     private var documentFolder: URL? { documentURL?.deletingLastPathComponent() }
@@ -236,10 +260,30 @@ struct FileSidebar: View {
     var body: some View {
         VStack(spacing: 0) {
             viewBar
-            if mode == "files" { header }
-            if mode == "commits" {
-                GitHistoryView(documentURL: documentURL)
-            } else if !workspace.isEmpty {
+            // Both views stay mounted once shown and cross-fade (12-10): switching rebuilt the commits view each time,
+            // which showed empty while it looked for the repository, and the change of view was a hard cut.
+            ZStack {
+                filesView
+                    .opacity(mode == "files" ? 1 : 0)
+                    .allowsHitTesting(mode == "files")
+                if commitsShown || mode == "commits" {
+                    GitHistoryView(documentURL: documentURL)
+                        .opacity(mode == "commits" ? 1 : 0)
+                        .allowsHitTesting(mode == "commits")
+                        .onAppear { commitsShown = true }
+                }
+            }
+            .animation(.easeOut(duration: 0.16), value: mode)
+        }
+        .background(WindowReader(window: $window))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.accentColor, lineWidth: 2).opacity(dropTargeted ? 1 : 0).padding(4))
+        .onDrop(of: [.fileURL], isTargeted: $dropTargeted, perform: dropFolders)
+        .onAppear(perform: revealCurrent)
+        .onChange(of: documentURL) { revealCurrent() }
+    }
+
+    @ViewBuilder private var filesView: some View {
+            if !workspace.isEmpty {
                 List(selection: $picked) {
                     ForEach(workspace, id: \.self) { root in
                         Section(isExpanded: tree.isRootExpanded(root)) {
@@ -270,16 +314,11 @@ struct FileSidebar: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-        }
-        .background(WindowReader(window: $window))
-        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.accentColor, lineWidth: 2).opacity(dropTargeted ? 1 : 0).padding(4))
-        .onDrop(of: [.fileURL], isTargeted: $dropTargeted, perform: dropFolders)
-        .onAppear(perform: revealCurrent)
-        .onChange(of: documentURL) { revealCurrent() }
     }
 
-    /// Top row: the workspace name or current folder name; clicking opens the workspace menu.
-    private var header: some View {
+    /// The workspace menu, as a "…" button in the view bar while Files is shown. It was a "Workspace" row of its own
+    /// under the bar, which read as a second title for the same list (12-10).
+    private var workspaceMenu: some View {
         Menu {
             Button("Add Folder to Workspace…", action: addFolder)
             if !workspace.isEmpty {
@@ -295,49 +334,47 @@ struct FileSidebar: View {
                 ForEach(SidebarSide.allCases) { Text($0.label).tag($0) }
             }
         } label: {
-            HStack(spacing: 5) {
-                Image(systemName: "square.stack.3d.up").foregroundStyle(.secondary)
-                Text("Workspace")
-                    .fontWeight(.semibold)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold)).foregroundStyle(.tertiary)
-            }
-            .font(.system(size: 12))
+            Image(systemName: "ellipsis").font(.system(size: 12, weight: .medium))
         }
-        .menuStyle(.borderlessButton)
+        .menuStyle(.button)
+        .buttonStyle(HoverFillStyle(hovering: menuHover))
         .menuIndicator(.hidden)
         .fixedSize()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 14)
-        .padding(.top, 2)
-        .padding(.bottom, 4)
+        .onHover { menuHover = $0 }
+        .help("Workspace")
+        .accessibilityLabel(Text("Workspace"))
     }
 
     /// The sidebar's views as a row of icons at the top, as VS Code's activity bar and Otty's sidebar have it: the selected
     /// one shows its name in a soft capsule, the others are icons (named in their tooltips). The pin sits at the end.
     private var viewBar: some View {
         HStack(spacing: 2) {
-            ViewTab(symbol: "folder", title: "Files", selected: mode == "files") { mode = "files" }
-            ViewTab(symbol: "arrow.triangle.branch", title: "Commits", selected: mode == "commits") { mode = "commits" }
+            ViewTab(symbol: "folder", title: "Files", selected: mode == "files", namespace: tabSelection) { select("files") }
+            ViewTab(symbol: "arrow.triangle.branch", title: "Commits", selected: mode == "commits", namespace: tabSelection) { select("commits") }
             Spacer(minLength: 4)
+            // Keeps its place in Commits, hidden: the pin no longer jumps sideways when the view changes.
+            workspaceMenu
+                .opacity(mode == "files" ? 1 : 0)
+                .allowsHitTesting(mode == "files")
             pinButton
         }
-        .padding(.horizontal, 8)
-        .padding(.top, 8)
-        .padding(.bottom, 6)
+        .padding(.horizontal, TileHeader.inset)
+        .frame(height: TileHeader.height)
+    }
+
+    /// The selected capsule slides to the other view and the names grow and shrink with it.
+    private func select(_ next: String) {
+        guard next != mode else { return }
+        withAnimation(.snappy(duration: 0.22)) { mode = next }
     }
 
     /// Pinned, the sidebar is a tile beside the document; unpinned, it slides out over it from the window edge.
     private var pinButton: some View {
         return Button(action: togglePin) {
-            Image(systemName: pinned ? "pin.fill" : "pin")
-                .font(.system(size: 11))
-                .foregroundStyle(pinned ? Color.accentColor : Color.secondary)
-                .frame(width: 22, height: 22)
-                .contentShape(Rectangle())
+            Image(systemName: pinned ? "pin.fill" : "pin").font(.system(size: 11))
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(HoverFillStyle(hovering: pinHover, tint: pinned ? .accentColor : nil))
+        .onHover { pinHover = $0 }
         .help(pinned ? "Unpin Sidebar" : "Pin Sidebar")
         .accessibilityLabel(Text(pinned ? "Unpin Sidebar" : "Pin Sidebar"))
     }
@@ -494,10 +531,11 @@ private struct FileRow: View {
             Spacer(minLength: 0)
             changeMark
         }
-        .padding(.vertical, 1)
-        .padding(.horizontal, 4)
-        .background(RoundedRectangle(cornerRadius: 5, style: .continuous)
-            .fill(isCurrent ? Color.accentColor.opacity(0.18) : Color.primary.opacity(hovering ? 0.06 : 0)))
+        // A 26 pt row with the fill reaching its edges: at 1 pt of padding the hover band was a thin strip (12-10).
+        .padding(.horizontal, 6)
+        .frame(minHeight: 26)
+        .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
+            .fill(isCurrent ? Color.accentColor.opacity(0.18) : Color.primary.opacity(hovering ? 0.07 : 0)))
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.1), value: hovering)
@@ -566,6 +604,7 @@ private struct ViewTab: View {
     let symbol: String
     let title: LocalizedStringKey
     let selected: Bool
+    let namespace: Namespace.ID
     let action: () -> Void
     @State private var hovering = false
 
@@ -573,12 +612,19 @@ private struct ViewTab: View {
         Button(action: action) {
             HStack(spacing: 5) {
                 Image(systemName: symbol).font(.system(size: 13))
-                if selected { Text(title).font(.system(size: 12, weight: .medium)) }
+                if selected { Text(title).font(.system(size: 12, weight: .medium)).transition(.opacity) }
             }
             .padding(.horizontal, selected ? 10 : 7)
-            .frame(height: 26)
+            .frame(height: TileHeader.itemHeight)
             .foregroundStyle(selected ? Color.primary : Color.secondary)
-            .background(Capsule(style: .continuous).fill(Color.primary.opacity(selected ? 0.08 : (hovering ? 0.05 : 0))))
+            .background {
+                if selected {
+                    Capsule(style: .continuous).fill(Color.primary.opacity(0.08))
+                        .matchedGeometryEffect(id: "selected", in: namespace)
+                } else {
+                    Capsule(style: .continuous).fill(Color.primary.opacity(hovering ? 0.05 : 0))
+                }
+            }
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -586,6 +632,5 @@ private struct ViewTab: View {
         .help(title)
         .accessibilityLabel(Text(title))
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-        .animation(.easeOut(duration: 0.12), value: selected)
     }
 }

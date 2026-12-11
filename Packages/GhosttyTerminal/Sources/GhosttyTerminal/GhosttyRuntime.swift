@@ -18,6 +18,8 @@ public final class GhosttyRuntime {
 
     private(set) var app: ghostty_app_t?
     private var configs: [String: ghostty_config_t] = [:]
+    /// The config the app holds now: a new surface starts from it before its own theme is applied.
+    private var appConfig: ghostty_config_t?
 
     private init() {
         // 에이전트 셸에서 앱을 다시 띄우면 그 셸의 NO_COLOR=1이 모든 터미널로 샌다(Codex가 색을 끈다).
@@ -54,6 +56,16 @@ public final class GhosttyRuntime {
             }
         )
         app = ghostty_app_new(&runtime, config)
+        appConfig = config
+    }
+
+    /// Nib: a new surface is created with the app's config and only then given its theme. Its renderer could draw the
+    /// first frame in between, with the fallback colours and font: an occasional flash when a terminal tab opened (12-10).
+    /// The app takes the theme first; only when it changed, as it also passes it on to the surfaces already open.
+    func prepareApp(for theme: GhosttyTheme) {
+        guard let app, let config = config(for: theme), config != appConfig else { return }
+        ghostty_app_update_config(app, config)
+        appConfig = config
     }
 
     /// libghostty를 쓸 수 있는가(초기화나 앱 생성이 실패하면 false).

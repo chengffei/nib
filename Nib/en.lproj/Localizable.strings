@@ -1,2 +1,17 @@
 /* 英文就是代码里的原文，这个文件留空，只为声明支持英文。 */
 "Terminal Layout" = "Terminal Layout";
+"Copy Claude Code’s Last Answer" = "Copy Claude Code’s Last Answer";
+"Nib Help" = "Nib Help";
+"Report an Issue…" = "Report an Issue…";
+"Open a file from the workspace" = "Open a file from the workspace";
+"New Terminal" = "New Terminal";
+"New Document" = "New Document";
+"Usage" = "Usage";
+"5-hour limit" = "5-hour limit";
+"Weekly limit" = "Weekly limit";
+"Context" = "Context";
+"Resets %@" = "Resets %@";
+"Claude Code already runs a status line (%@). Nib leaves it as it is." = "Claude Code already runs a status line (%@). Nib leaves it as it is.";
+"Usage shows your 5-hour and weekly limits and each tab’s context beside the inbox bell. It sets Nib as Claude Code’s status line, which Claude Code runs on this Mac after each answer, using no tokens; the line stays empty, and outside Nib it does nothing. An existing status line is never replaced." = "Usage shows your 5-hour and weekly limits and each tab’s context beside the inbox bell. It sets Nib as Claude Code’s status line, which Claude Code runs on this Mac after each answer, using no tokens; the line stays empty, and outside Nib it does nothing. An existing status line is never replaced.";
+"%@: %lld%% used" = "%@: %lld%% used";
+"%lld-hour limit" = "%lld-hour limit";

@@ -11,7 +11,9 @@
 "Weekly limit" = "Weekly limit";
 "Context" = "Context";
 "Resets %@" = "Resets %@";
+"Resets in %@" = "Resets in %@";
 "Claude Code already runs a status line (%@). Nib leaves it as it is." = "Claude Code already runs a status line (%@). Nib leaves it as it is.";
 "Usage shows your 5-hour and weekly limits and each tab’s context beside the inbox bell. It sets Nib as Claude Code’s status line, which Claude Code runs on this Mac after each answer, using no tokens; the line stays empty, and outside Nib it does nothing. An existing status line is never replaced." = "Usage shows your 5-hour and weekly limits and each tab’s context beside the inbox bell. It sets Nib as Claude Code’s status line, which Claude Code runs on this Mac after each answer, using no tokens; the line stays empty, and outside Nib it does nothing. An existing status line is never replaced.";
 "%@: %lld%% used" = "%@: %lld%% used";
 "%lld-hour limit" = "%lld-hour limit";
+"Yesterday %@" = "Yesterday %@";

@@ -61,8 +61,6 @@
  "Rich text from browsers, Google Docs and Feishu becomes clean Markdown.": "El texto enriquecido de navegadores, Google Docs y Feishu se convierte en Markdown limpio.",
  "Tables, tasks and diagrams": "Tablas, tareas y diagramas",
  "GitHub Flavored Markdown tables, task lists and code blocks, with Mermaid diagrams rendered.": "Tablas, listas de tareas y bloques de código de GitHub Flavored Markdown, con diagramas Mermaid renderizados.",
- "Outline, focus, typewriter": "Esquema, concentración, máquina de escribir",
- "<kbd>⇧⌘L</kbd> shows the outline. <kbd>F8</kbd> dims everything but the current paragraph. <kbd>F9</kbd> keeps the line you’re typing in the middle.": "<kbd>⇧⌘L</kbd> muestra el esquema. <kbd>F8</kbd> atenúa todo salvo el párrafo actual. <kbd>F9</kbd> mantiene en el centro la línea que estás escribiendo.",
  "Source mode with colours": "Modo código fuente con colores",
  "<kbd>⌘/</kbd> shows the source. Headings, quotes, links, emphasis and code each have their own colour; turn on line numbers if you like.": "<kbd>⌘/</kbd> muestra el código fuente. Títulos, citas, enlaces, énfasis y código tienen cada uno su color; activa los números de línea si quieres.",
  "Export": "Exportar",
@@ -128,7 +126,6 @@
  "Find in document": "Buscar en el documento",
  "Sidebar": "Barra lateral",
  "Outline": "Esquema",
- "Focus / typewriter": "Concentración / máquina de escribir",
  "Switch tabs": "Cambiar de pestaña",
  "Reopen closed tab": "Reabrir pestaña cerrada",
  "Text size": "Tamaño del texto",
@@ -158,5 +155,6 @@
  "Nib puts formatted Markdown and your AI tools in one window, whether it’s Claude Code or Codex. Designed for product managers.": "Nib reúne Markdown con formato y tus herramientas de IA en una sola ventana, ya sea Claude Code o Codex. Diseñado para product managers.",
  "No more switching.": "Se acabó ir de un lado a otro.",
  "Editor, terminal, Finder. Now it’s one window: read what AI wrote, fix a line, and tell it what’s next.": "Editor, terminal, Finder. Ahora basta con una ventana: lee lo que escribió la IA, corrige una línea y dile cómo seguir.",
- "<b>It doesn’t edit code.</b> For code, just ask AI.": "<b>No edita código.</b> Para el código, pregúntale a la IA."
+ "<b>It doesn’t edit code.</b> For code, just ask AI.": "<b>No edita código.</b> Para el código, pregúntale a la IA.",
+ "<kbd>⇧⌘L</kbd> shows the outline.": "<kbd>⇧⌘L</kbd> muestra el esquema."
 }

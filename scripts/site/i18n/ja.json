@@ -61,8 +61,6 @@
  "Rich text from browsers, Google Docs and Feishu becomes clean Markdown.": "ブラウザ、Google ドキュメント、Lark のリッチテキストを、きれいな Markdown に変換します。",
  "Tables, tasks and diagrams": "表、タスク、図",
  "GitHub Flavored Markdown tables, task lists and code blocks, with Mermaid diagrams rendered.": "GitHub Flavored Markdown の表、タスクリスト、コードブロックに対応。Mermaid 図も描画します。",
- "Outline, focus, typewriter": "アウトライン、フォーカス、タイプライター",
- "<kbd>⇧⌘L</kbd> shows the outline. <kbd>F8</kbd> dims everything but the current paragraph. <kbd>F9</kbd> keeps the line you’re typing in the middle.": "<kbd>⇧⌘L</kbd> でアウトライン。<kbd>F8</kbd> で今の段落以外を暗く、<kbd>F9</kbd> で入力中の行を画面の中央に保ちます。",
  "Source mode with colours": "色付きのソースモード",
  "<kbd>⌘/</kbd> shows the source. Headings, quotes, links, emphasis and code each have their own colour; turn on line numbers if you like.": "<kbd>⌘/</kbd> でソースを表示。見出し、引用、リンク、強調、コードはそれぞれ色分けされ、行番号も表示できます。",
  "Export": "書き出し",
@@ -128,7 +126,6 @@
  "Find in document": "書類内を検索",
  "Sidebar": "サイドバー",
  "Outline": "アウトライン",
- "Focus / typewriter": "フォーカス / タイプライター",
  "Switch tabs": "タブを切り替え",
  "Reopen closed tab": "閉じたタブを再度開く",
  "Text size": "文字サイズ",
@@ -158,5 +155,6 @@
  "Nib puts formatted Markdown and your AI tools in one window, whether it’s Claude Code or Codex. Designed for product managers.": "Nib は、整形された Markdown と AI ツールをひとつのウインドウに。Claude Code でも Codex でも使えます。プロダクトマネージャーのためにデザインされました。",
  "No more switching.": "もう、行ったり来たりしない。",
  "Editor, terminal, Finder. Now it’s one window: read what AI wrote, fix a line, and tell it what’s next.": "エディタ、ターミナル、Finder。これまでは行き来が必要でした。これからはひとつのウインドウで。AI が書いたドキュメントを読み、1 行直して、続きを書かせる。",
- "<b>It doesn’t edit code.</b> For code, just ask AI.": "<b>コードは編集しません。</b>コードのことは、AI に聞いてください。"
+ "<b>It doesn’t edit code.</b> For code, just ask AI.": "<b>コードは編集しません。</b>コードのことは、AI に聞いてください。",
+ "<kbd>⇧⌘L</kbd> shows the outline.": "<kbd>⇧⌘L</kbd> でアウトラインを表示します。"
 }

@@ -78,11 +78,8 @@ final class AppSettings: ObservableObject {
     }
     /// Which item the title-bar word-count button shows: "words", "chars", "lines", "minutes".
     @Published var wordCountUnit: String { didSet { UserDefaults.standard.set(wordCountUnit, forKey: "wordCountUnit") } }
-    /// Focus mode (F8): dim everything outside the block holding the cursor. Typewriter mode (F9): keep the cursor line in the middle of the screen. Both are pushed to the web page.
     /// Paragraph spacing: height of the blank space between blocks, as a multiple of line height (default 0.75, tighter like Bear).
     @Published var paragraphSpacing: Double { didSet { changed("paragraphSpacing", paragraphSpacing) } }
-    @Published var focusMode: Bool { didSet { changed("focusMode", focusMode) } }
-    @Published var typewriterMode: Bool { didSet { changed("typewriterMode", typewriterMode) } }
     /// Line numbers in the left margin, in source mode only (pushed to the web page).
     @Published var lineNumbers: Bool { didSet { changed("lineNumbers", lineNumbers) } }
     /// Terminal drawer: which side of the window it sits on, its height at the bottom and its width at the sides.
@@ -170,8 +167,6 @@ final class AppSettings: ObservableObject {
         language = store.string(forKey: "language") ?? Self.systemLanguage
         alwaysShowTools = store.bool(forKey: "alwaysShowTools")
         paragraphSpacing = store.object(forKey: "paragraphSpacing") as? Double ?? 0.75
-        focusMode = store.bool(forKey: "focusMode")
-        typewriterMode = store.bool(forKey: "typewriterMode")
         lineNumbers = store.bool(forKey: "lineNumbers")
         // Pinned unless turned off: the workspace is where documents and terminals start from.
         showSidebar = store.object(forKey: "showSidebar") as? Bool ?? true
@@ -252,8 +247,6 @@ final class AppSettings: ObservableObject {
             "defaultMode": openMode,
             "lang": Self.currentLanguage,
             "paragraphSpacing": paragraphSpacing,
-            "focusMode": focusMode,
-            "typewriterMode": typewriterMode,
             "lineNumbers": lineNumbers,
         ]
     }

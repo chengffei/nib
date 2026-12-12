@@ -42,8 +42,6 @@ final class ShortcutStore: ObservableObject {
             Action(title: "Source Mode", defaultShortcut: Shortcut("@/")),
             Action(title: "Show Outline", defaultShortcut: Shortcut("$@l")),
             Action(title: "Show Sidebar", defaultShortcut: Shortcut("^@s")),
-            Action(title: "Focus Mode", defaultShortcut: Shortcut("\u{F70B}")),
-            Action(title: "Typewriter Mode", defaultShortcut: Shortcut("\u{F70C}")),
             Action(title: "Zoom In", defaultShortcut: Shortcut("@=")),
             Action(title: "Zoom Out", defaultShortcut: Shortcut("@-")),
             Action(title: "Actual Size", defaultShortcut: Shortcut("@0")),

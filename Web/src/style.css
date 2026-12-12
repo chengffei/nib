@@ -227,10 +227,3 @@ img:not(.nib-img-pending) { transition: opacity 0.15s ease-out; }
 ::highlight(nib-find) { background-color: rgba(255, 204, 0, 0.4); color: inherit; }
 ::highlight(nib-find-current) { background-color: rgba(255, 170, 0, 0.9); color: #000; }
 
-/* Focus mode: everything except the block under the cursor is dimmed (focusModes.js). Has no effect in read mode. */
-body.nib-focus:not([data-mode="read"]) .cm-content > .cm-line,
-body.nib-focus:not([data-mode="read"]) .cm-content > .nib-table-wrap { opacity: 0.3; transition: opacity 0.2s ease; }
-body.nib-focus:not([data-mode="read"]) .cm-content > .cm-line.nib-focus-on { opacity: 1; }
-/* Typewriter mode: half a screen of bottom padding so the last lines can also rest in the middle. */
-body.nib-typewriter .cm-content { padding-bottom: 50vh; }
-@media (prefers-reduced-motion: reduce) { body.nib-focus .cm-content > * { transition: none !important; } }

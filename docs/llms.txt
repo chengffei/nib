@@ -13,7 +13,7 @@
 - Hooks: status and session restore use Claude Code hooks, added to ~/.claude/settings.json only when the user clicks Connect in Settings › Terminal; they do nothing outside Nib's terminals
 - Workspace: a sidebar pinned as a tile or sliding out from the edge (⌃⌘S); Files view with git dots (orange modified, green new); Commits view with a commit graph, opened commits, their files and diffs
 - Search: ⇧⌘O quick open by file name (pinyin included); ⇧⌘F full-text search across the workspace's Markdown files with jump to line
-- Writing: paste screenshots into name.assets/ with relative links; rich-text paste from web pages, Google Docs and Feishu becomes Markdown; GitHub Flavored Markdown (tables, task lists); outline (⇧⌘L), focus mode (F8), typewriter mode (F9)
+- Writing: paste screenshots into name.assets/ with relative links; rich-text paste from web pages, Google Docs and Feishu becomes Markdown; GitHub Flavored Markdown (tables, task lists); outline (⇧⌘L)
 - Export: print, PDF, single-file HTML with images embedded
 - Appearance: light or dark for the whole window (document, sidebar, terminal); document text font, size and paragraph spacing; a separate terminal font and size; customizable shortcuts
 - Interface languages: English, Simplified Chinese, Traditional Chinese, Japanese, Korean, French, German, Spanish

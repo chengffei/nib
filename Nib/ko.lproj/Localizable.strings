@@ -93,8 +93,6 @@
 "Done Editing" = "편집 완료";
 
 /* 专注、打字机、侧栏 */
-"Focus Mode" = "집중 모드";
-"Typewriter Mode" = "타자기 모드";
 "Show Sidebar" = "사이드바 보기";
 "Untitled" = "제목 없음";
 "untitled folder" = "무제 폴더";
@@ -235,6 +233,7 @@
 "Weekly limit" = "주간 한도";
 "Context" = "컨텍스트";
 "Resets %@" = "%@에 재설정";
+"Resets in %@" = "%@ 후 재설정";
 "Couldn’t refresh the usage" = "사용량을 새로 고칠 수 없습니다";
 "Claude Code already runs a status line (%@). Nib leaves it as it is." = "Claude Code가 이미 상태 표시줄을 사용 중입니다(%@). Nib은 그대로 둡니다.";
 "Usage shows your 5-hour and weekly limits and each tab’s context beside the inbox bell. It sets Nib as Claude Code’s status line, which Claude Code runs on this Mac after each answer, using no tokens; the line stays empty, and outside Nib it does nothing. An existing status line is never replaced." = "사용량은 5시간·주간 한도와 각 탭의 컨텍스트를 받은 편지함 벨 옆에 보여 줍니다. Nib을 Claude Code의 상태 표시줄로 설정하며, Claude Code가 이 Mac에서 답변할 때마다 실행합니다. 토큰은 쓰지 않습니다. 줄은 비어 있고 Nib 밖에서는 아무것도 하지 않습니다. 기존 상태 표시줄은 바꾸지 않습니다.";
@@ -246,3 +245,4 @@
 "Reopen terminal tabs when Nib starts" = "시작할 때 터미널 탭 복원";
 "Claude Code and Codex sessions that were running in them resume too." = "실행 중이던 Claude Code와 Codex 세션도 함께 재개됩니다.";
 "Connected, the inbox and tabs follow Codex the same way, its limits and context show beside the inbox bell, and its sessions resume after Nib restarts. Connecting adds hooks to ~/.codex/hooks.json and turns hooks on in ~/.codex/config.toml (backups are kept next to them); the next time Codex starts it asks you to trust them." = "연결하면 받은 편지함과 탭이 Codex도 같은 방식으로 따라가고, 한도와 컨텍스트가 받은 편지함 벨 옆에 표시되며, Nib을 다시 시작하면 세션이 재개됩니다. 연결하면 ~/.codex/hooks.json에 훅을 추가하고 ~/.codex/config.toml에서 훅을 켭니다(옆에 백업이 남습니다). 다음에 Codex를 시작하면 훅을 신뢰할지 묻습니다.";
+"Yesterday %@" = "어제 %@";

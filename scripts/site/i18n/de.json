@@ -61,8 +61,6 @@
  "Rich text from browsers, Google Docs and Feishu becomes clean Markdown.": "Formatierter Text aus Browsern, Google Docs und Feishu wird zu sauberem Markdown.",
  "Tables, tasks and diagrams": "Tabellen, Aufgaben und Diagramme",
  "GitHub Flavored Markdown tables, task lists and code blocks, with Mermaid diagrams rendered.": "Tabellen, Aufgabenlisten und Codeblöcke nach GitHub Flavored Markdown, dazu gerenderte Mermaid-Diagramme.",
- "Outline, focus, typewriter": "Gliederung, Fokus, Schreibmaschine",
- "<kbd>⇧⌘L</kbd> shows the outline. <kbd>F8</kbd> dims everything but the current paragraph. <kbd>F9</kbd> keeps the line you’re typing in the middle.": "<kbd>⇧⌘L</kbd> zeigt die Gliederung. <kbd>F8</kbd> blendet alles außer dem aktuellen Absatz ab. <kbd>F9</kbd> hält die Zeile, in der du tippst, in der Mitte.",
  "Source mode with colours": "Quelltextmodus mit Farben",
  "<kbd>⌘/</kbd> shows the source. Headings, quotes, links, emphasis and code each have their own colour; turn on line numbers if you like.": "<kbd>⌘/</kbd> zeigt den Quelltext. Überschriften, Zitate, Links, Hervorhebungen und Code haben je eine eigene Farbe; Zeilennummern kannst du einschalten.",
  "Export": "Export",
@@ -128,7 +126,6 @@
  "Find in document": "Im Dokument suchen",
  "Sidebar": "Seitenleiste",
  "Outline": "Gliederung",
- "Focus / typewriter": "Fokus / Schreibmaschine",
  "Switch tabs": "Tab wechseln",
  "Reopen closed tab": "Geschlossenen Tab wieder öffnen",
  "Text size": "Textgröße",
@@ -158,5 +155,6 @@
  "Nib puts formatted Markdown and your AI tools in one window, whether it’s Claude Code or Codex. Designed for product managers.": "Nib bringt formatiertes Markdown und deine KI-Tools in ein Fenster, egal ob Claude Code oder Codex. Entwickelt für Produktmanager.",
  "No more switching.": "Schluss mit dem Hin und Her.",
  "Editor, terminal, Finder. Now it’s one window: read what AI wrote, fix a line, and tell it what’s next.": "Editor, Terminal, Finder. Jetzt reicht ein Fenster: Lies, was die KI geschrieben hat, korrigiere eine Zeile und sag ihr, wie es weitergeht.",
- "<b>It doesn’t edit code.</b> For code, just ask AI.": "<b>Keine Code-Bearbeitung.</b> Für Code frag einfach die KI."
+ "<b>It doesn’t edit code.</b> For code, just ask AI.": "<b>Keine Code-Bearbeitung.</b> Für Code frag einfach die KI.",
+ "<kbd>⇧⌘L</kbd> shows the outline.": "<kbd>⇧⌘L</kbd> zeigt die Gliederung."
 }

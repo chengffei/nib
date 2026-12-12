@@ -65,7 +65,7 @@ Status and session restore use Claude Code hooks, which Nib adds to `~/.claude/s
 
 - **Paste a screenshot.** It's saved next to the document in `name.assets/` and linked with a relative path.
 - **Paste from the web.** Rich text from browsers, Google Docs and Feishu becomes clean Markdown.
-- **Tables, task lists, outline.** GitHub Flavored Markdown. `⇧⌘L` shows the outline, `F8` dims everything but the current paragraph, `F9` keeps the line you're typing in the middle.
+- **Tables, task lists, outline.** GitHub Flavored Markdown. `⇧⌘L` shows the outline.
 - **Source mode with colours.** Headings, quotes, links, emphasis and code each have their own colour; turn on line numbers if you like.
 - **Export.** Print, or export a PDF or a single-file HTML with images embedded.
 
@@ -118,7 +118,6 @@ Requires macOS 15 or later on Apple silicon.
 | Find in document | `⌘F` |
 | Sidebar | `⌃⌘S` |
 | Outline | `⇧⌘L` |
-| Focus / typewriter | `F8` / `F9` |
 | Switch tabs | `⌘1`–`⌘9`, `⇧⌘[` `⇧⌘]` |
 | Reopen closed tab | `⇧⌘T` |
 | Text size | `⌘=` `⌘-` `⌘0` |

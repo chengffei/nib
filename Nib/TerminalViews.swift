@@ -555,6 +555,9 @@ private struct UsageCard: View {
                 Text(verbatim: Agents.adapter(kind).name).font(.system(size: 13, weight: .semibold))
                 Spacer()
                 refreshButton
+                    .frame(width: 36, height: 28)
+                    .contentShape(Rectangle())
+                    .onHover { hovering = $0 }
             }
             .frame(height: 16)
             ForEach(Array(limits.enumerated()), id: \.offset) { _, limit in limitRow(limit) }
@@ -570,10 +573,10 @@ private struct UsageCard: View {
         }
         .padding(14)
         .frame(width: 260)
-        .onHover { hovering = $0 }
     }
 
-    /// Shown while the pointer is over the card (as Otty does), while refreshing, and after a refresh failed (12-11).
+    /// Shown while the pointer is near the button (12-12: over the whole card it drew the eye away from the numbers),
+    /// while refreshing, and after a refresh failed (12-11).
     @ViewBuilder private var refreshButton: some View {
         if Agents.adapter(kind).usageCommand != nil {
             let failed = usage.refreshFailed.contains(kind)
@@ -604,10 +607,25 @@ private struct UsageCard: View {
                 .progressViewStyle(.linear)
                 .tint(UsageButton.color(limit.usedPercent))
             if let resets = limit.resetsAt {
-                Text(String(format: String(localized: "Resets %@"), resets.formatted(date: .abbreviated, time: .shortened)))
+                Text(Self.resetText(resets))
                     .font(.system(size: 11)).foregroundStyle(.tertiary)
             }
         }
+    }
+
+    /// Within a day, how long until the reset ("in 2 hr 37 min"); later, the day and time without the year (12-12: a
+    /// full date with the year was slow to read for a 5-hour limit).
+    static func resetText(_ resets: Date, now: Date = Date()) -> String {
+        let interval = resets.timeIntervalSince(now)
+        if interval < 24 * 3600 {
+            let formatter = DateComponentsFormatter()
+            formatter.allowedUnits = interval < 3600 ? [.minute] : [.hour, .minute]
+            formatter.unitsStyle = .short
+            let text = formatter.string(from: max(60, interval)) ?? ""
+            return String(format: String(localized: "Resets in %@"), text)
+        }
+        let day = resets.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().hour().minute())
+        return String(format: String(localized: "Resets %@"), day)
     }
 
     private func contextText(_ usage: AgentUsage) -> String {

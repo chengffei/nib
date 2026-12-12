@@ -93,8 +93,6 @@
 "Done Editing" = "Terminer l’édition";
 
 /* 专注、打字机、侧栏 */
-"Focus Mode" = "Mode concentration";
-"Typewriter Mode" = "Mode machine à écrire";
 "Show Sidebar" = "Afficher la barre latérale";
 "Untitled" = "Sans titre";
 "untitled folder" = "nouveau dossier";
@@ -235,6 +233,7 @@
 "Weekly limit" = "Limite hebdomadaire";
 "Context" = "Contexte";
 "Resets %@" = "Réinitialisation le %@";
+"Resets in %@" = "Réinitialisation dans %@";
 "Couldn’t refresh the usage" = "Impossible d’actualiser l’utilisation";
 "Claude Code already runs a status line (%@). Nib leaves it as it is." = "Claude Code utilise déjà une ligne d’état (%@). Nib n’y touche pas.";
 "Usage shows your 5-hour and weekly limits and each tab’s context beside the inbox bell. It sets Nib as Claude Code’s status line, which Claude Code runs on this Mac after each answer, using no tokens; the line stays empty, and outside Nib it does nothing. An existing status line is never replaced." = "L’utilisation affiche vos limites de 5 heures et hebdomadaire et le contexte de chaque onglet à côté de la cloche. Nib est défini comme ligne d’état de Claude Code, que Claude Code exécute sur ce Mac après chaque réponse, sans consommer de jetons ; la ligne reste vide et hors de Nib rien ne se passe. Une ligne d’état existante n’est jamais remplacée.";
@@ -246,3 +245,4 @@
 "Reopen terminal tabs when Nib starts" = "Rouvrir les onglets de terminal au démarrage";
 "Claude Code and Codex sessions that were running in them resume too." = "Les sessions Claude Code et Codex qui y tournaient reprennent aussi.";
 "Connected, the inbox and tabs follow Codex the same way, its limits and context show beside the inbox bell, and its sessions resume after Nib restarts. Connecting adds hooks to ~/.codex/hooks.json and turns hooks on in ~/.codex/config.toml (backups are kept next to them); the next time Codex starts it asks you to trust them." = "Une fois connecté, la boîte de réception et les onglets suivent aussi Codex, ses limites et son contexte s’affichent à côté de la cloche, et ses sessions reprennent après le redémarrage de Nib. La connexion ajoute des hooks à ~/.codex/hooks.json et les active dans ~/.codex/config.toml (des sauvegardes sont conservées à côté) ; au prochain lancement, Codex vous demande de leur faire confiance.";
+"Yesterday %@" = "Hier %@";

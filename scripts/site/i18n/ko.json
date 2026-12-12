@@ -61,8 +61,6 @@
  "Rich text from browsers, Google Docs and Feishu becomes clean Markdown.": "브라우저, Google Docs, Feishu의 서식 있는 텍스트가 깔끔한 마크다운이 됩니다.",
  "Tables, tasks and diagrams": "표, 할 일, 다이어그램",
  "GitHub Flavored Markdown tables, task lists and code blocks, with Mermaid diagrams rendered.": "GitHub Flavored Markdown의 표, 작업 목록, 코드 블록, 그리고 렌더링되는 Mermaid 다이어그램.",
- "Outline, focus, typewriter": "개요, 집중, 타자기",
- "<kbd>⇧⌘L</kbd> shows the outline. <kbd>F8</kbd> dims everything but the current paragraph. <kbd>F9</kbd> keeps the line you’re typing in the middle.": "<kbd>⇧⌘L</kbd>은 개요를 보여 줍니다. <kbd>F8</kbd>은 현재 문단만 남기고 흐리게 합니다. <kbd>F9</kbd>는 입력 중인 줄을 가운데에 둡니다.",
  "Source mode with colours": "색이 있는 소스 모드",
  "<kbd>⌘/</kbd> shows the source. Headings, quotes, links, emphasis and code each have their own colour; turn on line numbers if you like.": "<kbd>⌘/</kbd>로 소스를 봅니다. 제목, 인용, 링크, 강조, 코드마다 색이 다르고, 원하면 줄 번호도 켤 수 있습니다.",
  "Export": "내보내기",
@@ -128,7 +126,6 @@
  "Find in document": "문서에서 찾기",
  "Sidebar": "사이드바",
  "Outline": "개요",
- "Focus / typewriter": "집중 / 타자기",
  "Switch tabs": "탭 전환",
  "Reopen closed tab": "닫은 탭 다시 열기",
  "Text size": "글자 크기",
@@ -158,5 +155,6 @@
  "Nib puts formatted Markdown and your AI tools in one window, whether it’s Claude Code or Codex. Designed for product managers.": "Nib은 서식이 적용된 Markdown과 AI 도구를 하나의 창에 담았습니다. Claude Code든 Codex든 모두 사용할 수 있습니다. 프로덕트 매니저를 위해 디자인했습니다.",
  "No more switching.": "이제 이리저리 오갈 필요 없습니다.",
  "Editor, terminal, Finder. Now it’s one window: read what AI wrote, fix a line, and tell it what’s next.": "편집기, 터미널, Finder. 이제는 창 하나면 충분합니다. AI가 쓴 문서를 읽고, 한 줄 고치고, 이어서 쓰게 하세요.",
- "<b>It doesn’t edit code.</b> For code, just ask AI.": "<b>코드는 편집하지 않습니다.</b> 코드는 AI에게 물어보세요."
+ "<b>It doesn’t edit code.</b> For code, just ask AI.": "<b>코드는 편집하지 않습니다.</b> 코드는 AI에게 물어보세요.",
+ "<kbd>⇧⌘L</kbd> shows the outline.": "<kbd>⇧⌘L</kbd>로 개요를 표시합니다."
 }

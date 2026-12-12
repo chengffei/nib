@@ -61,8 +61,6 @@
  "Rich text from browsers, Google Docs and Feishu becomes clean Markdown.": "瀏覽器、Google 文件、飛書的格式化文字，會轉成乾淨的 Markdown。",
  "Tables, tasks and diagrams": "表格、待辦和圖表",
  "GitHub Flavored Markdown tables, task lists and code blocks, with Mermaid diagrams rendered.": "支援 GitHub Flavored Markdown 的表格、任務清單和程式碼區塊，Mermaid 圖表直接繪製。",
- "Outline, focus, typewriter": "大綱、專注、打字機",
- "<kbd>⇧⌘L</kbd> shows the outline. <kbd>F8</kbd> dims everything but the current paragraph. <kbd>F9</kbd> keeps the line you’re typing in the middle.": "<kbd>⇧⌘L</kbd> 顯示大綱，<kbd>F8</kbd> 只亮目前段落，<kbd>F9</kbd> 讓正在輸入的那一行保持在畫面中間。",
  "Source mode with colours": "有顏色的原始碼模式",
  "<kbd>⌘/</kbd> shows the source. Headings, quotes, links, emphasis and code each have their own colour; turn on line numbers if you like.": "<kbd>⌘/</kbd> 切換到原始碼。標題、引言、連結、強調和程式碼各有顏色，也可以打開行號。",
  "Export": "輸出",
@@ -128,7 +126,6 @@
  "Find in document": "在文件中尋找",
  "Sidebar": "側邊欄",
  "Outline": "大綱",
- "Focus / typewriter": "專注 / 打字機",
  "Switch tabs": "切換標籤頁",
  "Reopen closed tab": "重新打開已關閉的標籤頁",
  "Text size": "文字大小",
@@ -158,5 +155,6 @@
  "Nib puts formatted Markdown and your AI tools in one window, whether it’s Claude Code or Codex. Designed for product managers.": "Nib 把排好版的 Markdown 和你的 AI 工具放進同一個視窗，Claude Code、Codex 都行，專為產品經理設計。",
  "No more switching.": "不用再切來切去。",
  "Editor, terminal, Finder. Now it’s one window: read what AI wrote, fix a line, and tell it what’s next.": "以前要在編輯器、終端機和 Finder 之間來回切換。現在一個視窗就夠了：讀 AI 寫的文件，順手改一行，再讓它接著寫。",
- "<b>It doesn’t edit code.</b> For code, just ask AI.": "<b>不編輯程式碼。</b>想看程式碼，問 AI 就好。"
+ "<b>It doesn’t edit code.</b> For code, just ask AI.": "<b>不編輯程式碼。</b>想看程式碼，問 AI 就好。",
+ "<kbd>⇧⌘L</kbd> shows the outline.": "<kbd>⇧⌘L</kbd> 顯示大綱。"
 }

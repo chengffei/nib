@@ -217,9 +217,6 @@ struct EditorCommands: Commands {
             modeItem("Editing", .edit, icon: "square.and.pencil") { controller?.run("nib.toggleEdit()") }
             modeItem("Source Mode", .source, icon: "chevron.left.forwardslash.chevron.right") { controller?.run("nib.toggleSource()") }
             Divider()
-            settingToggle("Focus Mode", icon: "scope", isOn: $settings.focusMode)
-            settingToggle("Typewriter Mode", icon: "character.cursor.ibeam", isOn: $settings.typewriterMode)
-            Divider()
             settingToggle("Show Sidebar", icon: "sidebar.left", isOn: Binding(
                 get: { controller?.sidebarVisible ?? settings.showSidebar },
                 set: { on in
@@ -332,7 +329,7 @@ struct EditorCommands: Commands {
         .disabled(controller == nil)
     }
 
-    /// Switches stored in settings (focus, typewriter, sidebar); all windows change together.
+    /// Switches stored in settings (the sidebar); all windows change together.
     private func settingToggle(_ title: String, icon: String, isOn: Binding<Bool>) -> some View {
         Toggle(isOn: isOn) { Label(LocalizedStringKey(title), systemImage: icon) }
             .keyboardShortcut(shortcuts.shortcut(title))
@@ -392,10 +389,16 @@ extension DocumentView {
         .animation(.easeOut(duration: 0.18), value: peeking)
     }
 
+    /// Slides out after the pointer rests 0.25 s at the edge (12-12: at once, resizing the window or reaching for the
+    /// scroll bar or another app brought it out), and away 0.16 s after it leaves.
     func peek(_ inside: Bool) {
         peekClose?.cancel()
+        peekOpen?.cancel()
         if inside {
-            peeking = true
+            guard !peeking else { return }
+            let open = DispatchWorkItem { peeking = true }
+            peekOpen = open
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: open)
             return
         }
         let close = DispatchWorkItem { peeking = false }
@@ -415,6 +418,7 @@ struct DocumentView: View {
 
     @State private var peeking = false
     @State private var peekClose: DispatchWorkItem?
+    @State private var peekOpen: DispatchWorkItem?
 
     @State private var window: NSWindow?
 

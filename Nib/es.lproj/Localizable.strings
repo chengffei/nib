@@ -93,8 +93,6 @@
 "Done Editing" = "Terminar edición";
 
 /* 专注、打字机、侧栏 */
-"Focus Mode" = "Modo concentración";
-"Typewriter Mode" = "Modo máquina de escribir";
 "Show Sidebar" = "Mostrar barra lateral";
 "Untitled" = "Sin título";
 "untitled folder" = "carpeta sin título";
@@ -235,6 +233,7 @@
 "Weekly limit" = "Límite semanal";
 "Context" = "Contexto";
 "Resets %@" = "Se restablece el %@";
+"Resets in %@" = "Se restablece en %@";
 "Couldn’t refresh the usage" = "No se pudo actualizar el uso";
 "Claude Code already runs a status line (%@). Nib leaves it as it is." = "Claude Code ya usa una línea de estado (%@). Nib no la toca.";
 "Usage shows your 5-hour and weekly limits and each tab’s context beside the inbox bell. It sets Nib as Claude Code’s status line, which Claude Code runs on this Mac after each answer, using no tokens; the line stays empty, and outside Nib it does nothing. An existing status line is never replaced." = "El uso muestra tus límites de 5 horas y semanal y el contexto de cada pestaña junto a la campana. Configura Nib como la línea de estado de Claude Code, que Claude Code ejecuta en este Mac tras cada respuesta, sin gastar tokens; la línea queda vacía y fuera de Nib no hace nada. Nunca se reemplaza una línea de estado existente.";
@@ -246,3 +245,4 @@
 "Reopen terminal tabs when Nib starts" = "Reabrir las pestañas de terminal al iniciar";
 "Claude Code and Codex sessions that were running in them resume too." = "Las sesiones de Claude Code y Codex que se ejecutaban en ellas también se reanudan.";
 "Connected, the inbox and tabs follow Codex the same way, its limits and context show beside the inbox bell, and its sessions resume after Nib restarts. Connecting adds hooks to ~/.codex/hooks.json and turns hooks on in ~/.codex/config.toml (backups are kept next to them); the next time Codex starts it asks you to trust them." = "Una vez conectado, la bandeja de entrada y las pestañas siguen también a Codex, sus límites y su contexto aparecen junto a la campana, y sus sesiones se reanudan al reiniciar Nib. Conectar añade hooks a ~/.codex/hooks.json y los activa en ~/.codex/config.toml (se guardan copias al lado); la próxima vez que se inicie, Codex te pedirá que confíes en ellos.";
+"Yesterday %@" = "Ayer %@";

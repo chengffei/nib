@@ -138,7 +138,8 @@ private struct CommitRow: View {
             .accessibilityAddTraits(isOpen ? [.isSelected] : [])
     }
 
-    /// Rest 0.45 s on a row to see its card; leaving the row, or opening it, puts the card away.
+    /// Rest 0.8 s on a row to see its card (12-12: at 0.45 s, moving down the list popped one card after another);
+    /// leaving the row, or opening it, puts the card away.
     private func hover(_ inside: Bool) {
         hovering = inside
         pendingCard?.cancel()
@@ -146,7 +147,7 @@ private struct CommitRow: View {
         guard inside, !isOpen else { card = false; return }
         let work = DispatchWorkItem { card = true }
         pendingCard = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: work)
     }
 
     private var row: some View {
@@ -162,11 +163,13 @@ private struct CommitRow: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
                 HStack(spacing: 4) {
-                    Text(verbatim: "\(commit.author) · \(commit.time.formatted(.relative(presentation: .named)))")
-                        .font(.system(size: 10.5))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
+                    // The author gives way before the time (12-12).
+                    HStack(spacing: 0) {
+                        Text(verbatim: commit.author).lineLimit(1).truncationMode(.tail)
+                        Text(verbatim: " · \(GitLog.when(commit.time))").lineLimit(1).fixedSize()
+                    }
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.secondary)
                     // Labels keep their size and the author line gives way: squeezed, a label shrank to an unreadable dot (12-09).
                     // At most two in the row; the rest are in the commit's details.
                     ForEach(Array(GitLog.rowLabels(commit.refs).prefix(2).enumerated()), id: \.offset) { _, ref in
@@ -325,7 +328,7 @@ private struct CommitDetailView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 4) {
                 Text(verbatim: commit.author).fontWeight(.semibold)
-                Text(verbatim: "· \(commit.time.formatted(.relative(presentation: .named)))").foregroundStyle(.secondary)
+                Text(verbatim: "· \(GitLog.when(commit.time))").foregroundStyle(.secondary)
             }
             .help(commit.time.formatted(date: .complete, time: .standard))
             // Trailers such as Co-Authored-By are left out, as in the hover card (12-11).
@@ -501,5 +504,21 @@ private struct DiffPanel: View {
         if line.hasPrefix("+"), !line.hasPrefix("+++") { return Color.green.opacity(0.08) }
         if line.hasPrefix("-"), !line.hasPrefix("---") { return Color.red.opacity(0.08) }
         return .clear
+    }
+}
+
+extension GitLog {
+    /// A commit's time, finer the more recent (12-12: "Yesterday" alone hid which of a day's commits came first):
+    /// minutes ago within the hour, the time today, "Yesterday" and the time, the weekday and time within the week,
+    /// the day this year, and the full date before that.
+    static func when(_ time: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
+        let clock = time.formatted(date: .omitted, time: .shortened)
+        let age = now.timeIntervalSince(time)
+        if age < 3600 && age >= 0 { return time.formatted(.relative(presentation: .named, unitsStyle: .wide)) }
+        if calendar.isDateInToday(time) || age < 0 { return clock }
+        if calendar.isDateInYesterday(time) { return String(format: String(localized: "Yesterday %@"), clock) }
+        if age < 7 * 86400 { return time.formatted(.dateTime.weekday(.abbreviated).hour().minute()) }
+        if calendar.isDate(time, equalTo: now, toGranularity: .year) { return time.formatted(.dateTime.month(.abbreviated).day()) }
+        return time.formatted(.dateTime.year().month(.defaultDigits).day())
     }
 }

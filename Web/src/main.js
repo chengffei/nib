@@ -28,7 +28,6 @@ import { createReadView } from './readView.js'
 import { phrases } from './i18n.js'
 import { createWordCounter } from './wordCount.js'
 import { createOutline } from './outline.js'
-import { focusModes, setFocusModes } from './focusModes.js'
 import { tables } from './table.js'
 import { htmlToMarkdown, inCode } from './htmlPaste.js'
 import { EXPORT_CSS } from './exportStyle.js'
@@ -187,7 +186,6 @@ function applySettings(s) {
   set('--para', s.paragraphSpacing)
   defaultMode = ['edit', 'source'].includes(s.defaultMode) ? s.defaultMode : 'read'
   measureMono()
-  setFocusModes(typeof view !== 'undefined' ? view : null, { focus: s.focusMode, typewriter: s.typewriterMode })
   showLineNumbers = !!s.lineNumbers
   if (typeof view !== 'undefined') view.dispatch({ effects: lineNumbersPart.reconfigure(lineNumbersFor(mode)) })
   if (typeof view !== 'undefined') view.requestMeasure()
@@ -293,7 +291,6 @@ function makeState(doc) {
       previewPart.of(previewFor(mode)),
       readPart.of(readFor(mode)),
       lineNumbersPart.of(lineNumbersFor(mode)),
-      focusModes,
       keymap.of([
         { key: 'Mod-b', run: toggleWrap('**') },
         { key: 'Mod-i', run: toggleWrap('*') },

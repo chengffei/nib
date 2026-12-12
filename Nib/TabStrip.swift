@@ -633,7 +633,7 @@ struct TitlebarTools: View {
         // The bell lives in the terminal's tab bar; here only while this window's terminal is hidden and a tab waits for you,
         // and then the tools stay on screen so the count is seen without hovering.
         let bell = terminals.inboxCount > 0 && !terminals.isOpen(controller.webView?.window)
-        let visible = settings.alwaysShowTools || hover.inside || controller.showOutline || controller.showWordCount || bell
+        let visible = hover.inside || controller.showOutline || controller.showWordCount || bell
         HStack(spacing: 2) {
             if bell { InboxButton() }
             WordCountButton(controller: controller)
@@ -656,7 +656,7 @@ struct SidebarToggle: View {
 
     var body: some View {
         let shown = settings.showSidebar && !controller.sidebarFolded
-        let visible = settings.alwaysShowTools || shown || hover.inside
+        let visible = shown || hover.inside
         TitlebarItem(active: shown, help: "Show Sidebar", action: { controller.toggleSidebar() }) {
             Image(systemName: "sidebar.left")
                 .font(.system(size: 13))

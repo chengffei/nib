@@ -76,7 +76,7 @@ final class AppSettings: ObservableObject {
             Self.applyHistory()
         }
     }
-    /// Which item the title-bar word-count button shows: "words", "chars", "lines", "minutes".
+    /// Which item the title-bar word-count button shows: "words", "chars", "lines".
     @Published var wordCountUnit: String { didSet { UserDefaults.standard.set(wordCountUnit, forKey: "wordCountUnit") } }
     /// Paragraph spacing: height of the blank space between blocks, as a multiple of line height (default 0.75, tighter like Bear).
     @Published var paragraphSpacing: Double { didSet { changed("paragraphSpacing", paragraphSpacing) } }
@@ -98,15 +98,11 @@ final class AppSettings: ObservableObject {
             IDEServer.shared.writeLock()
         }
     }
-    /// Tools on the right of the title bar (word count, mode switch) always visible; when off, they appear only when the mouse moves onto the title bar.
-    @Published var alwaysShowTools: Bool { didSet { UserDefaults.standard.set(alwaysShowTools, forKey: "alwaysShowTools") } }
     /// Reading speed in words per minute (one Chinese character counts as one word), used to compute reading time.
     /// Keep running (out of the Dock) after the last window closes, so the next document opens in about 0.15 s instead of 0.8 s.
     @Published var keepRunning: Bool { didSet { UserDefaults.standard.set(keepRunning, forKey: "keepRunning") } }
     /// Bring back last time's terminal tabs at launch, resuming the Claude Code sessions that ran in them (12-11: can be turned off).
     @Published var restoreTerminals: Bool { didSet { UserDefaults.standard.set(restoreTerminals, forKey: "restoreTerminals") } }
-    @Published var readingSpeed: Int { didSet { UserDefaults.standard.set(readingSpeed, forKey: "readingSpeed") } }
-    static let readingSpeedRange = 100...1000
     /// Whether to restore the windows of the last session (including unsaved "Untitled") when Nib reopens.
     @Published var restoreWindows: Bool {
         didSet {
@@ -165,7 +161,6 @@ final class AppSettings: ObservableObject {
         rememberRecents = store.object(forKey: "rememberRecents") as? Bool ?? true
         restoreWindows = store.bool(forKey: "restoreWindows")
         language = store.string(forKey: "language") ?? Self.systemLanguage
-        alwaysShowTools = store.bool(forKey: "alwaysShowTools")
         paragraphSpacing = store.object(forKey: "paragraphSpacing") as? Double ?? 0.75
         lineNumbers = store.bool(forKey: "lineNumbers")
         // Pinned unless turned off: the workspace is where documents and terminals start from.
@@ -179,7 +174,6 @@ final class AppSettings: ObservableObject {
         let legacyRoot = store.string(forKey: "sidebarRoot") ?? ""
         workspaceFolders = store.stringArray(forKey: "workspaceFolders") ?? (legacyRoot.isEmpty ? [] : [legacyRoot])
         wordCountUnit = store.string(forKey: "wordCountUnit") ?? "words"
-        readingSpeed = store.object(forKey: "readingSpeed") as? Int ?? 300
         keepRunning = store.object(forKey: "keepRunning") == nil ? true : store.bool(forKey: "keepRunning")
         restoreTerminals = store.object(forKey: "restoreTerminals") == nil ? true : store.bool(forKey: "restoreTerminals")
         store.removeObject(forKey: "typoraTheme")
@@ -315,14 +309,6 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Section {
-                Stepper(value: $settings.readingSpeed, in: AppSettings.readingSpeedRange, step: 50) {
-                    LabeledContent("Reading speed") { Text("\(settings.readingSpeed) words/min").monospacedDigit() }
-                }
-            } footer: {
-                Text("Used for the reading time in word count. One Chinese character counts as one word.")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
-            Section {
                 Picker("Language", selection: $settings.language) {
                     Text("Follow System").tag(AppSettings.systemLanguage)
                     Divider()
@@ -370,7 +356,6 @@ struct SettingsView: View {
             }
             Section {
                 Toggle("Show line numbers in source mode", isOn: $settings.lineNumbers)
-                Toggle("Always show word count and modes in title bar", isOn: $settings.alwaysShowTools)
             }
         }
     }

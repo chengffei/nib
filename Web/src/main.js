@@ -389,14 +389,6 @@ const wordCounter = createWordCounter({
     const { state } = view
     return state.selection.ranges.filter((r) => !r.empty).map((r) => state.sliceDoc(r.from, r.to)).join('\n')
   },
-  // Read mode has no caret, so no position is reported there.
-  getExtra: () => {
-    const crlf = lineBreak === '\r\n'
-    if (reader.visible || mode === 'read') return { crlf }
-    const head = view.state.selection.main.head
-    const line = view.state.doc.lineAt(head)
-    return { crlf, line: line.number, column: head - line.from + 1 }
-  },
 })
 // Outline: the heading list and the section currently being read are reported to the shell.
 const outline = createOutline({ post, getView: () => view, reader })

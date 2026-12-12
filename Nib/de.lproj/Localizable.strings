@@ -71,18 +71,12 @@
 "Words" = "Wörter";
 "Characters" = "Zeichen";
 "Lines" = "Zeilen";
-"Reading Time" = "Lesezeit";
 "%lld words" = "%lld Wörter";
 "%lld characters" = "%lld Zeichen";
 "%lld lines" = "%lld Zeilen";
-"%lld min" = "%lld Min.";
 "Selection" = "Auswahl";
 "Document" = "Dokument";
-"Reading speed" = "Lesegeschwindigkeit";
-"%lld words/min" = "%lld Wörter/Min.";
-"Used for the reading time in word count. One Chinese character counts as one word." = "Wird für die Lesezeit verwendet. Ein chinesisches Schriftzeichen zählt als ein Wort.";
 "— Edited" = "– Bearbeitet";
-"Always show word count and modes in title bar" = "Wortanzahl und Modi immer in der Titelleiste zeigen";
 "Show line numbers in source mode" = "Zeilennummern im Quelltextmodus zeigen";
 "Rename…" = "Umbenennen …";
 "“%@” already exists." = "„%@“ ist bereits vorhanden.";
@@ -133,8 +127,6 @@
 "Unsaved Changes" = "Ungesicherte Änderungen";
 "Saved %@" = "Gesichert %@";
 "New" = "Neu";
-"Line %lld, Column %lld" = "Zeile %lld, Spalte %lld";
-"Plain Text" = "Reiner Text";
 
 /* Terminal drawer */
 "Show Terminal" = "Terminal einblenden";

@@ -71,18 +71,12 @@
 "Words" = "詞數";
 "Characters" = "字元數";
 "Lines" = "行數";
-"Reading Time" = "閱讀時間";
 "%lld words" = "%lld 詞";
 "%lld characters" = "%lld 字元";
 "%lld lines" = "%lld 行";
-"%lld min" = "%lld 分鐘";
 "Selection" = "選取範圍";
 "Document" = "全文";
-"Reading speed" = "閱讀速度";
-"%lld words/min" = "每分鐘 %lld 詞";
-"Used for the reading time in word count. One Chinese character counts as one word." = "用於字數統計裡的閱讀時間，一個漢字算一個詞。";
 "— Edited" = "— 已編輯";
-"Always show word count and modes in title bar" = "標題列始終顯示字數和模式切換";
 "Show line numbers in source mode" = "原始碼模式顯示行號";
 "Rename…" = "重新命名…";
 "“%@” already exists." = "已有名為「%@」的檔案。";
@@ -133,8 +127,6 @@
 "Unsaved Changes" = "有未儲存的更改";
 "Saved %@" = "已儲存 %@";
 "New" = "新檔案";
-"Line %lld, Column %lld" = "第 %lld 行，第 %lld 欄";
-"Plain Text" = "純文字";
 
 /* Terminal drawer */
 "Show Terminal" = "顯示終端機";

@@ -71,18 +71,12 @@
 "Words" = "単語";
 "Characters" = "文字";
 "Lines" = "行";
-"Reading Time" = "読了時間";
 "%lld words" = "%lld 語";
 "%lld characters" = "%lld 文字";
 "%lld lines" = "%lld 行";
-"%lld min" = "%lld 分";
 "Selection" = "選択範囲";
 "Document" = "書類全体";
-"Reading speed" = "読む速さ";
-"%lld words/min" = "毎分 %lld 語";
-"Used for the reading time in word count. One Chinese character counts as one word." = "単語数の読了時間の計算に使います。漢字1文字を1語として数えます。";
 "— Edited" = "— 編集済み";
-"Always show word count and modes in title bar" = "タイトルバーに単語数とモードを常に表示";
 "Show line numbers in source mode" = "ソースモードで行番号を表示";
 "Rename…" = "名称変更…";
 "“%@” already exists." = "「%@」はすでに存在します。";
@@ -133,8 +127,6 @@
 "Unsaved Changes" = "保存されていない変更";
 "Saved %@" = "保存済み %@";
 "New" = "新規";
-"Line %lld, Column %lld" = "%lld 行、%lld 列";
-"Plain Text" = "標準テキスト";
 
 /* Terminal drawer */
 "Show Terminal" = "ターミナルを表示";

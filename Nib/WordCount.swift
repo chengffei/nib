@@ -14,23 +14,17 @@ struct TextStats: Equatable {
         lines = body["lines"] as? Int ?? 0
     }
 
-    /// Reading time in minutes, rounded up to one minute at least.
-    func minutes(speed: Int) -> Int {
-        words == 0 ? 0 : max(1, Int((Double(words) / Double(max(speed, 1))).rounded()))
-    }
-
-    func value(_ unit: WordCountUnit, speed: Int) -> Int {
+    func value(_ unit: WordCountUnit) -> Int {
         switch unit {
         case .words: words
         case .chars: chars
         case .lines: lines
-        case .minutes: minutes(speed: speed)
         }
     }
 }
 
 enum WordCountUnit: String, CaseIterable, Identifiable {
-    case words, chars, lines, minutes
+    case words, chars, lines
     var id: String { rawValue }
 
     var name: LocalizedStringKey {
@@ -38,17 +32,15 @@ enum WordCountUnit: String, CaseIterable, Identifiable {
         case .words: "Words"
         case .chars: "Characters"
         case .lines: "Lines"
-        case .minutes: "Reading Time"
         }
     }
 
-    /// The "5765 words" on the button. The four are written separately so that they go through localization.
+    /// The "5765 words" on the button. The three are written separately so that they go through localization.
     func label(_ n: Int) -> Text {
         switch self {
         case .words: Text("\(n) words")
         case .chars: Text("\(n) characters")
         case .lines: Text("\(n) lines")
-        case .minutes: Text("\(n) min")
         }
     }
 }
@@ -64,7 +56,7 @@ struct WordCountButton: View {
     var body: some View {
         let shown = controller.selectionStats ?? controller.stats
         TitlebarItem(active: controller.showWordCount, help: "Word Count", action: { controller.showWordCount.toggle() }) {
-            unit.label(shown.value(unit, speed: settings.readingSpeed))
+            unit.label(shown.value(unit))
                 .font(.system(size: 12))
                 .monospacedDigit()
                 .foregroundStyle(controller.selectionStats == nil ? .secondary : Color.accentColor)
@@ -113,7 +105,6 @@ private struct WordCountPanel: View {
     }
 
     private func cell(_ stats: TextStats, _ unit: WordCountUnit) -> some View {
-        let value = stats.value(unit, speed: settings.readingSpeed)
-        return (unit == .minutes ? unit.label(value) : Text(verbatim: value.formatted())).monospacedDigit()
+        Text(verbatim: stats.value(unit).formatted()).monospacedDigit()
     }
 }

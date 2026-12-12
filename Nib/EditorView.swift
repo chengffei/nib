@@ -13,9 +13,6 @@ final class EditorController: ObservableObject {
     /// Statistics for the whole text and for the selection (nil when nothing is selected), computed by the web page and reported back.
     @Published var stats = TextStats()
     @Published var selectionStats: TextStats?
-    /// Caret line and column for the status bar (nil in read mode), and whether the file uses CRLF line endings.
-    @Published var caret: Caret?
-    @Published var crlf = false
     /// Outline: the list of headings and which one is currently being read (-1 if none).
     @Published var outline: [OutlineItem] = []
     @Published var outlineCurrent = -1
@@ -273,10 +270,6 @@ struct EditorView: NSViewRepresentable {
             case "stats":
                 controller.stats = TextStats(body)
                 controller.selectionStats = (body["selection"] as? [String: Any]).map(TextStats.init)
-                let caret = (body["line"] as? Int).map { Caret(line: $0, column: body["column"] as? Int ?? 1) }
-                if caret != controller.caret { controller.caret = caret }
-                let crlf = body["crlf"] as? Bool ?? false
-                if crlf != controller.crlf { controller.crlf = crlf }
             case "selection":
                 let selection = EditorSelection(startLine: body["startLine"] as? Int ?? 0, startCharacter: body["startCharacter"] as? Int ?? 0,
                                                 endLine: body["endLine"] as? Int ?? 0, endCharacter: body["endCharacter"] as? Int ?? 0,

@@ -1,12 +1,7 @@
 import SwiftUI
 
-struct Caret: Equatable {
-    var line: Int
-    var column: Int
-}
-
 /// Details that the title bar does not show, in a glass capsule at the bottom right, the mirror of the title-bar tools at the top right:
-/// folder, save state, git, caret, format. Same interaction as the title bar: shown at once when the pointer enters the bottom band
+/// folder, save state, git. Same interaction as the title bar: shown at once when the pointer enters the bottom band
 /// of the document, faded out when it leaves. The band only senses the pointer (see TitlebarTracker), so clicks pass through to the text.
 struct StatusBarLayer: View {
     @ObservedObject var controller: EditorController
@@ -71,14 +66,6 @@ private struct StatusCapsule: View {
                         if let state = git.state { Text(verbatim: "·"); Text(state) }
                     }
                 }
-            }
-            if let selection = controller.selectionStats {
-                segment { WordCountUnit.words.label(selection.words) }.foregroundStyle(Color.accentColor)
-            } else if let caret = controller.caret {
-                segment { Text(verbatim: "\(caret.line):\(caret.column)") }.help("Line \(caret.line), Column \(caret.column)")
-            }
-            segment {
-                Text(fileURL?.isPlainText == true ? "Plain Text" : "Markdown") + Text(verbatim: " · \(controller.crlf ? "CRLF" : "LF")")
             }
         }
         .font(.system(size: 12))

@@ -238,3 +238,5 @@
 "Claude Code and Codex sessions that were running in them resume too." = "其中运行中的 Claude Code 和 Codex 会话也会一并恢复。";
 "Connected, the inbox and tabs follow Codex the same way, its limits and context show beside the inbox bell, and its sessions resume after Nib restarts. Connecting adds hooks to ~/.codex/hooks.json and turns hooks on in ~/.codex/config.toml (backups are kept next to them); the next time Codex starts it asks you to trust them." = "连接后，收件箱和标签同样会跟踪 Codex，它的额度和上下文显示在收件箱铃铛旁，Nib 重启后会恢复它的会话。连接会在 ~/.codex/hooks.json 中添加 hooks，并在 ~/.codex/config.toml 中开启 hooks（旁边会保留备份）；Codex 下次启动时会请你确认信任这些 hooks。";
 "Yesterday %@" = "昨天 %@";
+"Type /compact in the terminal" = "在终端中输入 /compact";
+"Compact" = "压缩";

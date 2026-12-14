@@ -238,3 +238,5 @@
 "Claude Code and Codex sessions that were running in them resume too." = "실행 중이던 Claude Code와 Codex 세션도 함께 재개됩니다.";
 "Connected, the inbox and tabs follow Codex the same way, its limits and context show beside the inbox bell, and its sessions resume after Nib restarts. Connecting adds hooks to ~/.codex/hooks.json and turns hooks on in ~/.codex/config.toml (backups are kept next to them); the next time Codex starts it asks you to trust them." = "연결하면 받은 편지함과 탭이 Codex도 같은 방식으로 따라가고, 한도와 컨텍스트가 받은 편지함 벨 옆에 표시되며, Nib을 다시 시작하면 세션이 재개됩니다. 연결하면 ~/.codex/hooks.json에 훅을 추가하고 ~/.codex/config.toml에서 훅을 켭니다(옆에 백업이 남습니다). 다음에 Codex를 시작하면 훅을 신뢰할지 묻습니다.";
 "Yesterday %@" = "어제 %@";
+"Type /compact in the terminal" = "터미널에 /compact 입력";
+"Compact" = "압축";

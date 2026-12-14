@@ -43,9 +43,18 @@ struct AgentUsage: Equatable {
     var contextSize: Int?
     var costUSD: Double?
 
-    /// The limits still in their window: one that has reset no longer says anything.
+    /// The limits as they stand now: one whose window has reset is back at 0%, with its next reset unknown until the
+    /// agent reports again (12-13: dropping it hid the 5-hour limit until the next answer).
     static func current(_ limits: [Limit], now: Date = Date()) -> [Limit] {
-        limits.filter { limit in limit.resetsAt.map { $0 > now } ?? true }
+        limits.map { limit in
+            guard isExpired(limit, now: now) else { return limit }
+            return Limit(usedPercent: 0, resetsAt: nil, windowMinutes: limit.windowMinutes)
+        }
+    }
+
+    /// Whether the limit's window has reset since the agent reported it.
+    static func isExpired(_ limit: Limit, now: Date = Date()) -> Bool {
+        limit.resetsAt.map { $0 <= now } ?? false
     }
 
     /// 201k, 1.2M.

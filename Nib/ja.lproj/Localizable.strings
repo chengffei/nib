@@ -238,3 +238,5 @@
 "Claude Code and Codex sessions that were running in them resume too." = "実行中だった Claude Code と Codex のセッションも再開します。";
 "Connected, the inbox and tabs follow Codex the same way, its limits and context show beside the inbox bell, and its sessions resume after Nib restarts. Connecting adds hooks to ~/.codex/hooks.json and turns hooks on in ~/.codex/config.toml (backups are kept next to them); the next time Codex starts it asks you to trust them." = "接続すると、受信トレイとタブが Codex も同じように追跡し、その上限とコンテキストが受信トレイのベルの横に表示され、Nib の再起動後にセッションが再開します。接続すると ~/.codex/hooks.json にフックを追加し、~/.codex/config.toml でフックを有効にします（隣にバックアップを残します）。次に Codex を起動すると、フックを信頼するか確認されます。";
 "Yesterday %@" = "昨日 %@";
+"Type /compact in the terminal" = "ターミナルに /compact を入力";
+"Compact" = "圧縮";

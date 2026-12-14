@@ -153,7 +153,7 @@ check(usage.limits == [AgentUsage.Limit(usedPercent: 23.5, resetsAt: Date(timeIn
                        AgentUsage.Limit(usedPercent: 41.2, resetsAt: nil, windowMinutes: 10080)], "limits, shortest window first")
 check(usage.contextTokens == 201010 && usage.contextPercent == 12 && usage.costUSD == 1.5, "context and cost")
 check(claude.usage(from: ["context_window": ["used_percentage": 30]]).limits.isEmpty, "no limits without a plan (other providers)")
-check(AgentUsage.current([AgentUsage.Limit(usedPercent: 5, resetsAt: Date(timeIntervalSince1970: 0))]).isEmpty, "a reset window is dropped")
+check(AgentUsage.current([AgentUsage.Limit(usedPercent: 5, resetsAt: Date(timeIntervalSince1970: 0))]) == [AgentUsage.Limit(usedPercent: 0, resetsAt: nil)], "a reset window is back at 0% with no reset time")
 check(AgentUsage.compact(201010) == "201k" && AgentUsage.compact(1_250_000) == "1.2M" && AgentUsage.compact(950) == "950", "compact counts")
 let stop = claude.state(from: ["hook_event_name": "Stop", "session_id": "s1", "transcript_path": "/t.jsonl",
                                "background_tasks": [["type": "monitor", "status": "running"], ["type": "bash", "status": "running"]]])

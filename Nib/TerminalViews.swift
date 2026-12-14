@@ -363,7 +363,10 @@ private struct TerminalTabBar: View {
             .frame(height: Self.tabHeight)
             BarButton(symbol: "plus", help: "New Terminal Tab") { store.newTab(in: window) }
             if let session = store.selected(in: window), let agent = session.agent, agent.alive {
-                UsageButton(terminal: session.id, kind: agent.kind)
+                UsageButton(terminal: session.id, kind: agent.kind) {
+                    session.view.sendText("/compact ")
+                    window?.makeFirstResponder(session.view)
+                }
             }
             InboxButton(inTerminalBar: true)
             layoutMenu
@@ -490,6 +493,8 @@ private struct CopyAnswerButton: View {
 private struct UsageButton: View {
     let terminal: UUID
     let kind: AgentKind
+    /// Types /compact at the agent's prompt, unsent.
+    let compact: () -> Void
     @ObservedObject private var usage = UsageStore.shared
     @State private var open = false
     @State private var hovering = false
@@ -509,7 +514,15 @@ private struct UsageButton: View {
                   ?? String(localized: "Usage"))
             .accessibilityLabel(Text("Usage"))
             .popover(isPresented: $open, arrowEdge: .bottom) {
-                UsageCard(kind: kind, limits: limits, session: session)
+                UsageCard(kind: kind, limits: limits, session: session) {
+                    open = false
+                    compact()
+                }
+            }
+            .onChange(of: open) {
+                // A window that has reset shows 0% with no reset time: ask for the new window when the card opens.
+                let reported = usage.limits[kind]?.limits ?? []
+                if open, reported.contains(where: { AgentUsage.isExpired($0) }) { usage.refresh(kind) }
             }
         }
     }
@@ -546,15 +559,20 @@ private struct UsageCard: View {
     let kind: AgentKind
     let limits: [AgentUsage.Limit]
     let session: AgentUsage?
+    let compact: () -> Void
     @ObservedObject private var usage = UsageStore.shared
     @State private var hovering = false
+
+    /// From this much context used, the number turns orange and the compact button shows (12-13).
+    static let compactFrom: Double = 70
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text(verbatim: Agents.adapter(kind).name).font(.system(size: 13, weight: .semibold))
                 Spacer()
-                refreshButton
+                // Color.clear keeps the hover area alive while the button is hidden: an empty view gets no hover events.
+                ZStack { Color.clear; refreshButton }
                     .frame(width: 36, height: 28)
                     .contentShape(Rectangle())
                     .onHover { hovering = $0 }
@@ -563,10 +581,23 @@ private struct UsageCard: View {
             ForEach(Array(limits.enumerated()), id: \.offset) { _, limit in limitRow(limit) }
             if let session, session.contextTokens != nil || session.contextPercent != nil {
                 if !limits.isEmpty { Divider() }
+                let high = (session.contextPercent ?? 0) >= Self.compactFrom
                 HStack {
                     Text("Context")
                     Spacer()
-                    Text(verbatim: contextText(session)).monospacedDigit().foregroundStyle(.secondary)
+                    Text(verbatim: contextText(session)).monospacedDigit()
+                        .foregroundStyle(high ? AnyShapeStyle(Color.orange) : AnyShapeStyle(.secondary))
+                    // Typed, not sent: compacting drops detail for good, and /compact takes what to keep (12-13).
+                    if high {
+                        Button(action: compact) {
+                            Image(systemName: "arrow.down.right.and.arrow.up.left")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(Color.orange)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Type /compact in the terminal")
+                        .accessibilityLabel(Text("Compact"))
+                    }
                 }
                 .font(.system(size: 12))
             }

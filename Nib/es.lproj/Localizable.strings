@@ -238,3 +238,5 @@
 "Claude Code and Codex sessions that were running in them resume too." = "Las sesiones de Claude Code y Codex que se ejecutaban en ellas también se reanudan.";
 "Connected, the inbox and tabs follow Codex the same way, its limits and context show beside the inbox bell, and its sessions resume after Nib restarts. Connecting adds hooks to ~/.codex/hooks.json and turns hooks on in ~/.codex/config.toml (backups are kept next to them); the next time Codex starts it asks you to trust them." = "Una vez conectado, la bandeja de entrada y las pestañas siguen también a Codex, sus límites y su contexto aparecen junto a la campana, y sus sesiones se reanudan al reiniciar Nib. Conectar añade hooks a ~/.codex/hooks.json y los activa en ~/.codex/config.toml (se guardan copias al lado); la próxima vez que se inicie, Codex te pedirá que confíes en ellos.";
 "Yesterday %@" = "Ayer %@";
+"Type /compact in the terminal" = "Escribir /compact en el terminal";
+"Compact" = "Compactar";

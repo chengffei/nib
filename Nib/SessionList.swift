@@ -1,0 +1,349 @@
+import AppKit
+import SwiftUI
+
+/// The sessions list (12-14): every agent session that ran in a Nib terminal, kept in Application Support/Nib/sessions.json
+/// so a task can be picked up again after its tab closed or Nib was reinstalled, without asking the agent for its resume
+/// command. Fed by the same hook reports as the inbox (TerminalStore.agentChanged); shown under the inbox in the bell's
+/// popover and from Terminal › Resume Session…. A row resumes the session in a new tab in its folder, or goes to the tab
+/// where it still runs.
+@MainActor
+final class SessionList: ObservableObject {
+    static let shared = SessionList()
+
+    @Published private(set) var registry = SessionRegistry()
+    /// Sessions whose transcript is no longer on disk (deleted by the agent): they cannot resume. Checked when the popover opens.
+    @Published private(set) var missing: Set<String> = []
+    /// Terminal › Resume Session…: the inbox button of the window's terminal bar opens its popover. Object: the window.
+    static let openRequested = Notification.Name("NibSessionListOpenRequested")
+
+    /// Claude Code deletes transcripts this many days after their last activity (cleanupPeriodDays, default 30).
+    private(set) var claudeKeepDays = 30
+    private var pending: DispatchWorkItem?
+    /// Tabs told to resume a session, by terminal id: a session that comes back under a new id keeps its entry.
+    private var resuming: [UUID: String] = [:]
+
+    static var fileURL: URL { Agents.supportFolder.appendingPathComponent("sessions.json") }
+
+    private init() { load() }
+
+    var enabled: Bool { AppSettings.shared.sessionList }
+
+    private func load() {
+        claudeKeepDays = ClaudeCode.cleanupPeriodDays
+        guard let data = try? Data(contentsOf: Self.fileURL) else { return }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        guard var loaded = try? decoder.decode(SessionRegistry.self, from: data) else { return }
+        loaded.prune(keepDays: claudeKeepDays) { Self.transcriptExists($0) }
+        registry = loaded
+    }
+
+    private func scheduleSave() {
+        pending?.cancel()
+        let work = DispatchWorkItem { MainActor.assumeIsolated { SessionList.shared.save() } }
+        pending = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: work)
+    }
+
+    private func save() {
+        pending?.cancel()
+        do {
+            try FileManager.default.createDirectory(at: Self.fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            encoder.outputFormatting = [.sortedKeys]
+            try encoder.encode(registry).write(to: Self.fileURL, options: .atomic)
+        } catch {
+            NibApp.log("sessions: save failed \(error)")
+        }
+    }
+
+    private static func transcriptExists(_ entry: SessionEntry) -> Bool {
+        Agents.adapter(entry.agent).transcriptFile(sessionID: entry.id, reported: entry.transcript) != nil
+    }
+
+    /// Looks again which transcripts are still on disk (a few hundred stats at most; the popover is opening).
+    func refreshMissing() {
+        claudeKeepDays = ClaudeCode.cleanupPeriodDays
+        let gone = Set(registry.entries.filter { !Self.transcriptExists($0) }.map(\.id))
+        if gone != missing { missing = gone }
+    }
+
+    // MARK: Reports
+
+    /// A hook reported on the session in a tab (before the inbox makes anything of it).
+    func agentChanged(_ session: TerminalSession, from previous: AgentState?, to state: AgentState) {
+        guard enabled else { return }
+        if state.alive, previous?.sessionID != state.sessionID {
+            // Resumed under a new id (Claude Code forks some resumed sessions): the entry, note and pin move with it.
+            if let old = resuming.removeValue(forKey: session.id), old != state.sessionID { registry.replace(old, with: state.sessionID, now: state.updated) }
+            let directory = TerminalStore.currentDirectory(of: session) ?? session.workingDirectory
+            registry.started(state.sessionID, agent: state.kind, directory: directory, transcript: state.transcript, now: state.updated)
+            if let aiTitle = session.aiTitle, aiTitle.session == state.sessionID { registry.title(state.sessionID, aiTitle.title) }
+        }
+        // A turn: work starting from the prompt (not from an approval, which is the same turn going on).
+        let idle: Set<AgentState.Phase> = [.waiting, .finished, .failed]
+        let turn = state.phase == .working && previous?.sessionID == state.sessionID && previous.map { idle.contains($0.phase) } == true
+        registry.seen(state.sessionID, turn: turn, transcript: state.transcript, now: state.updated)
+        scheduleSave()
+    }
+
+    /// The agent named (or renamed) a session.
+    func titled(_ sessionID: String, _ title: String) {
+        guard enabled, registry.entry(sessionID)?.title != title, registry.entry(sessionID) != nil else { return }
+        registry.title(sessionID, title)
+        scheduleSave()
+    }
+
+    /// At quit: the sessions still running, offered as "Resume all" at the next launch.
+    func recordQuit(_ sessionIDs: [String]) {
+        registry.lastQuit = sessionIDs.filter { registry.entry($0) != nil }
+        registry.lastQuitAt = sessionIDs.isEmpty ? nil : Date()
+        save()
+    }
+
+    func dismissLastQuit() {
+        guard !registry.lastQuit.isEmpty else { return }
+        registry.lastQuit = []
+        registry.lastQuitAt = nil
+        scheduleSave()
+    }
+
+    // MARK: Reading
+
+    /// Sessions running in a tab now, by id.
+    var live: Set<String> { Set(TerminalStore.shared.liveSessionIDs) }
+
+    var shown: [SessionEntry] { registry.shown(live: live, missing: missing) }
+
+    var pendingFromLastQuit: [SessionEntry] { registry.pendingFromLastQuit(live: live, missing: missing) }
+
+    func daysLeft(_ entry: SessionEntry) -> Int? {
+        SessionRegistry.daysLeft(entry, keepDays: entry.agent == .claude ? claudeKeepDays : nil)
+    }
+
+    // MARK: Actions
+
+    /// Go to the tab where the session runs, else open a tab in its folder and type its resume command.
+    func resume(_ entry: SessionEntry, in window: NSWindow?, newWindow: Bool = false) {
+        let store = TerminalStore.shared
+        if let running = store.session(running: entry.id) { store.reveal(running); return }
+        guard let command = Agents.adapter(entry.agent).resumeCommand(sessionID: entry.id) else { return }
+        let directory = FileManager.default.fileExists(atPath: entry.directory) ? entry.directory : NSHomeDirectory()
+        guard let session = store.openTab(in: newWindow ? nil : window, directory: directory) else { return }
+        resuming[session.id] = entry.id
+        session.view.sendText(command)
+        session.view.pressReturn()
+        registry.lastQuit.removeAll { $0 == entry.id }
+        NibApp.log("sessions: resume \(entry.agent.rawValue) \(entry.id.prefix(8))")
+    }
+
+    /// Every session from the last quit, each in its own tab of this window.
+    func resumeAll(in window: NSWindow?) {
+        let pending = pendingFromLastQuit
+        for entry in pending { resume(entry, in: window) }
+        dismissLastQuit()
+    }
+
+    func setNote(_ entry: SessionEntry, _ note: String?) {
+        registry.note(entry.id, note)
+        scheduleSave()
+    }
+
+    func pin(_ entry: SessionEntry, _ pinned: Bool) {
+        registry.pin(entry.id, pinned)
+        scheduleSave()
+    }
+
+    func remove(_ entry: SessionEntry) {
+        registry.remove(entry.id)
+        scheduleSave()
+    }
+
+    func copyCommand(_ entry: SessionEntry) {
+        guard let command = Agents.adapter(entry.agent).resumeCommand(sessionID: entry.id) else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(command, forType: .string)
+    }
+}
+
+// MARK: - Views
+
+/// The "Resume" part of the inbox popover: the banner after a quit, the short list or every session, and the count.
+struct SessionsSection: View {
+    @ObservedObject private var list = SessionList.shared
+    @ObservedObject private var store = TerminalStore.shared
+    let window: NSWindow?
+    /// Closes the popover before a row acts (the terminal moves under it).
+    let close: () -> Void
+    @State private var all = false
+    @State private var query = ""
+    @State private var editing: String?
+
+    var body: some View {
+        let pending = list.pendingFromLastQuit
+        let shown = list.shown
+        let count = list.registry.entries.count
+        VStack(alignment: .leading, spacing: 0) {
+            if !pending.isEmpty { banner(pending) }
+            HStack {
+                Text("Resume").font(.system(size: 11)).foregroundStyle(.tertiary)
+                Spacer()
+                if count > shown.count || all {
+                    Button(all ? "Show fewer" : "Show all…") { all.toggle(); query = "" }
+                        .buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(Color.accentColor)
+                }
+            }
+            .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 2)
+            if all {
+                TextField("Search sessions", text: $query)
+                    .textFieldStyle(.roundedBorder).font(.system(size: 12))
+                    .padding(.horizontal, 12).padding(.vertical, 4)
+                ForEach(list.registry.grouped(matching: query), id: \.folder) { group in
+                    Text(verbatim: SessionRegistry.folderName(group.folder)).font(.system(size: 11)).foregroundStyle(.tertiary)
+                        .padding(.horizontal, 16).padding(.top, 6)
+                    ForEach(group.entries) { entry in row(entry) }
+                }
+            } else if shown.isEmpty {
+                Text(count == 0 ? "No sessions yet. Agent sessions run in Nib’s terminals are listed here."
+                                : "Nothing to come back to. Pin or note a session under Show all to keep it here.")
+                    .font(.system(size: 12)).foregroundStyle(.secondary)
+                    .padding(.horizontal, 16).padding(.vertical, 8)
+            } else {
+                ForEach(shown) { entry in row(entry) }
+            }
+            Text(String(format: String(localized: "%lld sessions · kept %lld days"), count, list.claudeKeepDays))
+                .font(.system(size: 11)).foregroundStyle(.tertiary)
+                .padding(.horizontal, 16).padding(.top, 8)
+        }
+        .onAppear { list.refreshMissing() }
+    }
+
+    private func row(_ entry: SessionEntry) -> some View {
+        SessionRow(entry: entry, running: store.session(running: entry.id) != nil, missing: list.missing.contains(entry.id),
+                   daysLeft: list.daysLeft(entry), editing: $editing, window: window, close: close)
+            .id(entry.id)
+    }
+
+    private func banner(_ pending: [SessionEntry]) -> some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(String(format: String(localized: "%lld sessions were running when Nib quit"), pending.count))
+                    .font(.system(size: 12, weight: .medium))
+                if let at = list.registry.lastQuitAt {
+                    Text(verbatim: at.formatted(date: .abbreviated, time: .shortened) + " · " + Self.folders(pending))
+                        .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 4)
+            Button("Resume all") { close(); list.resumeAll(in: window) }
+                .controlSize(.small)
+            Button { list.dismissLastQuit() } label: { Image(systemName: "xmark").font(.system(size: 10)) }
+                .buttonStyle(.plain).foregroundStyle(.secondary)
+                .help("Dismiss")
+        }
+        .padding(10)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.accentColor.opacity(0.08)))
+        .padding(.horizontal, 10).padding(.top, 10)
+    }
+
+    /// "product-rebels ×2, nib, Axis"
+    private static func folders(_ entries: [SessionEntry]) -> String {
+        var counts: [(String, Int)] = []
+        for name in entries.map({ SessionRegistry.folderName($0.directory) }) {
+            if let index = counts.firstIndex(where: { $0.0 == name }) { counts[index].1 += 1 } else { counts.append((name, 1)) }
+        }
+        return counts.map { $0.1 > 1 ? "\($0.0) ×\($0.1)" : $0.0 }.joined(separator: ", ")
+    }
+}
+
+/// One session: a dot (running, ended, gone), its name and folder, and on hover the resume (or go to tab) and remove buttons.
+/// A click resumes; the context menu edits the note, pins, copies the command, resumes in a new window or removes.
+private struct SessionRow: View {
+    let entry: SessionEntry
+    let running: Bool
+    let missing: Bool
+    let daysLeft: Int?
+    @Binding var editing: String?
+    let window: NSWindow?
+    let close: () -> Void
+    @State private var hovering = false
+    @State private var draft = ""
+    @ObservedObject private var list = SessionList.shared
+
+    private var isEditing: Bool { editing == entry.id }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 10) {
+            Circle().fill(running ? Color.green : Color.primary.opacity(missing ? 0.12 : 0.22)).frame(width: 8, height: 8)
+            VStack(alignment: .leading, spacing: 2) {
+                if isEditing {
+                    TextField("", text: $draft)
+                        .textFieldStyle(.plain).font(.system(size: 13))
+                        .onSubmit { list.setNote(entry, draft); editing = nil }
+                        .onExitCommand { editing = nil }
+                } else {
+                    HStack(spacing: 4) {
+                        Text(verbatim: entry.label).font(.system(size: 13)).lineLimit(1)
+                        if entry.pinned { Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(.secondary) }
+                    }
+                }
+                Text(verbatim: subtitle).font(.system(size: 11)).foregroundStyle(warn ? Color.red : Color.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            if hovering, !isEditing, !missing {
+                iconButton(running ? "arrow.right" : "play.fill", running ? "Go to tab" : "Resume", tinted: true) { act() }
+                iconButton("xmark", "Remove from list") { list.remove(entry) }
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .opacity(missing ? 0.5 : 1)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(hovering && !missing ? 0.06 : 0)))
+        .contentShape(Rectangle())
+        .onTapGesture { if !missing, !isEditing { act() } }
+        .padding(.horizontal, 6)
+        .onHover { hovering = $0 }
+        .help(entry.title ?? entry.directory)
+        .contextMenu {
+            Button("Edit note…") { draft = entry.note ?? ""; editing = entry.id }
+            Button(entry.pinned ? "Unpin" : "Pin") { list.pin(entry, !entry.pinned) }
+            Button("Copy resume command") { list.copyCommand(entry) }
+            if !running, !missing {
+                Button("Resume in new window") { close(); list.resume(entry, in: window, newWindow: true) }
+            }
+            Divider()
+            Button("Remove from list") { list.remove(entry) }
+        }
+    }
+
+    private func act() {
+        close()
+        list.resume(entry, in: window)
+    }
+
+    private var warn: Bool { !running && !missing && (daysLeft ?? .max) <= SessionRegistry.warnDays }
+
+    /// "product-rebels · running", "nib · 2 days ago", "Axis · expires in 5 d", "docs · expired".
+    private var subtitle: String {
+        let folder = SessionRegistry.folderName(entry.directory)
+        let status: String
+        if running { status = String(localized: "running") }
+        else if missing { status = String(localized: "expired") }
+        else if warn { status = String(format: String(localized: "expires in %lld d"), max(daysLeft ?? 0, 0)) }
+        else { status = entry.seen.formatted(.relative(presentation: .named)) }
+        return "\(folder) · \(status)"
+    }
+
+    private func iconButton(_ symbol: String, _ help: LocalizedStringKey, tinted: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 10, weight: .semibold))
+                .frame(width: 22, height: 22)
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(tinted ? Color.accentColor.opacity(0.14) : Color.clear))
+                .foregroundStyle(tinted ? Color.accentColor : Color.secondary)
+        }
+        .buttonStyle(.plain)
+        .help(help)
+        .accessibilityLabel(Text(help))
+    }
+}

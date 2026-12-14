@@ -235,8 +235,36 @@
 "Text size" = "Taille du texte";
 "Applies to documents only. Set the terminal font under Terminal." = "S’applique uniquement aux documents. La police du terminal se règle dans « Terminal ».";
 "Reopen terminal tabs when Nib starts" = "Rouvrir les onglets de terminal au démarrage";
-"Claude Code and Codex sessions that were running in them resume too." = "Les sessions Claude Code et Codex qui y tournaient reprennent aussi.";
+"Claude Code and Codex sessions that were running in them resume too. Off, the sessions list offers them as Resume all instead." = "Les sessions Claude Code et Codex qui y tournaient reprennent aussi. Désactivé, la liste des sessions les propose à la place via « Tout reprendre ».";
 "Connected, the inbox and tabs follow Codex the same way, its limits and context show beside the inbox bell, and its sessions resume after Nib restarts. Connecting adds hooks to ~/.codex/hooks.json and turns hooks on in ~/.codex/config.toml (backups are kept next to them); the next time Codex starts it asks you to trust them." = "Une fois connecté, la boîte de réception et les onglets suivent aussi Codex, ses limites et son contexte s’affichent à côté de la cloche, et ses sessions reprennent après le redémarrage de Nib. La connexion ajoute des hooks à ~/.codex/hooks.json et les active dans ~/.codex/config.toml (des sauvegardes sont conservées à côté) ; au prochain lancement, Codex vous demande de leur faire confiance.";
 "Yesterday %@" = "Hier %@";
 "Type /compact in the terminal" = "Saisir /compact dans le terminal";
 "Compact" = "Compacter";
+"Scrollback" = "Historique";
+"Output kept above the screen, per tab. Each tab can use this much memory; 2 MB holds hours of agent output. Applies to tabs opened from now on." = "Sortie conservée au-dessus de l’écran, par onglet. Chaque onglet peut occuper autant de mémoire ; 2 Mo contiennent des heures de sortie d’agent. S’applique aux onglets ouverts à partir de maintenant.";
+
+// Sessions list (12-14)
+"Resume" = "Reprendre";
+"Show all…" = "Tout afficher…";
+"Show fewer" = "Afficher moins";
+"Search sessions" = "Rechercher une session";
+"No sessions yet. Agent sessions run in Nib’s terminals are listed here." = "Aucune session pour l’instant. Les sessions d’agent lancées dans les terminaux de Nib apparaissent ici.";
+"Nothing to come back to. Pin or note a session under Show all to keep it here." = "Rien à reprendre. Épinglez ou annotez une session dans « Tout afficher » pour la garder ici.";
+"%lld sessions · kept %lld days" = "%lld sessions · conservées %lld jours";
+"%lld sessions were running when Nib quit" = "%lld sessions tournaient quand Nib a quitté";
+"Resume all" = "Tout reprendre";
+"Dismiss" = "Fermer";
+"Go to tab" = "Aller à l’onglet";
+"Remove from list" = "Retirer de la liste";
+"Edit note…" = "Modifier la note…";
+"Pin" = "Épingler";
+"Unpin" = "Désépingler";
+"Copy resume command" = "Copier la commande de reprise";
+"Resume in new window" = "Reprendre dans une nouvelle fenêtre";
+"running" = "en cours";
+"expired" = "expirée";
+"expires in %lld d" = "expire dans %lld j";
+"Resume Session…" = "Reprendre une session…";
+"Resume All from Last Quit" = "Reprendre toutes les sessions du dernier arrêt";
+"Keep a list of agent sessions to resume" = "Garder une liste des sessions d’agent à reprendre";
+"Under the inbox bell and in Terminal › Resume Session…: every Claude Code or Codex session run in Nib’s terminals, resumed with a click in its folder. Pin or note the ones to come back to; the list shows at most 8, the rest under Show all. A session stays while Claude Code keeps its transcript (cleanupPeriodDays in ~/.claude/settings.json, 30 days unless set)." = "Sous la cloche de la boîte de réception et dans « Terminal › Reprendre une session… » : chaque session Claude Code ou Codex lancée dans les terminaux de Nib, reprise d’un clic dans son dossier. Épinglez ou annotez celles à reprendre ; la liste en montre 8 au plus, le reste est sous « Tout afficher ». Une session reste tant que Claude Code garde sa transcription (cleanupPeriodDays dans ~/.claude/settings.json, 30 jours par défaut).";

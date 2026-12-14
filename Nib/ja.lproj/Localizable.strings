@@ -235,8 +235,36 @@
 "Text size" = "本文のサイズ";
 "Applies to documents only. Set the terminal font under Terminal." = "書類にのみ適用されます。ターミナルのフォントは「ターミナル」で設定します。";
 "Reopen terminal tabs when Nib starts" = "起動時にターミナルのタブを復元";
-"Claude Code and Codex sessions that were running in them resume too." = "実行中だった Claude Code と Codex のセッションも再開します。";
+"Claude Code and Codex sessions that were running in them resume too. Off, the sessions list offers them as Resume all instead." = "その中で実行中だった Claude Code と Codex のセッションも再開されます。オフにすると、セッション一覧が代わりに「すべて再開」を提示します。";
 "Connected, the inbox and tabs follow Codex the same way, its limits and context show beside the inbox bell, and its sessions resume after Nib restarts. Connecting adds hooks to ~/.codex/hooks.json and turns hooks on in ~/.codex/config.toml (backups are kept next to them); the next time Codex starts it asks you to trust them." = "接続すると、受信トレイとタブが Codex も同じように追跡し、その上限とコンテキストが受信トレイのベルの横に表示され、Nib の再起動後にセッションが再開します。接続すると ~/.codex/hooks.json にフックを追加し、~/.codex/config.toml でフックを有効にします（隣にバックアップを残します）。次に Codex を起動すると、フックを信頼するか確認されます。";
 "Yesterday %@" = "昨日 %@";
 "Type /compact in the terminal" = "ターミナルに /compact を入力";
 "Compact" = "圧縮";
+"Scrollback" = "スクロールバック";
+"Output kept above the screen, per tab. Each tab can use this much memory; 2 MB holds hours of agent output. Applies to tabs opened from now on." = "各タブで画面の上に保持する出力。タブごとに最大これだけのメモリを使います。2 MB でエージェントの数時間分の出力を保持できます。これ以降に開くタブに適用されます。";
+
+// Sessions list (12-14)
+"Resume" = "再開";
+"Show all…" = "すべて表示…";
+"Show fewer" = "少なく表示";
+"Search sessions" = "セッションを検索";
+"No sessions yet. Agent sessions run in Nib’s terminals are listed here." = "まだセッションはありません。Nib のターミナルで実行したエージェントのセッションがここに並びます。";
+"Nothing to come back to. Pin or note a session under Show all to keep it here." = "戻るべきセッションはありません。「すべて表示」でピン留めかメモを付けると、ここに残ります。";
+"%lld sessions · kept %lld days" = "%lld 件のセッション · %lld 日間保持";
+"%lld sessions were running when Nib quit" = "Nib の終了時に %lld 件のセッションが実行中でした";
+"Resume all" = "すべて再開";
+"Dismiss" = "閉じる";
+"Go to tab" = "タブへ移動";
+"Remove from list" = "一覧から削除";
+"Edit note…" = "メモを編集…";
+"Pin" = "ピン留め";
+"Unpin" = "ピン留めを解除";
+"Copy resume command" = "再開コマンドをコピー";
+"Resume in new window" = "新しいウインドウで再開";
+"running" = "実行中";
+"expired" = "期限切れ";
+"expires in %lld d" = "あと %lld 日で期限切れ";
+"Resume Session…" = "セッションを再開…";
+"Resume All from Last Quit" = "前回終了時のセッションをすべて再開";
+"Keep a list of agent sessions to resume" = "再開できるエージェントセッションの一覧を保持";
+"Under the inbox bell and in Terminal › Resume Session…: every Claude Code or Codex session run in Nib’s terminals, resumed with a click in its folder. Pin or note the ones to come back to; the list shows at most 8, the rest under Show all. A session stays while Claude Code keeps its transcript (cleanupPeriodDays in ~/.claude/settings.json, 30 days unless set)." = "受信トレイのベルの下と「ターミナル › セッションを再開…」に、Nib のターミナルで実行した Claude Code と Codex の全セッションが並び、クリック一つで元のフォルダで再開します。戻るべきものはピン留めかメモを付けてください。一覧は最大 8 件、残りは「すべて表示」にあります。セッションは Claude Code が記録を保持する間は残ります（~/.claude/settings.json の cleanupPeriodDays、未設定なら 30 日）。";

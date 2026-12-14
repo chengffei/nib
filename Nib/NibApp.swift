@@ -257,6 +257,15 @@ struct EditorCommands: Commands {
             .keyboardShortcut(shortcuts.shortcut("Send Selection to Claude"))
             .disabled(controller?.fileURL == nil)
             Divider()
+            // The sessions list (SessionList): the bell's popover, opened from the keyboard; and every session of the last quit.
+            Button { terminal.show(window); DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { NotificationCenter.default.post(name: SessionList.openRequested, object: window) } } label: {
+                Label("Resume Session…", systemImage: "arrow.counterclockwise")
+            }
+            .keyboardShortcut(shortcuts.shortcut("Resume Session…"))
+            .disabled(window == nil || !settings.sessionList)
+            Button("Resume All from Last Quit") { SessionList.shared.resumeAll(in: window) }
+                .disabled(window == nil || SessionList.shared.pendingFromLastQuit.isEmpty)
+            Divider()
             Button("Show Previous Terminal Tab") { terminal.selectAdjacent(-1, in: window) }
                 .disabled(!open || terminal.tabs(of: window).count < 2)
             Button("Show Next Terminal Tab") { terminal.selectAdjacent(1, in: window) }

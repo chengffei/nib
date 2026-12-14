@@ -32,8 +32,10 @@ final class TerminalSession: Identifiable {
 
     /// What Claude Code reported about the session in this tab (nil when no Claude Code runs or the hooks are not installed).
     var agent: AgentState?
-    /// The title the agent gave its session (AgentAdapter.lastTitle), and the session it belongs to.
-    var aiTitle: (session: String, title: String)?
+    /// The title the agent gave its session (AgentAdapter.lastTitle), and the session it belongs to. The sessions list keeps it.
+    var aiTitle: (session: String, title: String)? {
+        didSet { if let aiTitle { SessionList.shared.titled(aiTitle.session, aiTitle.title) } }
+    }
     /// Typed in this tab since Claude Code last finished: the copy button at the end of the answer goes away.
     var typedSinceAnswer = false
 
@@ -250,6 +252,13 @@ final class TerminalStore: ObservableObject {
         }
     }
 
+    /// Shows the terminal if it is hidden, and types in it; nothing when it is already shown.
+    func show(_ window: NSWindow?) {
+        guard let window, let id = Self.owner(of: window), !openOwners.contains(id) else { return }
+        focusPending.insert(id)
+        openOwners.insert(id)
+    }
+
     func hide(_ window: NSWindow?) {
         // The workspace window (no document) hides its terminal too (12-11: ⌃` did nothing there): its shells keep running,
         // and the empty document area offers to bring it back.
@@ -279,6 +288,29 @@ final class TerminalStore: ObservableObject {
         focusPending.insert(id)
         openOwners.insert(id)
         changed()
+    }
+
+    /// A new tab started in this folder, in the window's terminal (shown if hidden) or in a new terminal window when there
+    /// is no window: the sessions list resumes a session here (SessionList).
+    func openTab(in window: NSWindow?, directory: String) -> TerminalSession? {
+        let target: NSWindow
+        if let window, Self.owner(of: window) != nil { target = window } else { target = TerminalWindow.make(frame: nil); target.makeKeyAndOrderFront(nil) }
+        guard let id = Self.owner(of: target) else { return nil }
+        let session = addSession(to: id, workingDirectory: directory)
+        focusPending.insert(id)
+        openOwners.insert(id)
+        changed()
+        return session
+    }
+
+    /// The tab where an agent session runs now, by the agent's session id.
+    func session(running sessionID: String) -> TerminalSession? {
+        owners.values.lazy.flatMap(\.sessions).first { $0.agent?.alive == true && $0.agent?.sessionID == sessionID }
+    }
+
+    /// The agent sessions alive in some tab.
+    var liveSessionIDs: [String] {
+        owners.values.flatMap(\.sessions).compactMap { $0.agent?.alive == true ? $0.agent?.sessionID : nil }
     }
 
     func select(_ session: TerminalSession, in window: NSWindow?) {
@@ -588,6 +620,7 @@ final class TerminalStore: ObservableObject {
     /// A hook reported on the Claude Code session running in a tab (AgentStatus).
     func agentChanged(_ terminalID: UUID, _ state: AgentState) {
         guard let session = owners.values.lazy.flatMap(\.sessions).first(where: { $0.id == terminalID }) else { return }
+        SessionList.shared.agentChanged(session, from: session.agent, to: state)
         // "Waiting for input" a minute after an answer (idle_prompt) does not replace "finished": the inbox keeps saying
         // what happened last, with its background tasks.
         if state.phase == .waiting, state.alive, let previous = session.agent, previous.phase == .finished || previous.phase == .failed,
@@ -707,7 +740,7 @@ final class TerminalStore: ObservableObject {
     }
 
     /// A new tab starts where the current tab's shell is now (its foreground process's directory), else where that tab started.
-    private static func currentDirectory(of session: TerminalSession) -> String? {
+    static func currentDirectory(of session: TerminalSession) -> String? {
         guard let pid = session.view.foregroundProcessIdentifier else { return session.workingDirectory }
         var info = proc_vnodepathinfo()
         let size = Int32(MemoryLayout<proc_vnodepathinfo>.size)
@@ -899,6 +932,7 @@ enum TerminalGuard {
         }
         // Saved now, while every window and tab is still there: closing the windows on the way out takes them apart.
         TerminalRestore.save()
+        SessionList.shared.recordQuit(TerminalStore.shared.liveSessionIDs)
         TerminalStore.shared.quitting = true
         WindowTabs.shared.savePins()
         WindowTabs.shared.quitting = true

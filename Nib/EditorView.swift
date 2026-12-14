@@ -211,6 +211,12 @@ struct EditorView: NSViewRepresentable {
                             let session = TerminalStore.shared.currentSession(for: window)
                             session.view.sendText(String(action.dropFirst("terminal:".count)))
                             session.view.pressReturn()
+                            // NIB_SESSIONS=<seconds>: open the sessions list (Terminal › Resume Session…) after that long.
+                            if let after = ProcessInfo.processInfo.environment["NIB_SESSIONS"].flatMap(Double.init) {
+                                DispatchQueue.main.asyncAfter(deadline: .now() + after) {
+                                    NotificationCenter.default.post(name: SessionList.openRequested, object: window)
+                                }
+                            }
                             // NIB_PASTE=1: Paste into the terminal a second later, as ⌘V does.
                             if ProcessInfo.processInfo.environment["NIB_PASTE"] != nil {
                                 DispatchQueue.main.asyncAfter(deadline: .now() + 1) { NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: nil) }

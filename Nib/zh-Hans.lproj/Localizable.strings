@@ -235,8 +235,36 @@
 "Text size" = "正文字号";
 "Applies to documents only. Set the terminal font under Terminal." = "只作用于文档。终端字体在「终端」中设置。";
 "Reopen terminal tabs when Nib starts" = "启动时恢复终端标签";
-"Claude Code and Codex sessions that were running in them resume too." = "其中运行中的 Claude Code 和 Codex 会话也会一并恢复。";
+"Claude Code and Codex sessions that were running in them resume too. Off, the sessions list offers them as Resume all instead." = "其中运行中的 Claude Code 和 Codex 会话也会一并恢复。关闭后，会话清单会改为提供「全部恢复」。";
 "Connected, the inbox and tabs follow Codex the same way, its limits and context show beside the inbox bell, and its sessions resume after Nib restarts. Connecting adds hooks to ~/.codex/hooks.json and turns hooks on in ~/.codex/config.toml (backups are kept next to them); the next time Codex starts it asks you to trust them." = "连接后，收件箱和标签同样会跟踪 Codex，它的额度和上下文显示在收件箱铃铛旁，Nib 重启后会恢复它的会话。连接会在 ~/.codex/hooks.json 中添加 hooks，并在 ~/.codex/config.toml 中开启 hooks（旁边会保留备份）；Codex 下次启动时会请你确认信任这些 hooks。";
 "Yesterday %@" = "昨天 %@";
 "Type /compact in the terminal" = "在终端中输入 /compact";
 "Compact" = "压缩";
+"Scrollback" = "回滚缓冲";
+"Output kept above the screen, per tab. Each tab can use this much memory; 2 MB holds hours of agent output. Applies to tabs opened from now on." = "每个标签保留在屏幕上方的输出。每个标签最多占用这么多内存；2 MB 够存几小时的 Agent 输出。对此后新开的标签生效。";
+
+// Sessions list (12-14)
+"Resume" = "恢复";
+"Show all…" = "显示全部…";
+"Show fewer" = "收起";
+"Search sessions" = "搜索会话";
+"No sessions yet. Agent sessions run in Nib’s terminals are listed here." = "还没有会话。在 Nib 终端里运行过的 Agent 会话会列在这里。";
+"Nothing to come back to. Pin or note a session under Show all to keep it here." = "没有要回来处理的会话。在「显示全部」里置顶或加备注可以把它留在这里。";
+"%lld sessions · kept %lld days" = "%lld 个会话 · 保留 %lld 天";
+"%lld sessions were running when Nib quit" = "Nib 退出时有 %lld 个会话在运行";
+"Resume all" = "全部恢复";
+"Dismiss" = "关闭";
+"Go to tab" = "前往标签";
+"Remove from list" = "从清单移除";
+"Edit note…" = "编辑备注…";
+"Pin" = "置顶";
+"Unpin" = "取消置顶";
+"Copy resume command" = "复制恢复命令";
+"Resume in new window" = "在新窗口恢复";
+"running" = "运行中";
+"expired" = "已过期";
+"expires in %lld d" = "%lld 天后过期";
+"Resume Session…" = "恢复会话…";
+"Resume All from Last Quit" = "恢复上次退出时的全部会话";
+"Keep a list of agent sessions to resume" = "保留可恢复的 Agent 会话清单";
+"Under the inbox bell and in Terminal › Resume Session…: every Claude Code or Codex session run in Nib’s terminals, resumed with a click in its folder. Pin or note the ones to come back to; the list shows at most 8, the rest under Show all. A session stays while Claude Code keeps its transcript (cleanupPeriodDays in ~/.claude/settings.json, 30 days unless set)." = "在收件箱铃铛下和「终端 › 恢复会话…」里：Nib 终端里运行过的每个 Claude Code 或 Codex 会话，点一下就在原目录恢复。置顶或加备注标出要回来处理的；清单最多显示 8 条，其余在「显示全部」里。会话在 Claude Code 保留其记录期间一直可用（~/.claude/settings.json 里的 cleanupPeriodDays，未设置时为 30 天）。";

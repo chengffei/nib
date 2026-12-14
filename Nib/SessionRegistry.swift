@@ -1,0 +1,148 @@
+import Foundation
+
+/// One agent session that ran in a Nib terminal, kept for resuming after its tab is gone (12-14). The list is a task
+/// list, not an archive: the user's note and pin mark the sessions to come back to, and a session is removed by hand when
+/// its task is done. Foundation only; checked by scripts/unit/run.sh.
+struct SessionEntry: Codable, Equatable, Identifiable {
+    /// The agent's own session id (what `claude --resume` takes).
+    var id: String
+    var agent: AgentKind
+    /// The folder the shell was in when the session started: the tab that resumes it starts there.
+    var directory: String
+    /// The agent's own name for the session (Claude Code's ai-title, Codex's terminal title).
+    var title: String?
+    /// The user's note, shown in place of the title.
+    var note: String?
+    var pinned = false
+    /// Prompts sent: a session with only a few was a quick question, not a task to come back to.
+    var turns = 0
+    var started: Date
+    /// When the agent last reported on it.
+    var seen: Date
+    /// The transcript file, as the agent reported it.
+    var transcript: String?
+
+    /// What the row is called: the note, else the agent's title, else the folder.
+    var label: String {
+        if let note, !note.isEmpty { return note }
+        if let title, !title.isEmpty { return title }
+        return SessionRegistry.folderName(directory)
+    }
+}
+
+/// The sessions and what the popover makes of them. Saved as Application Support/Nib/sessions.json.
+struct SessionRegistry: Codable, Equatable {
+    var version = 1
+    var entries: [SessionEntry] = []
+    /// Sessions alive when Nib last quit, offered as "Resume all" at the next launch until resumed or dismissed.
+    var lastQuit: [String] = []
+    var lastQuitAt: Date?
+
+    /// The popover shows at most this many; the rest are under "Show all".
+    static let shownLimit = 8
+    /// A session not pinned, running or noted is shown only this long after its last report, and only with enough turns.
+    static let recentDays = 7
+    static let fewTurns = 5
+    /// How close to its deletion a transcript is called out.
+    static let warnDays = 7
+
+    func entry(_ id: String) -> SessionEntry? { entries.first { $0.id == id } }
+
+    private mutating func update(_ id: String, _ change: (inout SessionEntry) -> Void) -> Bool {
+        guard let index = entries.firstIndex(where: { $0.id == id }) else { return false }
+        change(&entries[index])
+        return true
+    }
+
+    /// A session started (or came back) in a tab: listed if it is new, else seen now.
+    mutating func started(_ id: String, agent: AgentKind, directory: String, transcript: String?, now: Date = Date()) {
+        if update(id, { $0.seen = now; if let transcript { $0.transcript = transcript } }) { return }
+        entries.append(SessionEntry(id: id, agent: agent, directory: directory, started: now, seen: now, transcript: transcript))
+    }
+
+    /// Any report on a session; `turn` when the user sent a prompt.
+    mutating func seen(_ id: String, turn: Bool, transcript: String?, now: Date = Date()) {
+        _ = update(id) { entry in
+            entry.seen = now
+            if turn { entry.turns += 1 }
+            if let transcript { entry.transcript = transcript }
+        }
+    }
+
+    mutating func title(_ id: String, _ title: String) { _ = update(id) { $0.title = title } }
+
+    mutating func note(_ id: String, _ note: String?) {
+        let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines)
+        _ = update(id) { $0.note = trimmed.flatMap { $0.isEmpty ? nil : $0 } }
+    }
+
+    mutating func pin(_ id: String, _ pinned: Bool) { _ = update(id) { $0.pinned = pinned } }
+
+    mutating func remove(_ id: String) {
+        entries.removeAll { $0.id == id }
+        lastQuit.removeAll { $0 == id }
+    }
+
+    /// A resumed session that came back under a new id: its entry moves to the new id with the user's marks.
+    mutating func replace(_ old: String, with new: String, now: Date = Date()) {
+        guard old != new, let index = entries.firstIndex(where: { $0.id == old }) else { return }
+        entries.removeAll { $0.id == new }
+        entries[index].id = new
+        entries[index].seen = now
+        lastQuit.removeAll { $0 == old }
+    }
+
+    /// Pinned first, then running, then the last week's sessions that have a note or more than a few turns; each group
+    /// latest first, at most `limit` in all. Sessions whose transcript is gone cannot resume and are left out.
+    func shown(live: Set<String>, missing: Set<String> = [], now: Date = Date(), limit: Int = shownLimit) -> [SessionEntry] {
+        let usable = entries.filter { !missing.contains($0.id) }.sorted { $0.seen > $1.seen }
+        let pinned = usable.filter(\.pinned)
+        let running = usable.filter { !$0.pinned && live.contains($0.id) }
+        let cutoff = now.addingTimeInterval(-Double(Self.recentDays) * 86_400)
+        let recent = usable.filter { entry in
+            !entry.pinned && !live.contains(entry.id) && entry.seen >= cutoff && (entry.note != nil || entry.turns >= Self.fewTurns)
+        }
+        return Array((pinned + running + recent).prefix(limit))
+    }
+
+    /// Every session, grouped by folder, the group with the latest session first; for "Show all" and its search.
+    func grouped(matching query: String = "") -> [(folder: String, entries: [SessionEntry])] {
+        let needle = query.trimmingCharacters(in: .whitespaces).lowercased()
+        let matching = entries.filter { entry in
+            needle.isEmpty || entry.label.lowercased().contains(needle) || (entry.title ?? "").lowercased().contains(needle)
+                || entry.directory.lowercased().contains(needle)
+        }
+        var groups: [String: [SessionEntry]] = [:]
+        for entry in matching { groups[entry.directory, default: []].append(entry) }
+        return groups.map { (folder: $0.key, entries: $0.value.sorted { $0.seen > $1.seen }) }
+            .sorted { ($0.entries.first?.seen ?? .distantPast) > ($1.entries.first?.seen ?? .distantPast) }
+    }
+
+    /// Sessions from the last quit that are not running now and can still resume.
+    func pendingFromLastQuit(live: Set<String>, missing: Set<String>) -> [SessionEntry] {
+        lastQuit.compactMap(entry).filter { !live.contains($0.id) && !missing.contains($0.id) }
+    }
+
+    /// Forget sessions whose transcript is gone and that were last seen more than `keepDays` ago: the agent deleted them.
+    mutating func prune(keepDays: Int, now: Date = Date(), exists: (SessionEntry) -> Bool) {
+        let cutoff = now.addingTimeInterval(-Double(keepDays) * 86_400)
+        entries.removeAll { $0.seen < cutoff && !exists($0) }
+        let kept = Set(entries.map(\.id))
+        lastQuit.removeAll { !kept.contains($0) }
+    }
+
+    /// Days until the agent deletes the transcript (Claude Code's cleanupPeriodDays, counted from the last activity);
+    /// nil for agents that keep them.
+    static func daysLeft(_ entry: SessionEntry, keepDays: Int?, now: Date = Date()) -> Int? {
+        guard let keepDays else { return nil }
+        let left = Double(keepDays) - now.timeIntervalSince(entry.seen) / 86_400
+        return Int(left.rounded(.down))
+    }
+
+    /// "~" for the home folder, else its last component.
+    static func folderName(_ path: String) -> String {
+        let home = NSHomeDirectory()
+        if path == home || path.isEmpty { return "~" }
+        return (path as NSString).lastPathComponent
+    }
+}

@@ -278,6 +278,13 @@ struct ClaudeCode: AgentAdapter {
         try writeSettings(settings)
     }
 
+    /// How many days Claude Code keeps a transcript after its last activity (cleanupPeriodDays; 30 unless set): after that
+    /// `claude --resume` has nothing to resume. The sessions list says when one is about to go.
+    static var cleanupPeriodDays: Int {
+        if let days = readSettings()?["cleanupPeriodDays"] as? Int, days > 0 { return days }
+        return 30
+    }
+
     private static func readSettings() -> [String: Any]? {
         guard let data = try? Data(contentsOf: settingsURL) else { return nil }
         return try? JSONSerialization.jsonObject(with: data) as? [String: Any]

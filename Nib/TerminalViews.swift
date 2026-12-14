@@ -369,7 +369,7 @@ private struct TerminalTabBar: View {
                     window?.makeFirstResponder(session.view)
                 }
             }
-            InboxButton(inTerminalBar: true)
+            InboxButton(inTerminalBar: true, window: window)
             layoutMenu
             if inWindow {
                 BarButton(symbol: "doc.badge.plus", help: "Open Document…") { NSDocumentController.shared.openDocument(nil) }

@@ -166,5 +166,50 @@ check(Agents.parseReportName("\(tid.uuidString).json").map { $0.terminal == tid 
 check(Agents.parseReportName("\(tid.uuidString).usage.json").map { $0.usage && $0.kind == .claude } == true, "Claude usage file")
 check(Agents.parseReportName("\(tid.uuidString).nope.json") == nil && Agents.parseReportName(".\(tid.uuidString).123") == nil, "unknown agents and temp files skipped")
 
+
+// SessionRegistry
+do {
+    var registry = SessionRegistry()
+    let t0 = Date(timeIntervalSince1970: 1_700_000_000)
+    let day = 86_400.0
+    registry.started("a", agent: .claude, directory: "/p/one", transcript: nil, now: t0)
+    registry.started("a", agent: .claude, directory: "/p/one", transcript: "/t/a.jsonl", now: t0 + 10)
+    check(registry.entries.count == 1 && registry.entries[0].transcript == "/t/a.jsonl", "a session started twice is one entry, transcript kept")
+    for _ in 0..<5 { registry.seen("a", turn: true, transcript: nil, now: t0 + 20) }
+    registry.started("b", agent: .claude, directory: "/p/two", transcript: nil, now: t0 + 30)
+    registry.seen("b", turn: true, transcript: nil, now: t0 + 40)
+    registry.started("c", agent: .codex, directory: "/p/one", transcript: nil, now: t0 + 50)
+    registry.note("c", "  keep  ")
+    registry.started("d", agent: .claude, directory: "/p/old", transcript: nil, now: t0 - 10 * day)
+    for _ in 0..<9 { registry.seen("d", turn: true, transcript: nil, now: t0 - 10 * day) }
+    registry.started("e", agent: .claude, directory: "/p/pin", transcript: nil, now: t0 - 20 * day)
+    registry.pin("e", true)
+    let now = t0 + 60
+    let shown = registry.shown(live: ["b"], missing: [], now: now).map(\.id)
+    check(shown == ["e", "b", "c", "a"], "pinned, then running, then noted or many-turn recent sessions, latest first: \(shown)")
+    check(registry.shown(live: [], missing: ["a"], now: now).map(\.id) == ["e", "c"], "few-turn and gone sessions left out")
+    check(registry.shown(live: [], missing: [], now: now, limit: 2).map(\.id) == ["e", "c"], "limit")
+    check(registry.entry("c")?.note == "keep" && registry.entry("c")?.label == "keep", "note trimmed and shown as the label")
+    registry.note("c", "  ")
+    check(registry.entry("c")?.note == nil && registry.entry("c")?.label == "one", "empty note cleared, folder as the label")
+    registry.title("c", "Named")
+    check(registry.entry("c")?.label == "Named", "the agent's title as the label")
+    registry.lastQuit = ["a", "b", "zz"]
+    check(registry.pendingFromLastQuit(live: ["b"], missing: []).map(\.id) == ["a"], "last quit: unknown and running sessions left out")
+    registry.replace("a", with: "a2", now: now)
+    check(registry.entry("a") == nil && registry.entry("a2")?.turns == 5 && registry.lastQuit == ["b", "zz"], "resumed under a new id keeps the entry")
+    let groups = registry.grouped()
+    check(groups.first?.folder == "/p/one" && groups.first?.entries.map(\.id) == ["a2", "c"], "grouped by folder, latest group first: \(groups.map(\.folder))")
+    check(registry.grouped(matching: "named").flatMap(\.entries).map(\.id) == ["c"], "search by title")
+    registry.remove("b")
+    check(registry.entry("b") == nil && registry.lastQuit == ["zz"], "removed from the list and the last quit")
+    registry.prune(keepDays: 30, now: t0 + 15 * day) { $0.id != "e" }
+    check(registry.entries.map(\.id).sorted() == ["a2", "c", "d"], "pruned: gone transcript older than the period; recent ones kept")
+    check(SessionRegistry.daysLeft(registry.entry("d")!, keepDays: 30, now: t0 + 15 * day) == 5, "days left before the transcript goes")
+    check(SessionRegistry.daysLeft(registry.entry("d")!, keepDays: nil) == nil, "agents that keep transcripts have no expiry")
+    let encoded = try! JSONEncoder().encode(registry)
+    check((try? JSONDecoder().decode(SessionRegistry.self, from: encoded)) == registry, "round-trips through JSON")
+}
+
 print(failures == 0 ? "unit checks passed" : "\(failures) failed")
 exit(failures == 0 ? 0 : 1)

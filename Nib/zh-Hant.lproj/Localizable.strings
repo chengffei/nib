@@ -235,8 +235,36 @@
 "Text size" = "內文字級";
 "Applies to documents only. Set the terminal font under Terminal." = "僅套用於文件。終端機字體請在「終端機」中設定。";
 "Reopen terminal tabs when Nib starts" = "啟動時恢復終端機標籤";
-"Claude Code and Codex sessions that were running in them resume too." = "其中執行中的 Claude Code 和 Codex 工作階段也會一併恢復。";
+"Claude Code and Codex sessions that were running in them resume too. Off, the sessions list offers them as Resume all instead." = "其中執行中的 Claude Code 和 Codex 工作階段也會一併恢復。關閉後，工作階段清單會改為提供「全部恢復」。";
 "Connected, the inbox and tabs follow Codex the same way, its limits and context show beside the inbox bell, and its sessions resume after Nib restarts. Connecting adds hooks to ~/.codex/hooks.json and turns hooks on in ~/.codex/config.toml (backups are kept next to them); the next time Codex starts it asks you to trust them." = "連接後，收件匣和標籤同樣會追蹤 Codex，它的額度和上下文顯示在收件匣鈴鐺旁，Nib 重新啟動後會恢復它的工作階段。連接會在 ~/.codex/hooks.json 中加入 hooks，並在 ~/.codex/config.toml 中開啟 hooks（旁邊會保留備份）；Codex 下次啟動時會請你確認信任這些 hooks。";
 "Yesterday %@" = "昨天 %@";
 "Type /compact in the terminal" = "在終端機中輸入 /compact";
 "Compact" = "壓縮";
+"Scrollback" = "回捲緩衝";
+"Output kept above the screen, per tab. Each tab can use this much memory; 2 MB holds hours of agent output. Applies to tabs opened from now on." = "每個標籤保留在螢幕上方的輸出。每個標籤最多佔用這麼多記憶體；2 MB 足以保存數小時的 Agent 輸出。對之後新開的標籤生效。";
+
+// Sessions list (12-14)
+"Resume" = "恢復";
+"Show all…" = "顯示全部…";
+"Show fewer" = "收合";
+"Search sessions" = "搜尋工作階段";
+"No sessions yet. Agent sessions run in Nib’s terminals are listed here." = "還沒有工作階段。在 Nib 終端機裡執行過的 Agent 工作階段會列在這裡。";
+"Nothing to come back to. Pin or note a session under Show all to keep it here." = "沒有要回來處理的工作階段。在「顯示全部」裡釘選或加註記可以把它留在這裡。";
+"%lld sessions · kept %lld days" = "%lld 個工作階段 · 保留 %lld 天";
+"%lld sessions were running when Nib quit" = "Nib 結束時有 %lld 個工作階段在執行";
+"Resume all" = "全部恢復";
+"Dismiss" = "關閉";
+"Go to tab" = "前往標籤";
+"Remove from list" = "從清單移除";
+"Edit note…" = "編輯註記…";
+"Pin" = "釘選";
+"Unpin" = "取消釘選";
+"Copy resume command" = "拷貝恢復指令";
+"Resume in new window" = "在新視窗恢復";
+"running" = "執行中";
+"expired" = "已過期";
+"expires in %lld d" = "%lld 天後過期";
+"Resume Session…" = "恢復工作階段…";
+"Resume All from Last Quit" = "恢復上次結束時的全部工作階段";
+"Keep a list of agent sessions to resume" = "保留可恢復的 Agent 工作階段清單";
+"Under the inbox bell and in Terminal › Resume Session…: every Claude Code or Codex session run in Nib’s terminals, resumed with a click in its folder. Pin or note the ones to come back to; the list shows at most 8, the rest under Show all. A session stays while Claude Code keeps its transcript (cleanupPeriodDays in ~/.claude/settings.json, 30 days unless set)." = "在收件匣鈴鐺下和「終端機 › 恢復工作階段…」裡：Nib 終端機裡執行過的每個 Claude Code 或 Codex 工作階段，點一下就在原資料夾恢復。釘選或加註記標出要回來處理的；清單最多顯示 8 條，其餘在「顯示全部」裡。工作階段在 Claude Code 保留其記錄期間一直可用（~/.claude/settings.json 裡的 cleanupPeriodDays，未設定時為 30 天）。";

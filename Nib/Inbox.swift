@@ -7,6 +7,8 @@ import SwiftUI
 struct InboxButton: View {
     /// In the terminal's tab bar (small, borderless); otherwise a title-bar tool.
     var inTerminalBar = false
+    /// The window the bar is in: rows of the sessions list open their tabs there (SessionList).
+    var window: NSWindow? = nil
     @ObservedObject private var store = TerminalStore.shared
     @State private var open = false
     @State private var hovering = false
@@ -26,10 +28,15 @@ struct InboxButton: View {
         .accessibilityLabel(Text("Inbox"))
         .accessibilityValue(Text(verbatim: "\(count)"))
         .popover(isPresented: $open, arrowEdge: .bottom) {
-            InboxPanel { session in
+            InboxPanel(window: window, close: { open = false }) { session in
                 open = false
                 store.reveal(session)
             }
+        }
+        // Terminal › Resume Session…: the bell in this window's terminal bar opens.
+        .onReceive(NotificationCenter.default.publisher(for: SessionList.openRequested)) { note in
+            guard inTerminalBar, let window, note.object as? NSWindow === window else { return }
+            open = true
         }
     }
 
@@ -49,32 +56,40 @@ struct InboxButton: View {
 
 private struct InboxPanel: View {
     @ObservedObject private var store = TerminalStore.shared
+    @ObservedObject private var settings = AppSettings.shared
+    let window: NSWindow?
+    let close: () -> Void
     let go: (TerminalSession) -> Void
 
     var body: some View {
         let items = store.inbox
         VStack(alignment: .leading, spacing: 0) {
             Text("Inbox").font(.system(size: 13, weight: .semibold)).padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 8)
-            if items.isEmpty {
-                Text("Nothing needs you right now.")
-                    .font(.system(size: 12)).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 80)
-            } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 2) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    if items.isEmpty {
+                        Text("Nothing needs you right now.")
+                            .font(.system(size: 12)).foregroundStyle(.secondary)
+                            .padding(.horizontal, 16).padding(.bottom, 8)
+                    } else {
                         ForEach(Self.sections(items), id: \.title) { section in
                             Text(section.title).font(.system(size: 11)).foregroundStyle(.tertiary)
                                 .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 2)
                             ForEach(section.items) { item in InboxRow(item: item) { go(item.session) } }
                         }
                     }
-                    .padding(.bottom, 10)
+                    // The sessions to come back to, under what runs now (12-14).
+                    if settings.sessionList {
+                        Divider().padding(.horizontal, 12).padding(.top, 8)
+                        SessionsSection(window: window, close: close)
+                    }
                 }
-                .floatingScrollbar()
+                .padding(.bottom, 10)
             }
+            .floatingScrollbar()
         }
         .frame(width: 340)
-        .frame(maxHeight: 460)
+        .frame(maxHeight: 560)
     }
 
     /// Today, Yesterday, Earlier, by the last thing that happened in each tab.

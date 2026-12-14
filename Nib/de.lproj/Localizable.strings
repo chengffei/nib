@@ -235,8 +235,36 @@
 "Text size" = "Textgröße";
 "Applies to documents only. Set the terminal font under Terminal." = "Gilt nur für Dokumente. Die Terminalschrift legst du unter „Terminal“ fest.";
 "Reopen terminal tabs when Nib starts" = "Terminal-Tabs beim Start wiederherstellen";
-"Claude Code and Codex sessions that were running in them resume too." = "Darin laufende Claude-Code- und Codex-Sitzungen werden ebenfalls fortgesetzt.";
+"Claude Code and Codex sessions that were running in them resume too. Off, the sessions list offers them as Resume all instead." = "Darin laufende Claude-Code- und Codex-Sitzungen werden ebenfalls fortgesetzt. Ausgeschaltet bietet die Sitzungsliste sie stattdessen als „Alle fortsetzen“ an.";
 "Connected, the inbox and tabs follow Codex the same way, its limits and context show beside the inbox bell, and its sessions resume after Nib restarts. Connecting adds hooks to ~/.codex/hooks.json and turns hooks on in ~/.codex/config.toml (backups are kept next to them); the next time Codex starts it asks you to trust them." = "Verbunden folgen Posteingang und Tabs auch Codex, seine Limits und sein Kontext erscheinen neben der Posteingangsglocke, und seine Sitzungen werden nach einem Neustart von Nib fortgesetzt. Beim Verbinden werden Hooks zu ~/.codex/hooks.json hinzugefügt und in ~/.codex/config.toml eingeschaltet (Sicherungen bleiben daneben); beim nächsten Start fragt Codex, ob du ihnen vertraust.";
 "Yesterday %@" = "Gestern %@";
 "Type /compact in the terminal" = "/compact im Terminal eingeben";
 "Compact" = "Komprimieren";
+"Scrollback" = "Verlauf";
+"Output kept above the screen, per tab. Each tab can use this much memory; 2 MB holds hours of agent output. Applies to tabs opened from now on." = "Ausgabe, die über dem Bildschirm behalten wird, je Tab. Jeder Tab kann so viel Speicher belegen; 2 MB fassen Stunden an Agent-Ausgabe. Gilt für ab jetzt geöffnete Tabs.";
+
+// Sessions list (12-14)
+"Resume" = "Fortsetzen";
+"Show all…" = "Alle anzeigen …";
+"Show fewer" = "Weniger anzeigen";
+"Search sessions" = "Sitzungen durchsuchen";
+"No sessions yet. Agent sessions run in Nib’s terminals are listed here." = "Noch keine Sitzungen. Agentensitzungen aus Nibs Terminals erscheinen hier.";
+"Nothing to come back to. Pin or note a session under Show all to keep it here." = "Nichts, zu dem du zurückkehren musst. Unter „Alle anzeigen“ eine Sitzung anheften oder notieren, damit sie hier bleibt.";
+"%lld sessions · kept %lld days" = "%lld Sitzungen · %lld Tage aufbewahrt";
+"%lld sessions were running when Nib quit" = "Beim Beenden von Nib liefen %lld Sitzungen";
+"Resume all" = "Alle fortsetzen";
+"Dismiss" = "Ausblenden";
+"Go to tab" = "Zum Tab";
+"Remove from list" = "Aus der Liste entfernen";
+"Edit note…" = "Notiz bearbeiten …";
+"Pin" = "Anheften";
+"Unpin" = "Lösen";
+"Copy resume command" = "Fortsetzen-Befehl kopieren";
+"Resume in new window" = "In neuem Fenster fortsetzen";
+"running" = "läuft";
+"expired" = "abgelaufen";
+"expires in %lld d" = "läuft in %lld T. ab";
+"Resume Session…" = "Sitzung fortsetzen …";
+"Resume All from Last Quit" = "Alle Sitzungen vom letzten Beenden fortsetzen";
+"Keep a list of agent sessions to resume" = "Liste fortsetzbarer Agentensitzungen führen";
+"Under the inbox bell and in Terminal › Resume Session…: every Claude Code or Codex session run in Nib’s terminals, resumed with a click in its folder. Pin or note the ones to come back to; the list shows at most 8, the rest under Show all. A session stays while Claude Code keeps its transcript (cleanupPeriodDays in ~/.claude/settings.json, 30 days unless set)." = "Unter der Posteingangsglocke und in „Terminal › Sitzung fortsetzen …“: jede Claude-Code- oder Codex-Sitzung aus Nibs Terminals, mit einem Klick in ihrem Ordner fortgesetzt. Anheften oder notieren, was du wieder aufnehmen willst; die Liste zeigt höchstens 8, der Rest steht unter „Alle anzeigen“. Eine Sitzung bleibt, solange Claude Code ihr Protokoll behält (cleanupPeriodDays in ~/.claude/settings.json, 30 Tage ohne Angabe).";

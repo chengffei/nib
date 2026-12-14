@@ -71,6 +71,8 @@ enum TerminalRestore {
                       let file = try? JSONDecoder().decode(File.self, from: data), !file.owners.isEmpty else { return }
                 let documentWindow = NSApp.orderedWindows.first { NSDocumentController.shared.document(for: $0) != nil }
                 TerminalStore.shared.restore(file.owners, into: documentWindow)
+                // The sessions came back with their tabs: nothing left to offer as "Resume all" (SessionList).
+                SessionList.shared.dismissLastQuit()
                 NibApp.log("terminal restore: \(file.owners.map(\.tabs.count)) tabs")
             }
         }

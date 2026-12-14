@@ -107,6 +107,8 @@ final class AppSettings: ObservableObject {
     @Published var keepRunning: Bool { didSet { UserDefaults.standard.set(keepRunning, forKey: "keepRunning") } }
     /// Bring back last time's terminal tabs at launch, resuming the Claude Code sessions that ran in them (12-11: can be turned off).
     @Published var restoreTerminals: Bool { didSet { UserDefaults.standard.set(restoreTerminals, forKey: "restoreTerminals") } }
+    /// Keep the sessions list (SessionList): agent sessions that ran in Nib's terminals, for resuming later (12-14).
+    @Published var sessionList: Bool { didSet { UserDefaults.standard.set(sessionList, forKey: "sessionList") } }
     /// Whether to restore the windows of the last session (including unsaved "Untitled") when Nib reopens.
     @Published var restoreWindows: Bool {
         didSet {
@@ -181,6 +183,7 @@ final class AppSettings: ObservableObject {
         wordCountUnit = store.string(forKey: "wordCountUnit") ?? "words"
         keepRunning = store.object(forKey: "keepRunning") == nil ? true : store.bool(forKey: "keepRunning")
         restoreTerminals = store.object(forKey: "restoreTerminals") == nil ? true : store.bool(forKey: "restoreTerminals")
+        sessionList = store.object(forKey: "sessionList") == nil ? true : store.bool(forKey: "sessionList")
         store.removeObject(forKey: "typoraTheme")
     }
 
@@ -375,7 +378,13 @@ struct SettingsView: View {
             Section {
                 Toggle("Reopen terminal tabs when Nib starts", isOn: $settings.restoreTerminals)
             } footer: {
-                Text("Claude Code and Codex sessions that were running in them resume too.")
+                Text("Claude Code and Codex sessions that were running in them resume too. Off, the sessions list offers them as Resume all instead.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section {
+                Toggle("Keep a list of agent sessions to resume", isOn: $settings.sessionList)
+            } footer: {
+                Text("Under the inbox bell and in Terminal › Resume Session…: every Claude Code or Codex session run in Nib’s terminals, resumed with a click in its folder. Pin or note the ones to come back to; the list shows at most 8, the rest under Show all. A session stays while Claude Code keeps its transcript (cleanupPeriodDays in ~/.claude/settings.json, 30 days unless set).")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Section {

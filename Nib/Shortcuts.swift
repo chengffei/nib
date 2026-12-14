@@ -50,6 +50,7 @@ final class ShortcutStore: ObservableObject {
             Action(title: "Show Terminal", defaultShortcut: Shortcut("^`")),
             Action(title: "New Terminal Tab", defaultShortcut: Shortcut("$^`")),
             Action(title: "New Terminal Window", defaultShortcut: nil),
+            Action(title: "Resume Session…", defaultShortcut: Shortcut("$@r")),
             Action(title: "Send Selection to Claude", defaultShortcut: Shortcut("~@k")),
         ]),
         Group(title: "Window", id: "window", actions: [

@@ -12,3 +12,4 @@ Re-run before and after changes to the editor core (`Web/src`) and update the ta
 | 2026-11-27 | after 0.5.1 | Apple silicon | 7 / 10 ms | 7 / 10 ms | 4–5 / 7 ms | |
 | 2026-12-11 | before caret-move fix | Apple silicon | 7 / 9 ms | 7 / 9 ms | 5 / 7 ms | 4 / 5 ms |
 | 2026-12-11 | tables and diagrams not re-found on caret moves | Apple silicon | 7–8 / 9–10 ms | 7–8 / 9–10 ms | 4–5 / 7 ms | 1 / 2 ms |
+| 2026-12-14 | edit-mode hibernation (nib.hibernate, load with saved history) | Apple silicon | 7–8 / 9–10 ms | 7–8 / 9–10 ms | 5 / 7 ms | 1 / 2 ms |

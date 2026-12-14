@@ -256,6 +256,13 @@ struct EditorView: NSViewRepresentable {
                     NibApp.evalOnce = nil
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak controller] in controller?.run(script) }
                 }
+                // For debugging: NIB_TABSEQ=1,2,3,4 switches document tabs by number, one every 0.7 s, starting 1.5 s after the first document is ready.
+                if NibApp.debug, let sequence = NibApp.tabSequenceOnce {
+                    NibApp.tabSequenceOnce = nil
+                    for (index, number) in sequence.split(separator: ",").compactMap({ Int($0) }).enumerated() {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5 + 0.7 * Double(index)) { WindowTabs.shared.select(number: number) }
+                    }
+                }
                 // Once this one is shown, prepare an engine for the next one.
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { EditorPool.shared.prewarm() }
             case "open":
@@ -341,19 +348,38 @@ struct EditorView: NSViewRepresentable {
 }
 
 /// Keeps an empty editor view with an already loaded engine ready. When a document opens it is taken and filled, saving the time of loading an engine each time.
+/// The spare is a web process of its own (40 to 70 MB): kept for ten minutes after it was last needed, then let go, and
+/// made again when the next document opens (12-14). A burst of opening pays nothing; a Nib left alone pays once.
 @MainActor
 final class EditorPool {
     static let shared = EditorPool()
     private var spare: EditorWebView?
+    static let keepFor: TimeInterval = 600
+    private var release: DispatchWorkItem?
 
     func prewarm() {
         if spare == nil { spare = EditorWebView.make() }
+        scheduleRelease()
     }
 
     func take() -> EditorWebView {
+        release?.cancel()
         let webView = spare ?? EditorWebView.make()
         spare = nil
         return webView
+    }
+
+    private func scheduleRelease() {
+        release?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.spare != nil else { return }
+                self.spare = nil
+                NibApp.log("spare engine released")
+            }
+        }
+        release = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.keepFor, execute: work)
     }
 
     /// A closed tab's engine becomes the spare (emptied first) and the old spare is dropped. A web view that has been
@@ -363,6 +389,7 @@ final class EditorPool {
         webView.target = nil
         webView.send("nib.load(text, base, top)", ["text": "", "base": NSNull(), "top": 0])
         spare = webView
+        scheduleRelease()
     }
 }
 
@@ -472,6 +499,8 @@ final class EditorHost: NSView {
     private(set) var webView: EditorWebView?
     private var placeholder: NSImageView?
     private var savedScroll = 0.0
+    /// What the engine reported as it was unloaded (nib.hibernate): mode, undo history and selection of a tab being edited.
+    private var savedState: [String: Any]?
     private var hibernating = false
     var lastSelected = Date()
 
@@ -492,7 +521,7 @@ final class EditorHost: NSView {
         return WindowTabs.shared.isSelected(window)
     }
 
-    var canHibernate: Bool { webView != nil && !hibernating && coordinator.controller.mode == .read }
+    var canHibernate: Bool { webView != nil && !hibernating }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
@@ -519,9 +548,10 @@ final class EditorHost: NSView {
         coordinator.controller.ready = false
         let text = coordinator.text.wrappedValue
         coordinator.lastText = text
-        webView.send("nib.setImageSizes(sizes); nib.load(text, base, top)",
+        webView.send("nib.setImageSizes(sizes); nib.load(text, base, top, saved)",
                      ["sizes": ImageSizes.scan(text, base: coordinator.lastBase), "text": text,
-                      "base": coordinator.lastBase ?? NSNull(), "top": savedScroll])
+                      "base": coordinator.lastBase ?? NSNull(), "top": savedScroll, "saved": savedState ?? NSNull()])
+        savedState = nil
         window?.makeFirstResponder(webView)
     }
 
@@ -559,26 +589,32 @@ final class EditorHost: NSView {
         EditorPool.shared.recycle(webView)
     }
 
-    /// Unload the engine and leave a snapshot as a placeholder. Only done for background tabs in reading mode: unloading a tab being edited would lose its undo history.
+    /// Unload the engine and leave a snapshot as a placeholder. A tab being edited is unloaded too (12-14): the engine
+    /// hands over its undo history and selection first, and the text itself lives in the document, so nothing is lost.
     func hibernate() {
         guard canHibernate, let webView else { return }
         hibernating = true
-        webView.evaluateJavaScript("nib.scrollTop()") { [weak self] result, _ in
+        webView.callAsyncJavaScript("return nib.hibernate()", arguments: [:], in: nil, in: .page) { [weak self] outcome in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                let top = (result as? NSNumber)?.doubleValue ?? 0
+                // An engine that has not booted yet (a tab opened a moment ago) has nothing to hand over.
+                let saved = (try? outcome.get()) as? [String: Any] ?? ["mode": "read"]
+                let top = (saved["top"] as? NSNumber)?.doubleValue ?? 0
                 webView.takeSnapshot(with: nil) { [weak self] image, _ in
                     MainActor.assumeIsolated {
                         guard let self else { return }
                         self.hibernating = false
-                        // If the user switched back or started editing during the short wait for the snapshot, do not unload.
-                        guard self.webView === webView, !self.isSelectedTab, self.coordinator.controller.mode == .read else { return }
+                        // If the user switched back during the short wait for the snapshot, do not unload.
+                        guard self.webView === webView, !self.isSelectedTab else { return }
+                        // A change the engine had not sent yet (large documents send on a delay).
+                        if let text = saved["text"] as? String { self.coordinator.handle("change", ["text": text]) }
                         self.savedScroll = top
+                        self.savedState = (saved["mode"] as? String) == "read" ? nil : saved
                         self.showPlaceholder(image)
                         webView.target = nil
                         webView.removeFromSuperview()
                         self.webView = nil
-                        NibApp.log("hibernated, snapshot \(image != nil ? "ok" : "none"), scroll \(Int(top))")
+                        NibApp.log("hibernated, mode \(saved["mode"] as? String ?? "?"), snapshot \(image != nil ? "ok" : "none"), scroll \(Int(top))")
                     }
                 }
             }
@@ -592,8 +628,13 @@ final class EditorHibernator {
     static let shared = EditorHibernator()
     /// Besides the visible tab, keep a few most recently used ones loaded so switching back and forth does not wait.
     static let keepAlive = 2
+    /// Even those go once they have not been looked at for this long (12-14): a tab left behind for the afternoon
+    /// held its web process all the while. Waking takes about 100 ms.
+    static let idleAfter: TimeInterval = 300
     private var hosts: [WeakHost] = []
     private var scheduled = false
+    /// Checks again while background engines remain, so idle ones are found without any tab switch.
+    private var idleCheck: DispatchWorkItem?
 
     private struct WeakHost { weak var host: EditorHost? }
 
@@ -643,7 +684,15 @@ final class EditorHibernator {
         let background = live.filter { !$0.isSelectedTab && $0.webView != nil }
             .sorted { $0.lastSelected > $1.lastSelected }
         NibApp.log("evaluate hosts=\(hosts.count) live=\(live.count) selected=\(live.filter(\.isSelectedTab).count) background=\(background.count)")
-        for host in background.dropFirst(Self.keepAlive) { host.hibernate() }
+        let now = Date()
+        for (index, host) in background.enumerated() where index >= Self.keepAlive || now.timeIntervalSince(host.lastSelected) > Self.idleAfter {
+            host.hibernate()
+        }
+        idleCheck?.cancel()
+        guard !background.isEmpty else { return }
+        let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.evaluate() } }
+        idleCheck = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 60, execute: work)
     }
 }
 

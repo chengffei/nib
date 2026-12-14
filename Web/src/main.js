@@ -1,7 +1,7 @@
 // Nib editor core: CodeMirror 6. The document is the text itself; all rendering is a decoration layer.
 import { Annotation, Compartment, EditorSelection, EditorState } from '@codemirror/state'
 import { EditorView, keymap, lineNumbers } from '@codemirror/view'
-import { defaultKeymap, history, historyKeymap, redo, undo } from '@codemirror/commands'
+import { defaultKeymap, history, historyField, historyKeymap, redo, undo } from '@codemirror/commands'
 import { listIndentKeymap } from './listIndent.js'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { HighlightStyle, LanguageDescription, StreamLanguage, ensureSyntaxTree, syntaxHighlighting } from '@codemirror/language'
@@ -275,9 +275,9 @@ links.open = (href) => {
 // ---- Startup ----
 
 
-function makeState(doc) {
-  return EditorState.create({
-    doc,
+/** saved: what hibernate() returned for this document, to bring the undo history and selection back; null for a fresh state. */
+function makeState(doc, saved) {
+  const config = {
     extensions: [
       EditorState.phrases.of(phrases),
       history(),
@@ -348,7 +348,20 @@ function makeState(doc) {
         scheduleFlush()
       }),
     ],
-  })
+  }
+  if (saved?.history) {
+    // The history records positions in the text as it was unloaded; it only fits a text of the same length.
+    try {
+      const state = EditorState.fromJSON({ doc, selection: saved.selection, history: saved.history }, config, { history: historyField })
+      if (state.doc.length === saved.length) {
+        if (window.__nibDebug) post({ type: 'log', text: `history restored, undo depth ${saved.history.done?.length ?? '?'}` })
+        return state
+      }
+    } catch (error) {
+      post({ type: 'log', text: `history restore failed: ${error}` })
+    }
+  }
+  return EditorState.create({ doc, ...config })
 }
 
 // The document as plain HTML, for Print and Export (exportHTML). It is never shown: read mode is CodeMirror's live preview.
@@ -421,13 +434,15 @@ const view = new EditorView({ parent: document.body, state: makeState('') })
 attachScrollbar(view.scrollDOM)
 
 /** Loads a document: fresh state (undo history cleared); a non-empty document opens in read mode, an empty one in edit mode.
- *  top is the scroll position to restore when waking from hibernation. */
-function load(text, baseDir, top) {
+ *  top is the scroll position to restore when waking from hibernation, and saved what hibernate() returned then:
+ *  a tab unloaded while being edited comes back in the same mode, with its undo history and selection. */
+function load(text, baseDir, top, saved) {
   window.__nibBaseDir = baseDir || null
   lineBreak = text.includes('\r\n') ? '\r\n' : '\n'
-  mode = text.trim() === '' ? 'edit' : defaultMode
+  const restoring = saved && ['edit', 'source'].includes(saved.mode)
+  mode = restoring ? saved.mode : text.trim() === '' ? 'edit' : defaultMode
   document.body.dataset.mode = mode
-  view.setState(makeState(text))
+  view.setState(makeState(text, restoring ? saved : null))
   view.scrollDOM.scrollTop = 0
   reader.invalidate()
   activeScroller().scrollTop = 0
@@ -588,6 +603,19 @@ window.nib = {
   },
   /** The shell records the scroll position before hibernating a tab; the read layer and the editor each scroll independently. */
   scrollTop: () => activeScroller().scrollTop,
+  /** Everything the shell keeps while this tab has no engine (EditorHost.hibernate): the scroll position, and for a tab
+   *  being edited its mode, undo history and selection, so load can bring it back as it was. A change not yet sent to
+   *  the shell (large documents send on a delay) comes along as text, so nothing typed is lost with the engine. */
+  hibernate() {
+    let text = null
+    if (pending) {
+      pending = false
+      clearTimeout(timer)
+      text = currentText()
+    }
+    const state = mode === 'read' ? {} : { ...view.state.toJSON({ history: historyField }), doc: undefined, length: view.state.doc.length }
+    return { top: activeScroller().scrollTop, mode, text, ...state }
+  },
   /** After the document is saved elsewhere or moved, relative image paths must be re-resolved against the new directory. */
   setBaseDir(dir) {
     window.__nibBaseDir = dir

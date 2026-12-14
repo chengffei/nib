@@ -132,7 +132,32 @@ final class TerminalStore: ObservableObject {
     static let shared = TerminalStore()
 
     /// Owners whose terminal tile is shown.
-    @Published private(set) var openOwners: Set<ObjectIdentifier> = []
+    @Published private(set) var openOwners: Set<ObjectIdentifier> = [] {
+        didSet { if openOwners.isEmpty != oldValue.isEmpty { watchLabels(openOwners.isEmpty == false) } }
+    }
+    /// A tab is labelled by the program running in it, which changes without any event: while a terminal is shown, the
+    /// labels are read once a second and the bars redrawn only when one changed (12-14: the bar was rebuilt every second
+    /// by a TimelineView, whether anything changed or not).
+    private var labelTimer: DispatchSourceTimer?
+    private var labelKey = ""
+
+    private func watchLabels(_ on: Bool) {
+        labelTimer?.cancel()
+        labelTimer = nil
+        guard on else { return }
+        let timer = DispatchSource.makeTimerSource(queue: .main)
+        timer.schedule(deadline: .now() + 1, repeating: 1)
+        timer.setEventHandler { MainActor.assumeIsolated { TerminalStore.shared.refreshLabels() } }
+        timer.resume()
+        labelTimer = timer
+    }
+
+    private func refreshLabels() {
+        let key = owners.values.flatMap(\.sessions).map { "\($0.id)=\($0.displayName)" }.joined(separator: "\n")
+        guard key != labelKey else { return }
+        labelKey = key
+        revision &+= 1
+    }
     /// The owner whose terminal has the keyboard, for the focus outline.
     @Published private(set) var focusedOwner: ObjectIdentifier?
     /// Bumped on any change to tabs (added, closed, selected, renamed, attention); views read the tabs through the store.
@@ -722,7 +747,9 @@ final class TerminalStore: ObservableObject {
         colors["foreground"] = dark ? "#f1f6ff" : "#5c6166"
         colors["cursor"] = (NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .systemBlue).hex
         // Padding comes from the tile (TerminalTile), not from Ghostty: a surface keeps the padding it was created with.
-        return GhosttyTheme(colors: colors, extraConfig: fontConfig() + ["cursor-style = block", "cursor-style-blink = false"])
+        // Scrollback per tab from Settings (12-14): Ghostty's default of 10 MB a tab added up with a few tabs of agent output.
+        let scrollback = Int(settings.terminalScrollback * 1_000_000)
+        return GhosttyTheme(colors: colors, extraConfig: fontConfig() + ["cursor-style = block", "cursor-style-blink = false", "scrollback-limit = \(scrollback)"])
     }
 
     /// The terminal font, matched to Otty's (12-09, side by side): Menlo at 14 pt, 20% more line height, macOS's own

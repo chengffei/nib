@@ -40,6 +40,10 @@ final class AppSettings: ObservableObject {
     @Published var terminalFont: String { didSet { changed("terminalFont", terminalFont) } }
     @Published var terminalFontSize: Double { didSet { changed("terminalFontSize", terminalFontSize) } }
     static let terminalFontSizeRange = 11.0...18.0
+    /// Scrollback kept per terminal tab, in megabytes (12-14). Ghostty's default is 10; 2 holds hours of agent output
+    /// and keeps a handful of tabs under 10 MB together. Applied to tabs opened from then on.
+    @Published var terminalScrollback: Double { didSet { UserDefaults.standard.set(terminalScrollback, forKey: "terminalScrollbackMB") } }
+    static let terminalScrollbackRange = 1.0...10.0
     @Published var fontSize: Double { didSet { changed("fontSize", fontSize) } }
     @Published var lineHeight: Double { didSet { changed("lineHeight", lineHeight) } }
     /// Text column width, as a multiple of the font size.
@@ -153,6 +157,7 @@ final class AppSettings: ObservableObject {
         terminalFont = store.string(forKey: "terminalFont")
             ?? (code.flatMap { $0 != Self.systemFont && $0 != Self.serifFont ? $0 : nil } ?? "Menlo")
         terminalFontSize = store.object(forKey: "terminalFontSize") as? Double ?? 14
+        terminalScrollback = store.object(forKey: "terminalScrollbackMB") as? Double ?? 2
         fontSize = store.object(forKey: "fontSize") as? Double ?? 16
         lineHeight = store.object(forKey: "lineHeight") as? Double ?? 1.75
         contentWidth = store.object(forKey: "contentWidth") as? Double ?? 44
@@ -305,7 +310,7 @@ struct SettingsView: View {
             Section {
                 Toggle("Keep running after all windows close", isOn: $settings.keepRunning)
             } footer: {
-                Text("Documents then open in about 0.15 seconds instead of 0.8. Nib stays out of the Dock while no window is open and uses about 100 MB of memory.")
+                Text("Documents then open in about 0.15 seconds instead of 0.8. Nib stays out of the Dock while no window is open; the editor engine it keeps ready is let go after ten minutes without a new document.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Section {
@@ -378,6 +383,12 @@ struct SettingsView: View {
                     ForEach(Self.terminalFamilies, id: \.self) { Text(verbatim: $0).font(.custom($0, size: 13)).tag($0) }
                 }
                 slider("Size", $settings.terminalFontSize, AppSettings.terminalFontSizeRange, 1) { "\(Int($0)) pt" }
+            }
+            Section {
+                slider("Scrollback", $settings.terminalScrollback, AppSettings.terminalScrollbackRange, 1) { "\(Int($0)) MB" }
+            } footer: {
+                Text("Output kept above the screen, per tab. Each tab can use this much memory; 2 MB holds hours of agent output. Applies to tabs opened from now on.")
+                    .font(.footnote).foregroundStyle(.secondary)
             }
             AgentsSection()
         }

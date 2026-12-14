@@ -321,8 +321,9 @@ private struct TerminalTabBar: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            // Refreshed every second while shown: a tab is labelled by the program running in it, which changes without any event.
-            TimelineView(.periodic(from: .now, by: 1)) { _ in
+            // A tab is labelled by the program running in it; the store reads the labels once a second while a terminal is
+            // shown and bumps its revision only when one changed (TerminalStore.refreshLabels).
+            Group {
                 GeometryReader { geometry in
                     let tabs = store.tabs(of: window)
                     let selected = store.selected(in: window)

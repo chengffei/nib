@@ -60,6 +60,10 @@ private struct InboxPanel: View {
     let window: NSWindow?
     let close: () -> Void
     let go: (TerminalSession) -> Void
+    /// The list's own height: the popover takes it, up to a limit, and grows and shrinks with it (12-15: a scroll view
+    /// in a popover kept the height it opened with, so "Show all" scrolled in a short box).
+    @State private var contentHeight: CGFloat = 0
+    static let maxListHeight: CGFloat = 560
 
     var body: some View {
         let items = store.inbox
@@ -85,11 +89,13 @@ private struct InboxPanel: View {
                     }
                 }
                 .padding(.bottom, 10)
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { contentHeight = $0 }
             }
+            .frame(height: contentHeight > 0 ? min(contentHeight, Self.maxListHeight) : nil)
             .floatingScrollbar()
         }
         .frame(width: 340)
-        .frame(maxHeight: 560)
+        .frame(maxHeight: Self.maxListHeight + 40)
     }
 
     /// Today, Yesterday, Earlier, by the last thing that happened in each tab.

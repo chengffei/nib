@@ -573,8 +573,10 @@ private struct UsageCard: View {
                 Text(verbatim: Agents.adapter(kind).name).font(.system(size: 13, weight: .semibold))
                 Spacer()
                 // Color.clear keeps the hover area alive while the button is hidden: an empty view gets no hover events.
-                ZStack { Color.clear; refreshButton }
-                    .frame(width: 36, height: 28)
+                // The button sits at the trailing edge, in line with the percentages below (12-15: centred in the hover
+                // area, it hung 12 pt in from them).
+                ZStack(alignment: .trailing) { Color.clear; refreshButton }
+                    .frame(width: 36, height: 28, alignment: .trailing)
                     .contentShape(Rectangle())
                     .onHover { hovering = $0 }
             }
@@ -619,6 +621,8 @@ private struct UsageCard: View {
                     Image(systemName: failed ? "exclamationmark.arrow.circlepath" : "arrow.clockwise")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(failed ? Color.orange : Color.secondary)
+                        .frame(width: 24, height: 28, alignment: .trailing)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .help(failed ? "Couldn’t refresh the usage" : "Refresh")
@@ -647,17 +651,19 @@ private struct UsageCard: View {
 
     /// Within a day, how long until the reset ("in 2 hr 37 min"); later, the day and time without the year (12-12: a
     /// full date with the year was slow to read for a 5-hour limit).
+    /// The clock time of the reset first, as Claude Code's own /usage shows it, with how long that is from now after it
+    /// (12-16: "in 4 hr 51 min" alone made the reader do the sum). Today: the time; later: the weekday, date and time.
     static func resetText(_ resets: Date, now: Date = Date()) -> String {
-        let interval = resets.timeIntervalSince(now)
-        if interval < 24 * 3600 {
-            let formatter = DateComponentsFormatter()
-            formatter.allowedUnits = interval < 3600 ? [.minute] : [.hour, .minute]
-            formatter.unitsStyle = .short
-            let text = formatter.string(from: max(60, interval)) ?? ""
-            return String(format: String(localized: "Resets in %@"), text)
-        }
-        let day = resets.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().hour().minute())
-        return String(format: String(localized: "Resets %@"), day)
+        let interval = max(60, resets.timeIntervalSince(now))
+        let formatter = DateComponentsFormatter()
+        formatter.unitsStyle = .short
+        formatter.maximumUnitCount = 2
+        formatter.allowedUnits = interval < 3600 ? [.minute] : interval < 24 * 3600 ? [.hour, .minute] : [.day, .hour]
+        let left = formatter.string(from: interval) ?? ""
+        let when = Calendar.current.isDate(resets, inSameDayAs: now)
+            ? resets.formatted(.dateTime.hour().minute())
+            : resets.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().hour().minute())
+        return String(format: String(localized: "Resets %@ · in %@"), when, left)
     }
 
     private func contextText(_ usage: AgentUsage) -> String {

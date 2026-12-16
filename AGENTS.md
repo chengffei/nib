@@ -18,7 +18,7 @@ Conventions for anyone (people or coding agents) changing Nib. User-facing docs 
 - The shell talks to the core only through `window.nib.*` calls (`EditorWebView.send`) and `post({ type })` messages back.
   Neither side reaches into the other's internals.
 - Pure logic lives in files with no UI imports, so it can be checked without the app or a browser:
-  - Swift, Foundation / ImageIO only: `Pinyin.swift`, `ImageSizes.swift`. Checked by `scripts/unit/run.sh`.
+  - Swift, Foundation / ImageIO only: `Pinyin.swift`, `ImageSizes.swift`, `TerminalPaths.swift`. Checked by `scripts/unit/run.sh`.
   - JS, no DOM or CodeMirror at import time for the tested functions: `tableColumns.js` (`distribute`). Checked by `npm test`.
   New logic that can be pure should go in such a file, with checks.
 - Core modules import downward only: `main.js` → feature modules (`livePreview`, `table`, `readView`, …) → helpers

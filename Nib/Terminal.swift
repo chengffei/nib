@@ -496,6 +496,7 @@ final class TerminalStore: ObservableObject {
             self.changed()
         }
         session.view.onPasteWithoutText = { [weak session] pasteboard in session?.pasteImage(from: pasteboard) ?? false }
+        session.view.onPlainClick = { [weak session] click in session.flatMap { QuickView.action(for: click, in: $0) } }
         session.view.onBell = { attention() }
         session.view.onNotification = { _, _ in attention() }
         tabs.sessions.append(session)
@@ -916,7 +917,14 @@ enum TerminalKeys {
     private static func handle(keyCode: UInt16, mods: NSEvent.ModifierFlags, pressed: Shortcut?) -> Bool {
         let store = ShortcutStore.shared
         let terminals = TerminalStore.shared
-        let window = NSApp.keyWindow
+        var window = NSApp.keyWindow
+        if let quickView = window as? QuickView {
+            if quickView.handle(pressed, keyCode: keyCode) { return true }
+            guard keyCode == graveKeyCode, !mods.isDisjoint(with: .control) else { return false }
+            // The terminal keys mean the window below.
+            window = quickView.parent
+            quickView.close()
+        }
         if keyCode == graveKeyCode {
             if mods == .control, store.current("Show Terminal") == Shortcut("^`") { terminals.toggle(window); return true }
             if mods == [.control, .shift], store.current("New Terminal Tab") == Shortcut("$^`") { terminals.newTab(in: window); return true }

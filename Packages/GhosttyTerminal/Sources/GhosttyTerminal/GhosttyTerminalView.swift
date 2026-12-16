@@ -47,6 +47,11 @@ public final class GhosttyTerminalView: NSView, NSTextInputClient {
     /// Nib: ⌘V with no text on the clipboard (a screenshot, an image copied from a browser). The host decides what to type
     /// (Claude Code reads the image itself on ⌃V; a shell gets the path of a saved copy). Return true when handled.
     public var onPasteWithoutText: ((NSPasteboard) -> Bool)?
+    /// Nib: a plain click while the program takes the mouse. The host looks at the text there and may return an action to
+    /// run instead of passing the click on; nil leaves the click to the program.
+    public var onPlainClick: ((ClickedText) -> (() -> Void)?)?
+    /// Nib: a press the host wants, kept back until it proves to be a click (not the start of a drag).
+    private var heldClick: (event: NSEvent, action: () -> Void)?
     /// 손쉬운 사용이 읽는 화면 글(0.5초 캐시).
     var screenCache: (text: String, at: Date)?
 
@@ -299,6 +304,42 @@ public final class GhosttyTerminalView: NSView, NSTextInputClient {
         var lines = whole.components(separatedBy: "\n")
         while let last = lines.last, last.trimmingCharacters(in: .whitespaces).isEmpty { lines.removeLast() }
         return lines.suffix(max(1, lastLines)).joined(separator: "\n")
+    }
+
+    /// Nib: the screen rows around a click (up to two on each side) and the character clicked in its row.
+    public struct ClickedText {
+        public let rows: [String]
+        public let row: Int
+        public let offset: Int
+    }
+
+    private func clickedText(_ event: NSEvent) -> ClickedText? {
+        guard let surface else { return nil }
+        let size = ghostty_surface_size(surface)
+        guard size.cell_width_px > 0, size.cell_height_px > 0 else { return nil }
+        let point = convertToBacking(convert(event.locationInWindow, from: nil))
+        let height = convertToBacking(bounds).height
+        let column = Int(point.x / Double(size.cell_width_px)), row = Int((height - point.y) / Double(size.cell_height_px))
+        let columns = Int(size.columns), count = Int(size.rows)
+        guard (0..<columns).contains(column), (0..<count).contains(row) else { return nil }
+        // The row up to the clicked cell gives the character's position without measuring wide characters.
+        guard let cell = viewportText(row: row, from: column, to: column), !cell.allSatisfy(\.isWhitespace),
+              let upTo = viewportText(row: row, from: 0, to: column), !upTo.isEmpty else { return nil }
+        let first = max(0, row - 2), last = min(count - 1, row + 2)
+        let rows = (first...last).map { viewportText(row: $0, from: 0, to: columns - 1) ?? "" }
+        return ClickedText(rows: rows, row: row - first, offset: upTo.count - 1)
+    }
+
+    private func viewportText(row: Int, from: Int, to: Int) -> String? {
+        guard let surface else { return nil }
+        let point = { (x: Int) in
+            ghostty_point_s(tag: GHOSTTY_POINT_VIEWPORT, coord: GHOSTTY_POINT_COORD_EXACT, x: UInt32(x), y: UInt32(row))
+        }
+        var text = ghostty_text_s()
+        guard ghostty_surface_read_text(surface, ghostty_selection_s(top_left: point(from), bottom_right: point(to), rectangle: false), &text)
+        else { return nil }
+        defer { ghostty_surface_free_text(surface, &text) }
+        return text.text.map { String(decoding: UnsafeRawBufferPointer(start: $0, count: Int(text.text_len)), as: UTF8.self) }
     }
 
     /// 글자를 붙여 넣는다(테스트와 CLI용). 붙여넣기라 셸이 바로 실행하지 않는다 — 실행은 `pressReturn`.
@@ -554,10 +595,22 @@ public final class GhosttyTerminalView: NSView, NSTextInputClient {
 
     public override func mouseDown(with event: NSEvent) {
         if !isFocused { window?.makeFirstResponder(self) }
+        heldClick = nil
+        if let onPlainClick, let surface, ghostty_surface_mouse_captured(surface),
+           event.clickCount == 1, event.modifierFlags.isDisjoint(with: [.command, .shift, .option, .control]),
+           let clicked = clickedText(event), let action = onPlainClick(clicked) {
+            heldClick = (event, action)
+            return
+        }
         sendButton(GHOSTTY_MOUSE_PRESS, GHOSTTY_MOUSE_LEFT, event)
     }
 
     public override func mouseUp(with event: NSEvent) {
+        if let held = heldClick {
+            heldClick = nil
+            held.action()
+            return
+        }
         sendButton(GHOSTTY_MOUSE_RELEASE, GHOSTTY_MOUSE_LEFT, event)
         if let surface { ghostty_surface_mouse_pressure(surface, 0, 0) }
     }
@@ -601,7 +654,17 @@ public final class GhosttyTerminalView: NSView, NSTextInputClient {
         ghostty_surface_mouse_pos(surface, point.x, frame.height - point.y, Self.mods(event.modifierFlags))
     }
 
-    public override func mouseDragged(with event: NSEvent) { mouseMoved(with: event) }
+    public override func mouseDragged(with event: NSEvent) {
+        if let held = heldClick {
+            let from = held.event.locationInWindow, to = event.locationInWindow
+            guard hypot(to.x - from.x, to.y - from.y) > 3 else { return }
+            // A drag after all (selecting text): the program gets the press it missed, where it happened.
+            heldClick = nil
+            mouseMoved(with: held.event)
+            sendButton(GHOSTTY_MOUSE_PRESS, GHOSTTY_MOUSE_LEFT, held.event)
+        }
+        mouseMoved(with: event)
+    }
     public override func rightMouseDragged(with event: NSEvent) { mouseMoved(with: event) }
     public override func otherMouseDragged(with event: NSEvent) { mouseMoved(with: event) }
 

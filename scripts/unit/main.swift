@@ -227,5 +227,35 @@ do {
     check(md == "# T\n\n- Folder: ~/x\n\n## You\n\nFix the bug\n\n## Claude\n\nLooking.\nDone.\n\n## You\n\nThanks\n", "markdown export: prompts and answers only, one heading per answer: \(md.debugDescription)")
 }
 
+// TerminalPaths.match
+do {
+    let files: Set<String> = ["/r/docs/PRD-Whitelist-Phase1.md", "/r/todo.md", "/r/中文 笔记.md", "/r/需求说明.md"]
+    let resolve = { (p: String) -> String? in
+        let full = p.hasPrefix("/") ? p : "/r/" + p
+        return files.contains(full) ? full : nil
+    }
+    func at(_ rows: [String], _ row: Int, _ needle: String) -> TerminalPaths.Match? {
+        let line = rows[row]
+        let offset = line.distance(from: line.startIndex, to: line.range(of: needle)!.lowerBound)
+        return TerminalPaths.match(rows: rows, row: row, offset: offset, resolve: resolve)
+    }
+    let wrapped = ["  /r/docs/PRD-White", "  list-Phase1.md", "  /r/todo.md", "  next words"]
+    let prd = TerminalPaths.Match(path: "/r/docs/PRD-Whitelist-Phase1.md", line: nil), todo = TerminalPaths.Match(path: "/r/todo.md", line: nil)
+    check(at(wrapped, 0, "docs") == prd, "path wrapped onto the next row, clicked on its first row")
+    check(at(wrapped, 1, "Phase") == prd, "path wrapped onto the next row, clicked on its second row")
+    check(at(wrapped, 2, "todo") == todo, "a path on a row of its own")
+    check(at(wrapped, 3, "next") == nil, "plain words are no path")
+    check(at(["  /r/docs/PR", "  D-Whitelist-Ph", "  ase1.md"], 1, "White") == prd, "path over three rows, clicked in the middle")
+    check(at(["⏺ Update(docs/PRD-Whitelist-Phase1.md)"], 0, "docs") == prd, "relative path in a tool row")
+    check(at(["see todo.md:42, then"], 0, "todo") == .init(path: "/r/todo.md", line: 42), "line number")
+    check(at(["改了「todo.md」和别的"], 0, "todo") == todo, "Chinese quotes end a path")
+    check(at(["已记到todo.md里"], 0, "todo") == todo, "Chinese words right around a path")
+    check(at(["见 需求说明.md。"], 0, "说") == .init(path: "/r/需求说明.md", line: nil), "Chinese file name")
+    check(at(["@todo.md"], 0, "todo") == todo, "mention")
+    check(at(["gone.md todo.mdx"], 0, "gone") == nil && at(["gone.md todo.mdx"], 0, "todo") == nil, "missing files and other extensions")
+    check(TerminalPaths.bases(from: "/a/b/c") { $0 == "/a/b" } == ["/a/b/c", "/a/b"], "folders up to the repository")
+    check(TerminalPaths.bases(from: "/a/b") { _ in false } == ["/a/b"], "no repository: the folder alone")
+}
+
 print(failures == 0 ? "unit checks passed" : "\(failures) failed")
 exit(failures == 0 ? 0 : 1)

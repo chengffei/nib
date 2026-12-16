@@ -622,6 +622,14 @@ window.nib = {
   },
   /** The heading at position index was clicked in the outline panel. */
   gotoHeading: (index) => outline.go(index),
+  /** Brings a line (1-based) to the top, for a quick view opened at "notes.md:42". Parsed up to there first: past the
+   *  parsed part the text would show as source until the background parser gets to it. */
+  gotoLine(line) {
+    const { doc } = view.state
+    const pos = doc.line(Math.min(Math.max(line, 1), doc.lines)).from
+    ensureSyntaxTree(view.state, Math.min(doc.length, pos + 10000), 300)
+    view.dispatch({ effects: EditorView.scrollIntoView(pos, { y: 'start', yMargin: 24 }) })
+  },
   undo: () => undo(view),
   redo: () => redo(view),
   setMode,

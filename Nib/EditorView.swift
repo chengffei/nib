@@ -252,6 +252,20 @@ struct EditorView: NSViewRepresentable {
                                     }
                                 }
                             }
+                            // NIB_CLICK=column,row: a plain click on that terminal cell three seconds later (QuickView).
+                            if let cell = ProcessInfo.processInfo.environment["NIB_CLICK"]?.split(separator: ",").compactMap({ Double($0) }), cell.count == 2 {
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                                    let view = session.view
+                                    let point = view.convert(NSPoint(x: (cell[0] + 0.5) * view.cellSize.width,
+                                                                     y: view.bounds.height - (cell[1] + 0.5) * view.cellSize.height), to: nil)
+                                    for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                                        if let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                                          windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) {
+                                            type == .leftMouseDown ? view.mouseDown(with: event) : view.mouseUp(with: event)
+                                        }
+                                    }
+                                }
+                            }
                             // NIB_TABS=n: n terminal tabs in all, to look at the tab bar.
                             for _ in 1..<max(1, Int(ProcessInfo.processInfo.environment["NIB_TABS"] ?? "") ?? 1) { TerminalStore.shared.newTab(in: window) }
                         }
@@ -272,7 +286,7 @@ struct EditorView: NSViewRepresentable {
                 // Once this one is shown, prepare an engine for the next one.
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { EditorPool.shared.prewarm() }
             case "open":
-                if let link = body["url"] as? String { open(link) }
+                if let link = body["url"] as? String { Self.open(link, base: lastBase) }
             case "outline":
                 let items = body["items"] as? [[String: Any]] ?? []
                 controller.outline = items.enumerated().map { index, item in
@@ -326,7 +340,7 @@ struct EditorView: NSViewRepresentable {
         }
 
         /// Hand URLs to the browser; relative links to other md files open in a new tab; for other files only viewable types are let through, the rest are revealed in Finder.
-        private func open(_ link: String) {
+        static func open(_ link: String, base: String?) {
             if let url = URL(string: link), let scheme = url.scheme?.lowercased(), ["http", "https", "mailto"].contains(scheme) {
                 NSWorkspace.shared.open(url)
                 return
@@ -341,8 +355,8 @@ struct EditorView: NSViewRepresentable {
                 file = URL(fileURLWithPath: path)
             } else if path.hasPrefix("~") {
                 file = URL(fileURLWithPath: NSString(string: path).expandingTildeInPath)
-            } else if let lastBase {
-                file = URL(fileURLWithPath: lastBase).appendingPathComponent(path)
+            } else if let base {
+                file = URL(fileURLWithPath: base).appendingPathComponent(path)
             } else {
                 return
             }
@@ -408,6 +422,7 @@ final class EditorPool {
     /// document) alive; recycling it keeps the count at one spare however many tabs are closed.
     func recycle(_ webView: EditorWebView) {
         webView.target = nil
+        webView.onMessage = nil
         webView.send("nib.load(text, base, top)", ["text": "", "base": NSNull(), "top": 0])
         spare = webView
         scheduleRelease()
@@ -428,6 +443,8 @@ final class EditorWebView: WKWebView {
     /// All live engines; they must be notified one by one when settings change.
     static let all = NSHashTable<EditorWebView>.weakObjects()
     var target: EditorView.Coordinator?
+    /// Takes the page's messages when the engine shows no document (QuickView).
+    var onMessage: ((String, [String: Any]) -> Void)?
     private var booted = false
     private var queue: [(String, [String: Any])] = []
 
@@ -464,7 +481,8 @@ final class EditorWebView: WKWebView {
     }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        guard Self.hasImages(sender), let target else { return super.performDragOperation(sender) }
+        guard Self.hasImages(sender) else { return super.performDragOperation(sender) }
+        guard let target else { return false }
         let point = convert(sender.draggingLocation, from: nil)
         return target.dropImages(from: sender.draggingPasteboard, at: CGPoint(x: point.x, y: isFlipped ? point.y : bounds.height - point.y))
     }
@@ -532,7 +550,7 @@ final class EditorWebView: WKWebView {
             for (script, arguments) in waiting { send(script, arguments) }
             return
         }
-        target?.handle(type, body)
+        if let onMessage { onMessage(type, body) } else { target?.handle(type, body) }
     }
 }
 

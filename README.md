@@ -37,6 +37,7 @@ Editor, terminal, Finder. Now it’s one window: read what AI wrote, fix a line,
 
 - **A terminal beside the document.** ``⌃` `` opens it on the left, right or bottom. It's [Ghostty](https://ghostty.org)'s engine drawing natively with Metal, so long agent sessions stay smooth.
 - **Tabs, many of them.** `⌘T` opens another terminal tab while you're typing in one; click the selected tab’s name to rename it, as in Finder. Drag the gap to resize, or maximize the terminal to the top.
+- **Quick view.** Click a Markdown path in Claude Code’s output and it opens rendered over the window. Esc or a click elsewhere puts it away; `⌘↩` opens it in a tab.
 - **Terminals outlive documents.** Close the last document and the terminal stays, in a window of its own. Open a document there and it moves back beside it.
 - **Back where you left off.** Quit and reopen Nib: terminal tabs come back with their names and folders, and Claude Code sessions resume.
 - **Tiles, not panels.** Document, terminal and sidebar sit as cards with a gap between them; the one you're typing in has an accent outline.

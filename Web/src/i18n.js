@@ -4,6 +4,8 @@
 
 const TABLES = {
   'zh-Hans': {
+    Revert: '撤回', 'Changed outside Nib: $ places': 'Nib 之外改了 $ 处', Show: '查看', 'Revert all': '全部撤回', Dismiss: '知道了',
+    'Put back what was here before the file was changed': '恢复文件被改动前这里的内容',
     Find: '查找', Replace: '替换', next: '下一个', previous: '上一个', all: '全部',
     'match case': '区分大小写', regexp: '正则', 'by word': '全词', replace: '替换', 'replace all': '全部替换',
     close: '关闭', Done: '完成', 'No results': '无结果', '$1 of $2': '$1/$2', 'current match': '当前匹配',
@@ -12,6 +14,8 @@ const TABLES = {
     'Diagram could not be rendered: ': '图表无法渲染：',
   },
   'zh-Hant': {
+    Revert: '還原', 'Changed outside Nib: $ places': 'Nib 之外改了 $ 處', Show: '檢視', 'Revert all': '全部還原', Dismiss: '知道了',
+    'Put back what was here before the file was changed': '恢復檔案被改動前這裡的內容',
     Find: '尋找', Replace: '取代', next: '下一個', previous: '上一個', all: '全部',
     'match case': '區分大小寫', regexp: '正規表示式', 'by word': '全字', replace: '取代', 'replace all': '全部取代',
     close: '關閉', Done: '完成', 'No results': '沒有結果', '$1 of $2': '$1/$2', 'current match': '目前相符項目',
@@ -20,6 +24,8 @@ const TABLES = {
     'Diagram could not be rendered: ': '無法繪製圖表：',
   },
   ja: {
+    Revert: '元に戻す', 'Changed outside Nib: $ places': 'Nib の外で $ か所変更', Show: '表示', 'Revert all': 'すべて元に戻す', Dismiss: '閉じる',
+    'Put back what was here before the file was changed': 'ファイルが変更される前の内容に戻す',
     Find: '検索', Replace: '置換', next: '次へ', previous: '前へ', all: 'すべて',
     'match case': '大文字と小文字を区別', regexp: '正規表現', 'by word': '単語単位', replace: '置換', 'replace all': 'すべて置換',
     close: '閉じる', Done: '完了', 'No results': '一致なし', '$1 of $2': '$1/$2', 'current match': '現在の一致',
@@ -28,6 +34,8 @@ const TABLES = {
     'Diagram could not be rendered: ': '図を描画できません：',
   },
   ko: {
+    Revert: '되돌리기', 'Changed outside Nib: $ places': 'Nib 밖에서 $곳 변경됨', Show: '보기', 'Revert all': '모두 되돌리기', Dismiss: '닫기',
+    'Put back what was here before the file was changed': '파일이 바뀌기 전 내용으로 되돌립니다',
     Find: '찾기', Replace: '대치', next: '다음', previous: '이전', all: '모두',
     'match case': '대소문자 구분', regexp: '정규 표현식', 'by word': '단어 단위', replace: '대치', 'replace all': '모두 대치',
     close: '닫기', Done: '완료', 'No results': '결과 없음', '$1 of $2': '$1/$2', 'current match': '현재 일치 항목',
@@ -36,6 +44,8 @@ const TABLES = {
     'Diagram could not be rendered: ': '다이어그램을 렌더링할 수 없음: ',
   },
   de: {
+    Revert: 'Zurücknehmen', 'Changed outside Nib: $ places': 'Außerhalb von Nib geändert: $ Stellen', Show: 'Zeigen', 'Revert all': 'Alle zurücknehmen', Dismiss: 'Ausblenden',
+    'Put back what was here before the file was changed': 'Stellt wieder her, was hier vor der Änderung der Datei stand',
     Find: 'Suchen', Replace: 'Ersetzen', next: 'Weiter', previous: 'Zurück', all: 'Alle',
     'match case': 'Groß-/Kleinschreibung beachten', regexp: 'Regulärer Ausdruck', 'by word': 'Ganzes Wort', replace: 'Ersetzen', 'replace all': 'Alle ersetzen',
     close: 'Schließen', Done: 'Fertig', 'No results': 'Keine Treffer', '$1 of $2': '$1 von $2', 'current match': 'Aktueller Treffer',
@@ -44,6 +54,8 @@ const TABLES = {
     'Diagram could not be rendered: ': 'Diagramm kann nicht dargestellt werden: ',
   },
   fr: {
+    Revert: 'Rétablir', 'Changed outside Nib: $ places': 'Modifié hors de Nib : $ endroits', Show: 'Voir', 'Revert all': 'Tout rétablir', Dismiss: 'Fermer',
+    'Put back what was here before the file was changed': 'Remet ce qui était là avant la modification du fichier',
     Find: 'Rechercher', Replace: 'Remplacer', next: 'Suivant', previous: 'Précédent', all: 'Tout',
     'match case': 'Respecter la casse', regexp: 'Expression régulière', 'by word': 'Mot entier', replace: 'Remplacer', 'replace all': 'Tout remplacer',
     close: 'Fermer', Done: 'Terminé', 'No results': 'Aucun résultat', '$1 of $2': '$1 sur $2', 'current match': 'Occurrence actuelle',
@@ -52,6 +64,8 @@ const TABLES = {
     'Diagram could not be rendered: ': 'Impossible d’afficher le diagramme : ',
   },
   es: {
+    Revert: 'Revertir', 'Changed outside Nib: $ places': 'Cambiado fuera de Nib: $ sitios', Show: 'Ver', 'Revert all': 'Revertir todo', Dismiss: 'Cerrar',
+    'Put back what was here before the file was changed': 'Vuelve a poner lo que había aquí antes de cambiar el archivo',
     Find: 'Buscar', Replace: 'Reemplazar', next: 'Siguiente', previous: 'Anterior', all: 'Todo',
     'match case': 'Coincidir mayúsculas', regexp: 'Expresión regular', 'by word': 'Palabra completa', replace: 'Reemplazar', 'replace all': 'Reemplazar todo',
     close: 'Cerrar', Done: 'OK', 'No results': 'Sin resultados', '$1 of $2': '$1 de $2', 'current match': 'Coincidencia actual',

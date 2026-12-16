@@ -30,6 +30,38 @@ enum ClaudeTranscript {
         return title
     }
 
+    /// The whole conversation as Markdown (12-15): the prompts and answers in order, under "You" and "Claude" headings;
+    /// thinking, tool calls and results, sub-agent lines and slash-command echoes left out. `header` goes under the title.
+    static func markdown(_ jsonl: String, title: String, header: [String], you: String = "You", claude: String = "Claude") -> String {
+        var out = "# \(title)\n\n" + header.map { "- \($0)" }.joined(separator: "\n") + "\n"
+        var lastRole = ""
+        var lastMessageID = ""
+        for line in jsonl.split(separator: "\n", omittingEmptySubsequences: true) {
+            guard line.contains("\"message\""),
+                  let entry = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
+                  let role = entry["type"] as? String, role == "user" || role == "assistant",
+                  entry["isSidechain"] as? Bool != true, entry["isMeta"] as? Bool != true,
+                  let message = entry["message"] as? [String: Any] else { continue }
+            var texts: [String] = []
+            if let text = message["content"] as? String { texts = [text] }
+            else if let blocks = message["content"] as? [[String: Any]] {
+                texts = blocks.compactMap { $0["type"] as? String == "text" ? $0["text"] as? String : nil }
+            }
+            texts = texts.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty && !$0.hasPrefix("<command-") && !$0.hasPrefix("<local-command") && !$0.hasPrefix("[Request interrupted") }
+            guard !texts.isEmpty else { continue }
+            let messageID = message["id"] as? String ?? ""
+            // One answer is written as several lines with the same message id: one heading for all of them.
+            if role != lastRole || role == "user" || messageID != lastMessageID {
+                out += "\n## \(role == "user" ? you : claude)\n\n"
+            }
+            out += texts.joined(separator: "\n\n") + "\n"
+            lastRole = role
+            lastMessageID = messageID
+        }
+        return out
+    }
+
     /// The text blocks of the last assistant message that has any text (sub-agent lines left out), joined by blank lines.
     /// One message is written as several lines (thinking, text, tool use), all with the same message id.
     static func lastAnswer(_ jsonl: String) -> String? {

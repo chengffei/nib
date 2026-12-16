@@ -35,6 +35,10 @@ config.userContentController.add(handler, name: "nib")
 let json = String(data: try! JSONEncoder().encode(text), encoding: .utf8)!
 config.userContentController.addUserScript(
     WKUserScript(source: "window.__nibInitialText = \(json);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+// A script error at load is the usual reason the editor never reports ready: say which (12-15).
+config.userContentController.addUserScript(
+    WKUserScript(source: "window.addEventListener('error', (e) => webkit.messageHandlers.nib.postMessage({ type: 'log', text: 'error: ' + e.message + ' @' + e.lineno + ':' + e.colno }))",
+                 injectionTime: .atDocumentStart, forMainFrameOnly: true))
 
 let frame = NSRect(x: 0, y: 0, width: 900, height: 1250)
 let window = NSWindow(contentRect: frame, styleMask: [.titled], backing: .buffered, defer: false)
@@ -54,6 +58,7 @@ let settle = "await new Promise((r) => requestAnimationFrame(() => requestAnimat
 // A page that never reports ready is a failure, not something to wait out.
 after(10) {
     print("timed out: the editor never reported ready")
+    for message in handler.messages where message["type"] as? String == "log" { print(message["text"] ?? "") }
     exit(1)
 }
 handler.onReady = {

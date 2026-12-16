@@ -769,7 +769,8 @@ struct TabStrip: View {
 
     var body: some View {
         if model.tabs.count == 1, let tab = model.tabs.first {
-            DocumentTitle(tab: tab, renaming: model.renaming == tab.id, finish: { model.finishRename(tab.id, to: $0) })
+            DocumentTitle(tab: tab, renaming: model.renaming == tab.id, finish: { model.finishRename(tab.id, to: $0) },
+                          togglePin: { model.togglePin(tab.id) })
                 .contentShape(Rectangle())
                 .onTapGesture { model.click(tab.id) }
                 .contextMenu { TabMenu(tab: tab, model: model) }
@@ -787,7 +788,7 @@ struct TabStrip: View {
                           select: { model.click(tab.id) }, close: { model.close(tab.id) },
                           renaming: model.renaming == tab.id, rename: { model.beginRename(tab.id) },
                           finish: { model.finishRename(tab.id, to: $0) },
-                          unpin: { model.togglePin(tab.id) },
+                          togglePin: { model.togglePin(tab.id) },
                           shortcut: hint.visible ? CommandHint.number(at: index, of: model.tabs.count) : nil)
                     .contextMenu { TabMenu(tab: tab, model: model) }
                     .onHover { inside in
@@ -820,7 +821,7 @@ private struct TabButton: View {
     var renaming = false
     var rename: () -> Void = {}
     var finish: (String?) -> Void = { _ in }
-    var unpin: () -> Void = {}
+    var togglePin: () -> Void = {}
     /// Shown on the right while ⌘ is held (see CommandHint).
     var shortcut: Int? = nil
 
@@ -848,17 +849,15 @@ private struct TabButton: View {
                 .truncationMode(.middle)
                 .foregroundStyle(tab.selected ? .primary : .secondary)
                 // Narrow tabs give up margin for the close button; if too narrow (<40), draw no text at all rather than leave only an ellipsis.
-                // A pinned tab keeps room on the left for its pin, which is always shown.
+                // A pinned tab keeps room on the right for its pin, which is always shown.
                 .padding(.horizontal, min(24, width * 0.2))
-                .padding(.leading, tab.pinned ? max(0, 20 - min(24, width * 0.2)) : 0)
+                .padding(.trailing, tab.pinned ? max(0, 20 - min(24, width * 0.2)) : 0)
                 .opacity(width < 40 ? 0 : 1)
             }
             // Left slot: close on hover, a dot when there are unsaved changes; the title stays centred and does not jump.
+            // A pinned tab has no close button (as in VS Code): its pin on the right unpins it.
             HStack {
-                if tab.pinned && !single && (hovering || !tab.edited) {
-                    // A pinned tab shows a pin where others show close; clicking it unpins (as in VS Code).
-                    PinButton(hovering: hovering, action: unpin)
-                } else if hovering && !single {
+                if hovering && !single && !tab.pinned {
                     CloseButton(action: close)
                 } else if tab.edited {
                     Circle().fill(.secondary).frame(width: 6, height: 6).frame(width: 18)
@@ -866,6 +865,15 @@ private struct TabButton: View {
                 Spacer(minLength: 0)
             }
             .padding(.leading, 4)
+            // Right slot: the pin (12-15). Filled and always shown on a pinned tab, a click unpins; an outline on hover over
+            // any other tab with a file, a click pins. Untitled documents cannot be pinned.
+            if tab.url != nil, !renaming, shortcut == nil, tab.pinned || hovering {
+                HStack {
+                    Spacer(minLength: 0)
+                    PinToggle(pinned: tab.pinned, action: togglePin)
+                }
+                .padding(.trailing, 4)
+            }
         }
         .frame(width: width, height: TabMetrics.height)
         .background(
@@ -891,6 +899,8 @@ private struct DocumentTitle: View {
     let tab: TabStripModel.Tab
     let renaming: Bool
     let finish: (String?) -> Void
+    var togglePin: () -> Void = {}
+    @State private var hovering = false
 
     var body: some View {
         HStack(spacing: 5) {
@@ -906,14 +916,16 @@ private struct DocumentTitle: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
             }
-            if tab.pinned && !renaming {
-                Image(systemName: "pin.fill").font(.system(size: 10)).foregroundStyle(.tertiary).rotationEffect(.degrees(45))
-                    .help("Pinned")
+            // The pin after the name (12-15): filled and always shown when pinned, an outline on hover otherwise; a click toggles.
+            if tab.url != nil, !renaming, tab.pinned || hovering {
+                PinToggle(pinned: tab.pinned, action: togglePin)
             }
             if tab.edited && !renaming {
                 Text("— Edited").font(.system(size: 13)).foregroundStyle(.tertiary).lineLimit(1).fixedSize()
             }
         }
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovering)
         .accessibilityElement(children: .combine)
     }
 
@@ -952,22 +964,24 @@ private struct TabMenu: View {
     }
 }
 
-/// The pin on a pinned tab: faint at rest, a button to unpin on hover.
-private struct PinButton: View {
-    let hovering: Bool
+/// The pin beside a tab's name: filled when the tab is pinned (a click unpins), an outline when it is not (a click pins).
+private struct PinToggle: View {
+    let pinned: Bool
     let action: () -> Void
+    @State private var hovering = false
     var body: some View {
         Button(action: action) {
-            Image(systemName: hovering ? "pin.slash" : "pin.fill")
-                .font(.system(size: 9, weight: .medium))
-                .rotationEffect(.degrees(hovering ? 0 : 45))
-                .foregroundStyle(hovering ? .secondary : .tertiary)
+            Image(systemName: pinned ? "pin.fill" : "pin")
+                .font(.system(size: 10, weight: .medium))
+                .rotationEffect(.degrees(45))
+                .foregroundStyle(pinned || hovering ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary))
                 .frame(width: 18, height: 16)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("Unpin Tab")
-        .accessibilityLabel(Text("Unpin Tab"))
+        .onHover { hovering = $0 }
+        .help(pinned ? "Unpin Tab" : "Pin Tab")
+        .accessibilityLabel(Text(pinned ? "Unpin Tab" : "Pin Tab"))
     }
 }
 

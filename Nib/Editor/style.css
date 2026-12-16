@@ -125,6 +125,8 @@ img:not(.nib-img-pending) { transition: opacity 0.15s ease-out; }
 .nib .nib-table-wrap table { border-collapse: collapse; font-size: 0.94em; line-height: 1.45; }
 .nib .nib-table-wrap th, .nib .nib-table-wrap td { padding: 7px 20px 7px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--sep); }
 .nib .nib-table-wrap th { font-weight: 600; }
+.nib .nib-table-wrap td[contenteditable], .nib .nib-table-wrap th[contenteditable] { min-width: 2em; outline: none; border-radius: 3px; }
+.nib .nib-table-wrap td:focus, .nib .nib-table-wrap th:focus { box-shadow: inset 0 0 0 1.5px var(--accent); }
 .nib .nib-table-wrap tr:last-child td { border-bottom: none; }
 .nib .nib-table-wrap .nib-img { max-width: 240px; }
 .nib .nib-table-wrap code { font-family: var(--mono); font-size: 0.9em; background: var(--fill); border-radius: 4px; padding: 0.1em 0.3em; }
@@ -227,3 +229,17 @@ img:not(.nib-img-pending) { transition: opacity 0.15s ease-out; }
 ::highlight(nib-find) { background-color: rgba(255, 204, 0, 0.4); color: inherit; }
 ::highlight(nib-find-current) { background-color: rgba(255, 170, 0, 0.9); color: #000; }
 
+/* Changes from outside Nib (changes.js): tinted lines, a mark where lines were removed, a revert button at the end of each, and the bar above. */
+.nib .cm-line.nib-changed { background: rgba(255, 170, 0, 0.14); }
+.nib .cm-line.nib-deleted { box-shadow: inset 0 2px 0 rgba(255, 69, 58, 0.55); }
+.nib .nib-revert { margin-left: 8px; padding: 0 6px; border: 0; border-radius: 4px; background: var(--fill); color: var(--text2); font: 11px var(--sans); line-height: 18px; vertical-align: middle; cursor: default; -webkit-user-select: none; }
+.nib .nib-revert:hover { background: var(--sep); color: var(--text); }
+#nib-changes { display: flex; align-items: center; gap: 8px; padding: 6px 14px; background: rgba(255, 170, 0, 0.12); border-bottom: 0.5px solid var(--sep); font: 12px var(--sans); color: var(--text); -webkit-user-select: none; }
+#nib-changes[hidden] { display: none; }
+#nib-changes span { flex: 1; }
+#nib-changes button { padding: 2px 10px; border: 0.5px solid var(--sep); border-radius: 6px; background: var(--btn); color: var(--text); font: 12px var(--sans); }
+#nib-changes button:hover { background: var(--fill); }
+@media (prefers-color-scheme: dark) {
+  .nib .cm-line.nib-changed { background: rgba(255, 170, 0, 0.18); }
+  #nib-changes { background: rgba(255, 170, 0, 0.16); }
+}

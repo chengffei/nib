@@ -28,6 +28,8 @@ import { createReadView } from './readView.js'
 import { phrases } from './i18n.js'
 import { createWordCounter } from './wordCount.js'
 import { createOutline } from './outline.js'
+import { changeCount, changesField, dismissChanges, markChanges, revertAll, showNextChange } from './changes.js'
+import { t as phrase } from './i18n.js'
 import { tables } from './table.js'
 import { htmlToMarkdown, inCode } from './htmlPaste.js'
 import { EXPORT_CSS } from './exportStyle.js'
@@ -281,6 +283,7 @@ function makeState(doc, saved) {
     extensions: [
       EditorState.phrases.of(phrases),
       history(),
+      changesField,
       EditorView.lineWrapping,
       EditorState.tabSize.of(4),
       markdown({ base: markdownLanguage, codeLanguages, extensions: [frontmatter] }),
@@ -340,6 +343,7 @@ function makeState(doc, saved) {
           wordCounter.schedule()
           scheduleSelection()
         }
+        if (changeCount(update.state) !== changeCount(update.startState)) changesBar.update()
         // The outline also changes when the cursor enters or leaves a lone "-" line under a paragraph (typingListUnder).
         const onDash = (st) => isLoneDash(st.doc.lineAt(st.selection.main.head).text)
         if (update.docChanged || (update.selectionSet && (onDash(update.startState) || onDash(update.state)))) outline.schedule()
@@ -492,6 +496,41 @@ window.addEventListener('keydown', (event) => {
   scroller.scrollTo({ top, behavior: smooth ? 'smooth' : 'auto' })
 })
 
+// A bar above the editor while changes from outside are marked (changes.js): seen in read mode too, where the marks are
+// not; Show switches to editing and steps through them.
+const changesBar = (() => {
+  const bar = document.createElement('div')
+  bar.id = 'nib-changes'
+  bar.hidden = true
+  const label = document.createElement('span')
+  const button = (text, action) => {
+    const el = document.createElement('button')
+    el.type = 'button'
+    el.textContent = phrase(text)
+    el.addEventListener('click', action)
+    return el
+  }
+  let last = -1
+  bar.append(
+    label,
+    button('Show', () => {
+      if (mode === 'read') setMode('edit')
+      last = showNextChange(view, last) ?? -1
+    }),
+    button('Revert all', () => revertAll(view)),
+    button('Dismiss', () => dismissChanges(view)),
+  )
+  document.body.prepend(bar)
+  return {
+    update() {
+      const count = changeCount(view.state)
+      bar.hidden = count === 0
+      if (count) label.textContent = phrase('Changed outside Nib: $ places').replace('$', String(count))
+      else last = -1
+    },
+  }
+})()
+
 window.nib = {
   load,
   /** Only called for external changes (the file on disk rewritten, Versions rollback); does not echo a change back.
@@ -517,6 +556,8 @@ window.nib = {
       changes: { from: start, to: endPrev, insert: next.slice(start, endNext) },
       annotations: external.of(true),
     })
+    // What changed is marked (changes.js), so an agent's edits can be seen and taken back.
+    markChanges(view, prev, next)
     const restore = () => {
       scroller.scrollTop = atBottom ? scroller.scrollHeight : top
     }
@@ -571,6 +612,13 @@ window.nib = {
     })
     view.focus()
     return true
+  },
+  /** Dropped images: inserted as lines of their own where they landed (viewport coordinates), else at the cursor. */
+  insertTextAt(text, x, y) {
+    if (view.state.readOnly) return false
+    const pos = view.posAtCoords({ x, y })
+    if (pos != null) view.dispatch({ selection: { anchor: pos } })
+    return this.insertText(text)
   },
   /** The heading at position index was clicked in the outline panel. */
   gotoHeading: (index) => outline.go(index),

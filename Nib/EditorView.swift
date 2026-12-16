@@ -310,6 +310,21 @@ struct EditorView: NSViewRepresentable {
             return true
         }
 
+        /// Image files (or a picture) dropped on the document (12-15): stored like a pasted image and linked where they landed.
+        /// False means the drop is not Nib's to handle.
+        func dropImages(from pasteboard: NSPasteboard, at point: CGPoint) -> Bool {
+            guard controller.mode != .read else { return false }
+            do {
+                guard let markdown = try ImagePaste.markdown(from: pasteboard, documentURL: controller.fileURL, text: text.wrappedValue)
+                else { return false }
+                NibApp.log("drop image \(markdown)")
+                host?.webView?.send("nib.insertTextAt(text, x, y)", ["text": markdown, "x": point.x, "y": point.y])
+            } catch {
+                if let window = host?.window { NSAlert(error: error).beginSheetModal(for: window) } else { NSApp.presentError(error) }
+            }
+            return true
+        }
+
         /// Hand URLs to the browser; relative links to other md files open in a new tab; for other files only viewable types are let through, the rest are revealed in Finder.
         private func open(_ link: String) {
             if let url = URL(string: link), let scheme = url.scheme?.lowercased(), ["http", "https", "mailto"].contains(scheme) {
@@ -430,6 +445,28 @@ final class EditorWebView: WKWebView {
 
     @objc private func sendSelectionToClaude() {
         IDEServer.shared.sendSelectionToClaude(from: window)
+    }
+
+    // Image files dragged in (from Finder, a browser, Clip) are stored and linked (12-15); WebKit would navigate to the file.
+    private static func hasImages(_ sender: NSDraggingInfo) -> Bool {
+        let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        if urls.contains(where: { UTType(filenameExtension: $0.pathExtension)?.conforms(to: .image) == true }) { return true }
+        let types = sender.draggingPasteboard.types ?? []
+        return urls.isEmpty && !types.contains(.string) && (types.contains(.png) || types.contains(.tiff))
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        Self.hasImages(sender) ? .copy : super.draggingEntered(sender)
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        Self.hasImages(sender) ? .copy : super.draggingUpdated(sender)
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        guard Self.hasImages(sender), let target else { return super.performDragOperation(sender) }
+        let point = convert(sender.draggingLocation, from: nil)
+        return target.dropImages(from: sender.draggingPasteboard, at: CGPoint(x: point.x, y: isFlipped ? point.y : bounds.height - point.y))
     }
 
     static func make() -> EditorWebView {

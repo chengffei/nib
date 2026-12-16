@@ -15,6 +15,20 @@ enum TerminalPosition: String, CaseIterable, Identifiable {
     }
 }
 
+/// Where a new terminal tab starts (Settings › Terminal, 12-15).
+enum TerminalStart: String, CaseIterable, Identifiable {
+    case workspace, document, home, folder
+    var id: String { rawValue }
+    var label: LocalizedStringKey {
+        switch self {
+        case .workspace: "Document’s workspace folder"
+        case .document: "Document’s folder"
+        case .home: "Home folder"
+        case .folder: "A fixed folder"
+        }
+    }
+}
+
 /// One shell, shown as a tab in a terminal tile. The view is libghostty drawing with Metal in this process
 /// (Packages/GhosttyTerminal); the shell is the user's login shell.
 @MainActor
@@ -749,11 +763,20 @@ final class TerminalStore: ObservableObject {
         return path.isEmpty ? session.workingDirectory : path
     }
 
-    /// Start in the workspace folder that holds the document, else the document's folder, else the first workspace folder, else home.
+    /// Where a new tab starts, by Settings › Terminal. Default: the workspace folder that holds the document, else the
+    /// document's folder, else the first workspace folder, else home. A fixed folder that no longer exists falls back to that.
     static func workingDirectory(for window: NSWindow) -> String {
-        let folders = AppSettings.shared.workspaceFolders
+        let settings = AppSettings.shared
+        let folders = settings.workspaceFolders
         let shown = WindowTabs.shared.tabs(for: window).selected ?? window
-        if let file = NSDocumentController.shared.document(for: shown)?.fileURL {
+        let file = NSDocumentController.shared.document(for: shown)?.fileURL
+        switch settings.terminalStart {
+        case .home: return NSHomeDirectory()
+        case .folder where FileManager.default.fileExists(atPath: settings.terminalStartFolder): return settings.terminalStartFolder
+        case .document where file != nil: return file!.deletingLastPathComponent().path
+        default: break
+        }
+        if let file {
             let path = file.path
             if let root = folders.filter({ path.hasPrefix($0.hasSuffix("/") ? $0 : $0 + "/") }).max(by: { $0.count < $1.count }) { return root }
             return file.deletingLastPathComponent().path
@@ -793,8 +816,12 @@ final class TerminalStore: ObservableObject {
     private static func fontConfig() -> [String] {
         let settings = AppSettings.shared
         let size = Int(min(max(settings.terminalFontSize, AppSettings.terminalFontSizeRange.lowerBound), AppSettings.terminalFontSizeRange.upperBound))
-        return ["font-family = \"\"", "font-family = \"\(settings.terminalFont)\"", "font-family = Menlo",
-                "font-size = \(size)", "adjust-cell-height = 20%", "alpha-blending = native",
+        // font-style picks the family's face for regular text by its style name (Settings › Terminal › Weight, 12-16).
+        // Only a face the family has: an unknown style name would make Ghostty pass the family over.
+        let hasFace = AppSettings.terminalWeights(of: settings.terminalFont).contains { $0.style == settings.terminalFontWeight }
+        let weight = settings.terminalFontWeight.isEmpty || !hasFace ? [] : ["font-style = \"\(settings.terminalFontWeight)\""]
+        return ["font-family = \"\"", "font-family = \"\(settings.terminalFont)\"", "font-family = Menlo"] + weight +
+               ["font-size = \(size)", "adjust-cell-height = 20%", "alpha-blending = native",
                 // Light thickening kept (12-10): without it, with Otty's lighter grey, the text read too thin.
                 // Ghostty draws thinner than Terminal.app; full strength (255) read heavy and blurred, 50 evens the strokes out.
                 "font-thicken = true", "font-thicken-strength = 50",
@@ -923,10 +950,15 @@ enum TerminalGuard {
             : String(format: String(localized: "%lld programs are still running in terminals."), programs.count)
     }
 
-    /// Quitting ends every shell: ask first while a program (Claude Code mid-task) still runs in one.
+    /// Quitting ends every shell: ask first while a program (Claude Code mid-task) still runs in one. Not when the quit
+    /// is for a reinstall (scripts/install.sh leaves a marker file, 12-15): the sessions are recorded for Resume all instead.
     static func confirmQuit() -> Bool {
         let programs = TerminalStore.shared.runningPrograms
-        if !programs.isEmpty {
+        // A file, not a default: a default written by the script was not seen by the running app (12-16).
+        let marker = Agents.supportFolder.appendingPathComponent("quit-for-reinstall")
+        let reinstall = FileManager.default.fileExists(atPath: marker.path)
+        if reinstall { try? FileManager.default.removeItem(at: marker) }
+        if !programs.isEmpty, !reinstall {
             let alert = makeAlert(runningMessage(programs))
             guard alert.runModal() == .alertFirstButtonReturn else { return false }
         }

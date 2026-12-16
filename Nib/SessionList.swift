@@ -160,6 +160,49 @@ final class SessionList: ObservableObject {
         scheduleSave()
     }
 
+    /// Saves the conversation as a Markdown file (the folder the session ran in is offered) and opens it in Nib: a
+    /// handoff note that outlives the transcript's deletion. Claude Code only; Codex keeps no readable transcript here.
+    func exportMarkdown(_ entry: SessionEntry, window: NSWindow?) {
+        guard entry.agent == .claude, let file = Agents.adapter(entry.agent).transcriptFile(sessionID: entry.id, reported: entry.transcript) else { return }
+        let title = entry.label
+        let header = [
+            String(format: String(localized: "Folder: %@"), (entry.directory as NSString).abbreviatingWithTildeInPath),
+            String(format: String(localized: "Session: %@"), entry.id),
+            String(format: String(localized: "Started: %@"), entry.started.formatted(date: .abbreviated, time: .shortened)),
+            String(format: String(localized: "Exported: %@"), Date().formatted(date: .abbreviated, time: .shortened)),
+        ]
+        let you = String(localized: "You"), claude = String(localized: "Claude")
+        DispatchQueue.global(qos: .userInitiated).async {
+            let jsonl = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+            let markdown = ClaudeTranscript.markdown(jsonl, title: title, header: header, you: you, claude: claude)
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    let panel = NSSavePanel()
+                    panel.allowedContentTypes = [.markdownDocument]
+                    panel.nameFieldStringValue = Self.fileName(title) + ".md"
+                    if FileManager.default.fileExists(atPath: entry.directory) { panel.directoryURL = URL(fileURLWithPath: entry.directory, isDirectory: true) }
+                    let finish: (NSApplication.ModalResponse) -> Void = { response in
+                        guard response == .OK, let url = panel.url else { return }
+                        do {
+                            try markdown.write(to: url, atomically: true, encoding: .utf8)
+                            NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, _ in }
+                        } catch {
+                            NSApp.presentError(error)
+                        }
+                    }
+                    if let window { panel.beginSheetModal(for: window, completionHandler: finish) } else { finish(panel.runModal()) }
+                }
+            }
+        }
+    }
+
+    /// A file name from a session's label: slashes and colons out, 60 characters at most.
+    static func fileName(_ label: String) -> String {
+        let cleaned = label.map { "/:\\".contains($0) ? "-" : $0 }
+        let trimmed = String(cleaned).trimmingCharacters(in: .whitespacesAndNewlines)
+        return String(trimmed.prefix(60)).isEmpty ? "session" : String(trimmed.prefix(60))
+    }
+
     func copyCommand(_ entry: SessionEntry) {
         guard let command = Agents.adapter(entry.agent).resumeCommand(sessionID: entry.id) else { return }
         NSPasteboard.general.clearContents()
@@ -309,6 +352,9 @@ private struct SessionRow: View {
             Button("Edit note…") { draft = entry.note ?? ""; editing = entry.id }
             Button(entry.pinned ? "Unpin" : "Pin") { list.pin(entry, !entry.pinned) }
             Button("Copy resume command") { list.copyCommand(entry) }
+            if entry.agent == .claude, !missing {
+                Button("Export as Markdown…") { close(); list.exportMarkdown(entry, window: window) }
+            }
             if !running, !missing {
                 Button("Resume in new window") { close(); list.resume(entry, in: window, newWindow: true) }
             }

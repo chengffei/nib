@@ -211,5 +211,21 @@ do {
     check((try? JSONDecoder().decode(SessionRegistry.self, from: encoded)) == registry, "round-trips through JSON")
 }
 
+// ClaudeTranscript.markdown
+do {
+    let jsonl = [
+        #"{"type":"user","message":{"role":"user","content":"Fix the bug"}}"#,
+        #"{"type":"assistant","message":{"id":"m1","role":"assistant","content":[{"type":"thinking","thinking":"hmm"},{"type":"text","text":"Looking."}]}}"#,
+        #"{"type":"assistant","message":{"id":"m1","role":"assistant","content":[{"type":"tool_use","name":"Read"}]}}"#,
+        #"{"type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"file"}]}}"#,
+        #"{"type":"assistant","message":{"id":"m1","role":"assistant","content":[{"type":"text","text":"Done."}]}}"#,
+        #"{"type":"assistant","isSidechain":true,"message":{"id":"s1","role":"assistant","content":[{"type":"text","text":"sub-agent"}]}}"#,
+        #"{"type":"user","message":{"role":"user","content":"<command-name>/clear</command-name>"}}"#,
+        #"{"type":"user","message":{"role":"user","content":[{"type":"text","text":"Thanks"}]}}"#,
+    ].joined(separator: "\n")
+    let md = ClaudeTranscript.markdown(jsonl, title: "T", header: ["Folder: ~/x"])
+    check(md == "# T\n\n- Folder: ~/x\n\n## You\n\nFix the bug\n\n## Claude\n\nLooking.\nDone.\n\n## You\n\nThanks\n", "markdown export: prompts and answers only, one heading per answer: \(md.debugDescription)")
+}
+
 print(failures == 0 ? "unit checks passed" : "\(failures) failed")
 exit(failures == 0 ? 0 : 1)

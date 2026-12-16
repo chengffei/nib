@@ -39,6 +39,8 @@ final class AppSettings: ObservableObject {
     /// The terminal's font family and size (Settings › Terminal, 12-10). Defaults match Otty: Menlo at 14 pt.
     @Published var terminalFont: String { didSet { changed("terminalFont", terminalFont) } }
     @Published var terminalFontSize: Double { didSet { changed("terminalFontSize", terminalFontSize) } }
+    /// The face of the family used for regular text, by its style name ("Light", "SemiBold"); empty for the regular one (12-16).
+    @Published var terminalFontWeight: String { didSet { changed("terminalFontWeight", terminalFontWeight) } }
     static let terminalFontSizeRange = 11.0...18.0
     /// Scrollback kept per terminal tab, in megabytes (12-14). Ghostty's default is 10; 2 holds hours of agent output
     /// and keeps a handful of tabs under 10 MB together. Applied to tabs opened from then on.
@@ -88,6 +90,10 @@ final class AppSettings: ObservableObject {
     @Published var lineNumbers: Bool { didSet { changed("lineNumbers", lineNumbers) } }
     /// Terminal drawer: which side of the window it sits on, its height at the bottom and its width at the sides.
     @Published var terminalPosition: TerminalPosition { didSet { UserDefaults.standard.set(terminalPosition.rawValue, forKey: "terminalPosition") } }
+    /// Where a new terminal tab starts (12-15): the document's workspace folder, its own folder, home, or one fixed folder.
+    @Published var terminalStart: TerminalStart { didSet { UserDefaults.standard.set(terminalStart.rawValue, forKey: "terminalStart") } }
+    /// The fixed folder for terminalStart == .folder.
+    @Published var terminalStartFolder: String { didSet { UserDefaults.standard.set(terminalStartFolder, forKey: "terminalStartFolder") } }
     @Published var terminalHeight: Double { didSet { UserDefaults.standard.set(terminalHeight, forKey: "terminalHeight") } }
     @Published var terminalWidth: Double { didSet { UserDefaults.standard.set(terminalWidth, forKey: "terminalWidth") } }
     /// File tree sidebar: whether it is open, and its width.
@@ -107,6 +113,17 @@ final class AppSettings: ObservableObject {
     @Published var keepRunning: Bool { didSet { UserDefaults.standard.set(keepRunning, forKey: "keepRunning") } }
     /// Bring back last time's terminal tabs at launch, resuming the Claude Code sessions that ran in them (12-11: can be turned off).
     @Published var restoreTerminals: Bool { didSet { UserDefaults.standard.set(restoreTerminals, forKey: "restoreTerminals") } }
+    /// Where pasted and dropped images go (12-15): a folder named after the document, ./assets, or one fixed folder.
+    @Published var imageFolder: ImageFolder { didSet { UserDefaults.standard.set(imageFolder.rawValue, forKey: "imageFolder") } }
+    @Published var imageFolderPath: String { didSet { UserDefaults.standard.set(imageFolderPath, forKey: "imageFolderPath") } }
+    /// The folder template ImagePaste uses when the front matter names none.
+    var imageFolderTemplate: String {
+        switch imageFolder {
+        case .documentAssets: "./${filename}.assets"
+        case .assets: "./assets"
+        case .folder: imageFolderPath.isEmpty ? "./${filename}.assets" : imageFolderPath
+        }
+    }
     /// Keep the sessions list (SessionList): agent sessions that ran in Nib's terminals, for resuming later (12-14).
     @Published var sessionList: Bool { didSet { UserDefaults.standard.set(sessionList, forKey: "sessionList") } }
     /// Whether to restore the windows of the last session (including unsaved "Untitled") when Nib reopens.
@@ -159,6 +176,7 @@ final class AppSettings: ObservableObject {
         terminalFont = store.string(forKey: "terminalFont")
             ?? (code.flatMap { $0 != Self.systemFont && $0 != Self.serifFont ? $0 : nil } ?? "Menlo")
         terminalFontSize = store.object(forKey: "terminalFontSize") as? Double ?? 14
+        terminalFontWeight = store.string(forKey: "terminalFontWeight") ?? ""
         terminalScrollback = store.object(forKey: "terminalScrollbackMB") as? Double ?? 2
         fontSize = store.object(forKey: "fontSize") as? Double ?? 16
         lineHeight = store.object(forKey: "lineHeight") as? Double ?? 1.75
@@ -173,6 +191,8 @@ final class AppSettings: ObservableObject {
         // Pinned unless turned off: the workspace is where documents and terminals start from.
         showSidebar = store.object(forKey: "showSidebar") as? Bool ?? true
         terminalPosition = store.string(forKey: "terminalPosition").flatMap(TerminalPosition.init) ?? .bottom
+        terminalStart = store.string(forKey: "terminalStart").flatMap(TerminalStart.init) ?? .workspace
+        terminalStartFolder = store.string(forKey: "terminalStartFolder") ?? NSHomeDirectory()
         terminalHeight = store.object(forKey: "terminalHeight") as? Double ?? 280
         terminalWidth = store.object(forKey: "terminalWidth") as? Double ?? 520
         sidebarWidth = store.object(forKey: "sidebarWidth") as? Double ?? 240
@@ -184,6 +204,8 @@ final class AppSettings: ObservableObject {
         keepRunning = store.object(forKey: "keepRunning") == nil ? true : store.bool(forKey: "keepRunning")
         restoreTerminals = store.object(forKey: "restoreTerminals") == nil ? true : store.bool(forKey: "restoreTerminals")
         sessionList = store.object(forKey: "sessionList") == nil ? true : store.bool(forKey: "sessionList")
+        imageFolder = store.string(forKey: "imageFolder").flatMap(ImageFolder.init) ?? .documentAssets
+        imageFolderPath = store.string(forKey: "imageFolderPath") ?? ""
         store.removeObject(forKey: "typoraTheme")
     }
 
@@ -292,11 +314,13 @@ struct SettingsView: View {
         }
     }
 
-    private func page(@ViewBuilder _ content: () -> some View) -> some View {
+    /// A page takes the height of its content; one that would run past the screen (Terminal, 12-15) is given a height
+    /// and scrolls instead.
+    private func page(height: CGFloat? = nil, @ViewBuilder _ content: () -> some View) -> some View {
         Form { content() }
             .formStyle(.grouped)
-            .frame(width: 480)
-            .fixedSize(horizontal: false, vertical: true)
+            .frame(width: 480, height: height)
+            .fixedSize(horizontal: false, vertical: height == nil)
     }
 
     private var general: some View {
@@ -309,6 +333,23 @@ struct SettingsView: View {
                 }
                 Toggle("Remember recent documents", isOn: $settings.rememberRecents)
                 Toggle("Reopen windows when Nib starts", isOn: $settings.restoreWindows)
+            }
+            Section {
+                Picker("Store images in", selection: $settings.imageFolder) {
+                    ForEach(ImageFolder.allCases) { Text($0.label).tag($0) }
+                }
+                if settings.imageFolder == .folder {
+                    LabeledContent("Folder") {
+                        HStack(spacing: 8) {
+                            Text(verbatim: settings.imageFolderPath.isEmpty ? "—" : (settings.imageFolderPath as NSString).abbreviatingWithTildeInPath)
+                                .lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary)
+                            Button("Choose…") { chooseImageFolder() }
+                        }
+                    }
+                }
+            } footer: {
+                Text("Images pasted or dropped into a document are copied there and linked. A typora-copy-images-to line in the front matter overrides this.")
+                    .font(.footnote).foregroundStyle(.secondary)
             }
             Section {
                 Toggle("Keep running after all windows close", isOn: $settings.keepRunning)
@@ -369,31 +410,54 @@ struct SettingsView: View {
     }
 
     private var terminal: some View {
-        page {
+        page(height: 640) {
             Section {
                 Picker("Terminal position", selection: $settings.terminalPosition) {
                     ForEach(TerminalPosition.allCases) { Text($0.label).tag($0) }
                 }
+                Picker("New terminals start in", selection: $settings.terminalStart) {
+                    ForEach(TerminalStart.allCases) { Text($0.label).tag($0) }
+                }
+                if settings.terminalStart == .folder {
+                    LabeledContent("Folder") {
+                        HStack(spacing: 8) {
+                            Text(verbatim: (settings.terminalStartFolder as NSString).abbreviatingWithTildeInPath)
+                                .lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary)
+                            Button("Choose…") { chooseStartFolder() }
+                        }
+                    }
+                }
             }
             Section {
                 Toggle("Reopen terminal tabs when Nib starts", isOn: $settings.restoreTerminals)
-            } footer: {
-                Text("Claude Code and Codex sessions that were running in them resume too. Off, the sessions list offers them as Resume all instead.")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
-            Section {
                 Toggle("Keep a list of agent sessions to resume", isOn: $settings.sessionList)
             } footer: {
-                Text("Under the inbox bell and in Terminal › Resume Session…: every Claude Code or Codex session run in Nib’s terminals, resumed with a click in its folder. Pin or note the ones to come back to; the list shows at most 8, the rest under Show all. A session stays while Claude Code keeps its transcript (cleanupPeriodDays in ~/.claude/settings.json, 30 days unless set).")
+                Text("Reopened tabs resume the agent sessions that ran in them. The list, under the inbox bell, resumes any past session with a click; pin or note the ones to come back to.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Section {
                 Picker("Font", selection: $settings.terminalFont) {
                     ForEach(Self.terminalFamilies, id: \.self) { Text(verbatim: $0).font(.custom($0, size: 13)).tag($0) }
                 }
+                let weights = AppSettings.terminalWeights(of: settings.terminalFont)
+                if weights.count > 1 {
+                    // A face the new family lacks goes back to regular.
+                    let _ = weights.contains { $0.style == settings.terminalFontWeight } || settings.terminalFontWeight.isEmpty
+                        ? () : DispatchQueue.main.async { settings.terminalFontWeight = "" }
+                    Picker("Weight", selection: $settings.terminalFontWeight) {
+                        ForEach(weights, id: \.style) { face in
+                            Text(verbatim: face.style).tag(face.style == "Regular" ? "" : face.style)
+                        }
+                    }
+                }
                 slider("Size", $settings.terminalFontSize, AppSettings.terminalFontSizeRange, 1) { "\(Int($0)) pt" }
-            }
-            Section {
+                // What the choice looks like, as it is made (12-16): the same face and size, drawn by the system rather than Ghostty.
+                Text(verbatim: "$ claude --resume 858cb761 · 0123456789 · 中文示例 · {} [] <> |")
+                    .font(Font(AppSettings.terminalPreviewFont(settings)))
+                    .lineLimit(1).truncationMode(.tail)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 4)
+                    .accessibilityLabel(Text("Preview"))
                 slider("Scrollback", $settings.terminalScrollback, AppSettings.terminalScrollbackRange, 1) { "\(Int($0)) MB" }
             } footer: {
                 Text("Output kept above the screen, per tab. Each tab can use this much memory; 2 MB holds hours of agent output. Applies to tabs opened from now on.")
@@ -401,6 +465,26 @@ struct SettingsView: View {
             }
             AgentsSection()
         }
+    }
+
+    private func chooseImageFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        if !settings.imageFolderPath.isEmpty { panel.directoryURL = URL(fileURLWithPath: settings.imageFolderPath, isDirectory: true) }
+        panel.prompt = String(localized: "Choose")
+        if panel.runModal() == .OK, let url = panel.url { settings.imageFolderPath = url.path }
+    }
+
+    private func chooseStartFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.directoryURL = URL(fileURLWithPath: settings.terminalStartFolder, isDirectory: true)
+        panel.prompt = String(localized: "Choose")
+        if panel.runModal() == .OK, let url = panel.url { settings.terminalStartFolder = url.path }
     }
 
     private func slider(_ title: LocalizedStringKey, _ value: Binding<Double>, _ range: ClosedRange<Double>, _ step: Double,
@@ -443,10 +527,10 @@ private struct AgentsSection: View {
                     ForEach(agents, id: \.kind) { agent in
                         switch agent.kind {
                         case .claude:
-                            Text("Connected, the inbox shows when Claude Code needs your approval, is working or has finished, tabs show it at work, and its sessions resume after Nib restarts. Connecting adds hooks to ~/.claude/settings.json (a backup is kept next to it); they do nothing outside Nib’s terminals.")
-                            Text("Usage shows your 5-hour and weekly limits and each tab’s context beside the inbox bell. It sets Nib as Claude Code’s status line, which Claude Code runs on this Mac after each answer, using no tokens; the line stays empty, and outside Nib it does nothing. An existing status line is never replaced.")
+                            Text("Connected, the inbox and tabs follow Claude Code and its sessions resume after a restart. Adds hooks to ~/.claude/settings.json (a backup is kept); they do nothing outside Nib.")
+                            Text("Usage shows limits and context beside the inbox bell. Sets Nib as Claude Code’s status line, using no tokens; an existing status line is never replaced.")
                         case .codex:
-                            Text("Connected, the inbox and tabs follow Codex the same way, its limits and context show beside the inbox bell, and its sessions resume after Nib restarts. Connecting adds hooks to ~/.codex/hooks.json and turns hooks on in ~/.codex/config.toml (backups are kept next to them); the next time Codex starts it asks you to trust them.")
+                            Text("Connected, the same for Codex. Adds hooks to ~/.codex/hooks.json and turns them on in ~/.codex/config.toml (backups are kept); Codex asks you to trust them at its next start.")
                         }
                     }
                     if let failure { Text(verbatim: failure).foregroundStyle(.red) }
@@ -467,5 +551,27 @@ private struct AgentsSection: View {
                 Text(connected ? "Connected" : "Not connected").font(.footnote).foregroundStyle(connected ? .green : .secondary)
             }
         }
+    }
+}
+
+extension AppSettings {
+    /// The upright faces of a family, as (style name, PostScript name), lightest first; "Regular" is the empty setting.
+    static func terminalWeights(of family: String) -> [(style: String, name: String)] {
+        let members = NSFontManager.shared.availableMembers(ofFontFamily: family) ?? []
+        return members.compactMap { member -> (String, String, Int)? in
+            guard member.count >= 4, let name = member[0] as? String, let style = member[1] as? String,
+                  let weight = member[2] as? Int, let traits = member[3] as? UInt else { return nil }
+            if traits & NSFontTraitMask.italicFontMask.rawValue != 0 { return nil }
+            return (style, name, weight)
+        }
+        .sorted { $0.2 < $1.2 }
+        .map { (style: $0.0, name: $0.1) }
+    }
+
+    /// The font the settings preview draws with: the chosen family, face and size.
+    static func terminalPreviewFont(_ settings: AppSettings) -> NSFont {
+        let faces = terminalWeights(of: settings.terminalFont)
+        let face = faces.first { $0.style == settings.terminalFontWeight } ?? faces.first { $0.style == "Regular" } ?? faces.first
+        return face.flatMap { NSFont(name: $0.name, size: settings.terminalFontSize) } ?? NSFont.monospacedSystemFont(ofSize: settings.terminalFontSize, weight: .regular)
     }
 }

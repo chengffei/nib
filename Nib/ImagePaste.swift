@@ -1,5 +1,19 @@
 import AppKit
+import SwiftUI
 import UniformTypeIdentifiers
+
+/// Where images go, by Settings › General (12-15).
+enum ImageFolder: String, CaseIterable, Identifiable {
+    case documentAssets, assets, folder
+    var id: String { rawValue }
+    var label: LocalizedStringKey {
+        switch self {
+        case .documentAssets: "A folder named after the document"
+        case .assets: "assets, beside the document"
+        case .folder: "A fixed folder"
+        }
+    }
+}
 
 /// Pasting images (requirement S3: paste a screenshot straight into the document).
 /// The image is written next to the document, by default into "./<document name>.assets/", and a relative markdown
@@ -56,9 +70,8 @@ enum ImagePaste {
         return rep.representation(using: .png, properties: [:])
     }
 
-    /// Front matter `typora-copy-images-to:` wins; otherwise "./${filename}.assets".
-    static func folderTemplate(in text: String) -> String {
-        let fallback = "./${filename}.assets"
+    /// Front matter `typora-copy-images-to:` wins; otherwise the folder from Settings ("./${filename}.assets" by default).
+    static func folderTemplate(in text: String, fallback: String = AppSettings.shared.imageFolderTemplate) -> String {
         guard text.hasPrefix("---") else { return fallback }
         for line in text.split(separator: "\n", omittingEmptySubsequences: false).dropFirst().prefix(100) {
             let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)

@@ -198,9 +198,20 @@ do {
     check(registry.pendingFromLastQuit(live: ["b"], missing: []).map(\.id) == ["a"], "last quit: unknown and running sessions left out")
     registry.replace("a", with: "a2", now: now)
     check(registry.entry("a") == nil && registry.entry("a2")?.turns == 5 && registry.lastQuit == ["b", "zz"], "resumed under a new id keeps the entry")
-    let groups = registry.grouped()
+    let groups = registry.grouped(now: now)
     check(groups.first?.folder == "/p/one" && groups.first?.entries.map(\.id) == ["a2", "c"], "grouped by folder, latest group first: \(groups.map(\.folder))")
     check(registry.grouped(matching: "named").flatMap(\.entries).map(\.id) == ["c"], "search by title")
+    do {
+        var old = SessionRegistry()
+        for (id, age) in [("new", 1.0), ("edge", 13.9), ("old", 15), ("pinned", 40), ("noted", 40), ("running", 40), ("gone", 1)] {
+            old.started(id, agent: .claude, directory: "/p", transcript: nil, now: now - age * day)
+            old.title(id, "task " + id)
+        }
+        old.pin("pinned", true); old.note("noted", "n")
+        let ids = { (query: String) in Set(old.grouped(matching: query, live: ["running"], missing: ["gone", "running"], now: now).flatMap(\.entries).map(\.id)) }
+        check(ids("") == ["new", "edge", "pinned", "noted", "running"], "show all: two weeks, and what is pinned, noted or running")
+        check(ids("old") == ["old"] && ids("gone").isEmpty, "search reaches older sessions, not gone ones")
+    }
     registry.remove("b")
     check(registry.entry("b") == nil && registry.lastQuit == ["zz"], "removed from the list and the last quit")
     registry.prune(keepDays: 30, now: t0 + 15 * day) { $0.id != "e" }
@@ -255,6 +266,45 @@ do {
     check(at(["gone.md todo.mdx"], 0, "gone") == nil && at(["gone.md todo.mdx"], 0, "todo") == nil, "missing files and other extensions")
     check(TerminalPaths.bases(from: "/a/b/c") { $0 == "/a/b" } == ["/a/b/c", "/a/b"], "folders up to the repository")
     check(TerminalPaths.bases(from: "/a/b") { _ in false } == ["/a/b"], "no repository: the folder alone")
+}
+
+// Today's to-dos
+do {
+    let file = "# Today\n\nnote\n- [ ] a\n  under a\n* [X] b\n- [ ] c\n\n```\n- [ ] code\n```\n- plain\n"
+    var list = TodayList(file)
+    check(list.text == file.replacingOccurrences(of: "[X]", with: "[x]"), "today: text kept")
+    check(list.open.map(\.text) == ["a", "c"] && list.done.map(\.text) == ["b"], "today: items, not those in code")
+    list.move(list.open[1].id, to: 0)
+    check(list.text.contains("note\n- [ ] c\n* [x] b\n- [ ] a\n  under a\n\n```"), "today: reorder takes the lines under an item along")
+    list.add("  d\n e ")
+    check(list.open.map(\.text) == ["c", "a", "d e"], "today: added after the last open item, as one line")
+    list.add("   ")
+    check(list.open.count == 3, "today: blank text adds nothing")
+    let c = list.open[0].id
+    list.rename(c, " "); list.setDone(c, true)
+    check(list.done.map(\.text) == ["c", "b"], "today: done; an empty name changes nothing")
+    check(list.takeDone() == ["- [x] c", "* [x] b"] && list.done.isEmpty && list.text.hasPrefix("# Today\n\nnote\n- [ ] a\n  under a\n- [ ] d e\n"), "today: done items taken out")
+    var fresh = TodayList("# Today\n")
+    fresh.add("x"); fresh.add("y")
+    check(fresh.text == "# Today\n\n- [ ] x\n- [ ] y\n", "today: first items in a new file")
+    var empty = TodayList("")
+    empty.add("x")
+    check(empty.text == "- [ ] x\n", "today: empty file")
+    var noBreak = TodayList("- [ ] x")
+    noBreak.add("y")
+    check(noBreak.text == "- [ ] x\n- [ ] y", "today: no final line break")
+    var crlf = TodayList("# T\r\n\r\n- [ ] x\r\n")
+    check(crlf.text == "# T\r\n\r\n- [ ] x\r\n" && crlf.open.first?.text == "x", "today: CRLF kept")
+    crlf.add("y")
+    check(crlf.text == "# T\r\n\r\n- [ ] x\r\n- [ ] y\r\n", "today: CRLF in a new item")
+    var again = TodayList("- [x] y\n- [ ] x\n- [ ] x\n")
+    again.adoptIdentities(from: fresh)
+    check(again.items[0].id == fresh.items[1].id && again.items[1].id == fresh.items[0].id && again.items[2].id != fresh.items[0].id, "today: identities by text")
+    let first = TodayList.archive("", adding: ["- [x] a"], day: "2026-12-16")
+    check(first == "## 2026-12-16\n\n- [x] a\n", "today: new archive")
+    check(TodayList.archive(first, adding: ["- [x] b"], day: "2026-12-16") == "## 2026-12-16\n\n- [x] a\n- [x] b\n", "today: same day again")
+    check(TodayList.archive(first, adding: ["- [x] b"], day: "2026-12-17") == first + "\n## 2026-12-17\n\n- [x] b\n", "today: next day")
+    check(TodayList.archive(first, adding: [], day: "2026-12-17") == first, "today: nothing to archive")
 }
 
 print(failures == 0 ? "unit checks passed" : "\(failures) failed")

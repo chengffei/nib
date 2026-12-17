@@ -241,7 +241,7 @@
 "Resume" = "재개";
 "Show all…" = "모두 보기…";
 "Show fewer" = "간략히 보기";
-"Search sessions" = "세션 검색";
+"Search all sessions" = "모든 세션 검색";
 "No sessions yet. Agent sessions run in Nib’s terminals are listed here." = "아직 세션이 없습니다. Nib 터미널에서 실행한 에이전트 세션이 여기에 표시됩니다.";
 "Nothing to come back to. Pin or note a session under Show all to keep it here." = "돌아올 세션이 없습니다. 「모두 보기」에서 고정하거나 메모를 달면 여기에 남습니다.";
 "%lld sessions · kept %lld days" = "세션 %lld개 · %lld일 보관";
@@ -288,3 +288,12 @@
 "Weight" = "굵기";
 "Preview" = "미리보기";
 "Open in Tab" = "탭에서 열기";
+
+// Today’s to-dos (12-16)
+"Today’s To-Dos" = "오늘 할 일";
+"Add a to-do" = "할 일 추가";
+"Edit To-Do" = "할 일 편집";
+"Delete To-Do" = "할 일 삭제";
+"today.md can’t be read or written. Check its folder in Settings." = "today.md를 읽거나 쓸 수 없습니다. 설정에서 폴더를 확인하세요.";
+"Show today’s to-dos beside the inbox bell" = "받은 편지함 벨 옆에 오늘 할 일 표시";
+"A short list for the day, kept in today.md so agents can read and change it too. Open items stay until done; done ones move to today-archive.md the next day." = "하루 동안 할 일을 적는 짧은 목록입니다. today.md에 저장되어 에이전트도 읽고 바꿀 수 있습니다. 끝내지 않은 항목은 그대로 남고, 끝낸 항목은 다음 날 today-archive.md로 옮겨집니다.";

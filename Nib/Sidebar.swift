@@ -139,6 +139,7 @@ final class FileTree: ObservableObject {
         if entry.isFolder {
             if expanded.contains(entry.url) { expanded.remove(entry.url) } else { expanded.insert(entry.url) }
         } else if entry.isMarkdown {
+            TerminalSize.makeRoomForDocument()
             NSDocumentController.shared.openDocument(withContentsOf: entry.url, display: true) { _, _, error in
                 if let error { NSApp.presentError(error) }
             }
@@ -267,6 +268,7 @@ struct FileSidebar: View {
     @State private var commitsShown = false
     @Namespace private var tabSelection
     @State private var pinHover = false
+    @Environment(\.underLights) private var underLights
 
     private var workspace: [URL] { settings.workspaceFolders.map { URL(fileURLWithPath: $0, isDirectory: true) } }
     private var documentFolder: URL? { documentURL?.deletingLastPathComponent() }
@@ -375,8 +377,10 @@ struct FileSidebar: View {
                 .allowsHitTesting(mode == "files")
             pinButton
         }
+        .padding(.leading, underLights ? TrafficLights.inset : 0)
         .padding(.horizontal, TileHeader.inset)
         .frame(height: TileHeader.height)
+        .background(WindowHandle(window: window))
     }
 
     /// The selected capsule slides to the other view and the names grow and shrink with it.
@@ -390,7 +394,7 @@ struct FileSidebar: View {
         return Button(action: togglePin) {
             Image(systemName: pinned ? "pin.fill" : "pin").font(.system(size: 11))
         }
-        .buttonStyle(HoverFillStyle(hovering: pinHover, tint: pinned ? .accentColor : nil))
+        .buttonStyle(HoverFillStyle(hovering: pinHover, tint: nil))
         .onHover { pinHover = $0 }
         .help(pinned ? "Unpin Sidebar" : "Pin Sidebar")
         .accessibilityLabel(Text(pinned ? "Unpin Sidebar" : "Pin Sidebar"))
@@ -537,7 +541,7 @@ private struct FileRow: View {
         HStack(spacing: 6) {
             Image(systemName: entry.isFolder ? "folder" : (entry.isMarkdown ? "doc.text" : "doc"))
                 .font(.system(size: 12))
-                .foregroundStyle(entry.isFolder ? Color.accentColor : .secondary)
+                .foregroundStyle(.secondary)
                 .frame(width: 16)
             Text(entry.isMarkdown ? (entry.name as NSString).deletingPathExtension : entry.name)
                 .font(.system(size: 13, weight: isCurrent ? .semibold : .regular))
@@ -552,7 +556,7 @@ private struct FileRow: View {
         .padding(.horizontal, 6)
         .frame(minHeight: 26)
         .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
-            .fill(isCurrent ? Color.accentColor.opacity(0.18) : Color.primary.opacity(hovering ? 0.07 : 0)))
+            .fill(isCurrent ? Color.primary.opacity(0.11) : Color.primary.opacity(hovering ? 0.07 : 0)))
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.1), value: hovering)
@@ -629,7 +633,7 @@ private struct ViewTab: View {
         Button(action: action) {
             HStack(spacing: 5) {
                 Image(systemName: symbol).font(.system(size: 13))
-                if selected { Text(title).font(.system(size: 12, weight: .medium)).transition(.opacity) }
+                if selected { Text(title).font(.system(size: 12, weight: .medium)).lineLimit(1).fixedSize().transition(.opacity) }
             }
             .padding(.horizontal, selected ? 10 : 7)
             .frame(height: TileHeader.itemHeight)

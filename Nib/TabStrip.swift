@@ -25,6 +25,9 @@ final class WindowTabs {
     private var sheetObservers: [ObjectIdentifier: NSObjectProtocol] = [:]
     /// When a new window comes on screen the system makes old and new windows take focus in turn; focus changes in this period are not treated as tab switches.
     private var adopting = 0
+    /// A new tab's window being lined up out of sight. The terminal stays where it is seen until the window is shown
+    /// (TerminalSlotView.sync): moved at once, it left the old window blank for a moment (12-16).
+    private(set) weak var arriving: NSWindow?
 
     // MARK: Pinned tabs (12-09, as in VS Code)
     // A pinned tab sits at the left of its group and opens again at the next launch. ⌘W leaves it open (VS Code's
@@ -72,15 +75,17 @@ final class WindowTabs {
             launchPin = true
         }
         // Opened from a terminal window: the document takes that window's place and its terminal, in a group of its own.
-        if let host = TerminalWindow.claimant, host.isVisible {
+        if let host = TerminalWindow.claimant, host.isVisible, host.successor == nil {
             let group = Group()
             group.windows = [window]
             group.selected = window
             groups.append(group)
             lastActive = group
-            window.setFrame(host.frame, display: false)
+            // The old window stays on screen, showing the terminals it handed over, until the new one is drawn (12-16: the
+            // document zoomed in over the desktop, without the terminal for a tenth of a second).
+            host.successor = ObjectIdentifier(group)
             TerminalStore.shared.transfer(from: ObjectIdentifier(host), to: ObjectIdentifier(group))
-            host.closeWithoutAsking()
+            reveal(window, at: host.frame, in: group, settle: 0.06) { host.closeWithoutAsking() }
             post()
             return
         }
@@ -112,26 +117,44 @@ final class WindowTabs {
         target.windows.insert(window, at: index)
         target.selected = window
         lastActive = target
-        let frame = current.frame
+        NibApp.log("tabs adopt, group size \(target.windows.count)")
+        reveal(window, at: current.frame, in: target) {
+            for other in target.windows where other !== target.selected && other.isVisible { other.orderOut(nil) }
+            self.replaceUntitled(current, with: window)
+        }
+    }
+
+    /// Shows a new window exactly where another stands, without a flicker: lined up out of sight, shown at once, and only
+    /// then is the old one put away (`done`).
+    private func reveal(_ window: NSWindow, at frame: NSRect, in group: Group, settle: Double = 0, done: @escaping @MainActor () -> Void) {
         window.setFrame(frame, display: false)
         // The system first offsets the new window (cascade); keep it transparent and reveal it after aligning, otherwise you would see it jump.
         window.alphaValue = 0
+        arriving = window
         adopting += 1
-        NibApp.log("tabs adopt, group size \(target.windows.count)")
         DispatchQueue.main.async {
-            self.adopting -= 1
-            guard target.selected === window else {
+            guard group.selected === window else {
+                self.adopting -= 1
                 window.alphaValue = 1
+                if self.arriving === window { self.arriving = nil }
+                done()
                 return
             }
+            // The system zooms a new document window in over a sixth of a second, whatever its animationBehavior says, and that
+            // was still running as the window was shown. Put away and brought back, it stands still, as on a tab switch.
+            window.orderOut(nil)
             window.setFrame(frame, display: true)
             window.makeKeyAndOrderFront(nil)
-            // The cascade may only take effect after this, so align once more on the next tick, then reveal it and tuck away the old one.
-            DispatchQueue.main.async {
+            self.adopting -= 1
+            // The cascade may only take effect after this, so align once more on a later tick, then reveal it and tuck away the old one.
+            DispatchQueue.main.asyncAfter(deadline: .now() + settle) {
                 if window.frame != frame { window.setFrame(frame, display: true) }
+                if self.arriving === window { self.arriving = nil }
                 window.alphaValue = 1
-                for other in target.windows where other !== window && other.isVisible { other.orderOut(nil) }
                 self.post()
+                // The old window stays underneath for two frames, or the desktop could show through; no longer, since the canvas
+                // blurs what is behind and looks darker over it.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.034) { done() }
             }
         }
     }
@@ -367,6 +390,14 @@ final class WindowTabs {
         }
     }
 
+    /// A file opened beside an Untitled document nothing was typed in takes its place (12-16: they piled up as tabs).
+    private func replaceUntitled(_ old: NSWindow, with window: NSWindow) {
+        guard Self.fileURL(of: window) != nil, let document = NSDocumentController.shared.document(for: old),
+              document.fileURL == nil, !document.isDocumentEdited else { return }
+        NibApp.log("untitled replaced")
+        old.close()
+    }
+
     /// The Untitled document a plain launch creates, still empty and untouched: closed once pinned files are open.
     private func closeEmptyUntitled() {
         for document in NSDocumentController.shared.documents where document.fileURL == nil && !document.isDocumentEdited {
@@ -391,7 +422,6 @@ final class TabStripModel: ObservableObject {
     }
 
     @Published private(set) var tabs: [Tab] = []
-    @Published private(set) var windowWidth: CGFloat = 860
     private weak var window: NSWindow?
     /// Weak: the model lives in the window's own title bar, so strong references would keep every closed tab's window alive.
     private struct WeakWindow { weak var window: NSWindow? }
@@ -403,8 +433,8 @@ final class TabStripModel: ObservableObject {
 
     init(window: NSWindow) {
         self.window = window
-        // didUpdate fires very often, but it only publishes when the content changed, at the cost of comparing a few strings; renames, unsaved dots and window width all keep up through it.
-        let names: [Notification.Name] = [WindowTabs.changed, NSWindow.didUpdateNotification, NSWindow.didResizeNotification]
+        // didUpdate fires very often, but it only publishes when the content changed, at the cost of comparing a few strings; renames and unsaved dots keep up through it.
+        let names: [Notification.Name] = [WindowTabs.changed, NSWindow.didUpdateNotification]
         // Every window has a model and didUpdate fires for any window on nearly every event: a window not on screen (a tab in
         // the background) skips it, and several notifications in one pass make one refresh (12-10).
         observers = names.map { name in
@@ -467,25 +497,15 @@ final class TabStripModel: ObservableObject {
         if next != tabs { tabs = next }
         let editing = WindowTabs.shared.renaming.map(ObjectIdentifier.init)
         if editing != renaming { renaming = editing }
-        if window.frame.width != windowWidth { windowWidth = window.frame.width }
     }
 
-    /// Total width of the tab strip: at most 180 per tab, and no more than fits centred in the window (each side leaves room for the mode switch, about 300 in total).
-    var stripWidth: CGFloat {
-        // With only one document, show just the document icon and file name (as Typora does), leaving extra width for long file names.
-        if tabs.count <= 1 { return max(60, min(420, windowWidth - 300)) }
-        let count = CGFloat(max(tabs.count, 1))
-        return max(60, min(count * 180 + (count - 1) + TabMetrics.inset * 2, windowWidth - 300))
-    }
+    static let minTabWidth: CGFloat = 96
 
-    /// Split evenly if wide enough (≥90); otherwise the selected tab keeps 120 so its title is legible and the rest share what is left, squeezing narrower like Safari.
-    func tabWidth(selected: Bool) -> CGFloat {
+    /// At most 180 a tab, split evenly; at the minimum the row scrolls, as the terminal's does (12-17: squeezed further,
+    /// tabs in a narrow card were left without a name).
+    func tabWidth(available: CGFloat) -> CGFloat {
         let count = CGFloat(max(tabs.count, 1))
-        let available = stripWidth - (count - 1) - TabMetrics.inset * 2
-        let even = available / count
-        if even >= 90 || tabs.count == 1 { return min(180, even) }
-        let first = min(120, available * 0.5)
-        return selected ? first : (available - first) / (count - 1)
+        return max(Self.minTabWidth, min(180, (available - (count - 1)) / count))
     }
 
     func select(_ id: ObjectIdentifier) {
@@ -530,74 +550,89 @@ final class TabStripModel: ObservableObject {
     }
 }
 
-/// The tab strip hangs directly on the title bar rather than in the toolbar: when the toolbar judges from an old width that it does not fit, it collapses the strip together with the mode switch into "»" and never restores it.
-/// On the title bar its width is computed by itself, so it always fits.
-@MainActor
-enum TabStripInstaller {
-    static let backdropID = NSUserInterfaceItemIdentifier("NibTitlebarBackdrop")
-    private static var installed = Set<ObjectIdentifier>()
-    private static var subscriptions: [ObjectIdentifier: AnyCancellable] = [:]
-    private static var closeObservers: [ObjectIdentifier: NSObjectProtocol] = [:]
+/// Lets a bar at the top of the window leave room for the traffic lights, and offer the sidebar while it is hidden. Set by
+/// TileArea on the tile in the window's top-left corner.
+extension EnvironmentValues {
+    @Entry var underLights = false
+    @Entry var showSidebar: (@MainActor () -> Void)? = nil
+}
 
-    static func install(in window: NSWindow, controller: EditorController) {
-        guard !installed.contains(ObjectIdentifier(window)),
-              let close = window.standardWindowButton(.closeButton), let titlebar = close.superview else { return }
-        installed.insert(ObjectIdentifier(window))
-        let model = TabStripModel(window: window)
-        let host = NSHostingView(rootView: TabStrip(model: model))
-        host.sizingOptions = []
-        host.translatesAutoresizingMaskIntoConstraints = false
-        titlebar.addSubview(host)
-        NSLayoutConstraint.activate([
-            host.centerXAnchor.constraint(equalTo: titlebar.centerXAnchor),
-            host.centerYAnchor.constraint(equalTo: close.centerYAnchor),
-            host.heightAnchor.constraint(equalToConstant: TabMetrics.height + TabMetrics.inset * 2),
-        ])
-        // Width follows the tab strip without taking more: the rest of the title bar must stay draggable.
-        let width = host.widthAnchor.constraint(equalToConstant: model.stripWidth)
-        width.isActive = true
-        let subscription = model.objectWillChange.sink { [weak model] in
-            DispatchQueue.main.async { if let model { width.constant = model.stripWidth } }
-        }
-        subscriptions[ObjectIdentifier(window)] = subscription
+enum TrafficLights {
+    /// From the card's left edge to clear of the green light.
+    static let inset: CGFloat = 78
 
-        // The mode switch also hangs on the right of the title bar, for the same reason: in the toolbar it would be collapsed into "»" when the window narrows.
-        let hover = TitlebarHover()
-        let tracker = TitlebarTracker(hover: hover)
-        tracker.frame = titlebar.bounds
-        tracker.autoresizingMask = [.width, .height]
-        titlebar.addSubview(tracker, positioned: .below, relativeTo: nil)
-        let modes = NSHostingView(rootView: TitlebarTools(controller: controller, hover: hover))
-        modes.translatesAutoresizingMaskIntoConstraints = false
-        titlebar.addSubview(modes)
-        // The sidebar toggle sits to the right of the traffic lights (as in Finder and Safari) and is likewise hidden normally.
-        if let zoom = window.standardWindowButton(.zoomButton) {
-            let toggle = NSHostingView(rootView: SidebarToggle(hover: hover, controller: controller))
-            toggle.translatesAutoresizingMaskIntoConstraints = false
-            titlebar.addSubview(toggle)
-            NSLayoutConstraint.activate([
-                toggle.leadingAnchor.constraint(equalTo: zoom.trailingAnchor, constant: 14),
-                toggle.centerYAnchor.constraint(equalTo: close.centerYAnchor),
-            ])
-        }
-        NSLayoutConstraint.activate([
-            modes.trailingAnchor.constraint(equalTo: titlebar.trailingAnchor, constant: -12),
-            modes.centerYAnchor.constraint(equalTo: close.centerYAnchor),
-        ])
-        // The block must not capture the window: NotificationCenter keeps it until removed, which kept every closed
-        // window (and its editor engine, 60 MB or more) alive once Nib stopped quitting after the last window.
-        let id = ObjectIdentifier(window)
-        closeObservers[id] = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { _ in
-            MainActor.assumeIsolated {
-                installed.remove(id)
-                subscriptions[id] = nil
-                if let token = closeObservers.removeValue(forKey: id) { NotificationCenter.default.removeObserver(token) }
-            }
+    /// Double-clicking a bar at the top does what System Settings › Desktop & Dock asks of a title bar.
+    @MainActor static func doubleClick(_ window: NSWindow?) {
+        switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") {
+        case "Minimize": window?.performMiniaturize(nil)
+        case "None": break
+        default: window?.performZoom(nil)
         }
     }
 }
 
-/// Whether the mouse is over the title bar. The right-hand tools follow Typora: hidden normally, shown when the mouse moves onto the title bar (can be made permanent in Settings).
+/// The empty part of a bar at the top of the window: drags the window, as a title bar does.
+struct WindowHandle: View {
+    let window: NSWindow?
+    var body: some View {
+        Color.clear.contentShape(Rectangle())
+            .onTapGesture(count: 2) { TrafficLights.doubleClick(window) }
+            .gesture(WindowDragGesture())
+            .allowsWindowActivationEvents(true)
+    }
+}
+
+/// The document card's own bar (12-16), the counterpart of the terminal's: tabs on the left (a single document shows only
+/// its name, in grey), the document's tools on the right while the pointer is on the bar.
+struct DocumentBar: View {
+    let window: NSWindow
+    let controller: EditorController
+    @StateObject private var model: TabStripModel
+    @StateObject private var hover = TitlebarHover()
+    @Environment(\.underLights) private var underLights
+    @Environment(\.showSidebar) private var showSidebar
+
+    init(window: NSWindow, controller: EditorController) {
+        self.window = window
+        self.controller = controller
+        _model = StateObject(wrappedValue: TabStripModel(window: window))
+    }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if let showSidebar {
+                SidebarButton(action: showSidebar).opacity(hover.inside ? 1 : 0)
+            }
+            TabStrip(model: model)
+            TitlebarTools(controller: controller, hover: hover)
+        }
+        .padding(.leading, underLights ? TrafficLights.inset : 0)
+        .padding(.horizontal, TileHeader.inset)
+        .frame(height: TileHeader.height)
+        .background(WindowHandle(window: window))
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(Color.primary.opacity(model.tabs.count > 1 ? 0.07 : 0)).frame(height: 1).allowsHitTesting(false)
+        }
+        .contentShape(Rectangle())
+        .onHover { hover.inside = $0 }
+        .animation(.easeOut(duration: 0.12), value: hover.inside)
+    }
+}
+
+/// Brings the hidden sidebar back; beside the traffic lights, as in Finder and Safari.
+struct SidebarButton: View {
+    let action: @MainActor () -> Void
+    @State private var hovering = false
+    var body: some View {
+        Button(action: action) { Image(systemName: "sidebar.left").font(.system(size: 13)) }
+            .buttonStyle(HoverFillStyle(hovering: hovering))
+            .onHover { hovering = $0 }
+            .help("Show Sidebar")
+            .accessibilityLabel(Text("Show Sidebar"))
+    }
+}
+
+/// Whether the mouse is over the document's bar (or the bottom band, StatusBarLayer). The tools follow Typora: hidden normally, shown when the mouse moves there.
 @MainActor
 final class TitlebarHover: ObservableObject {
     @Published var inside = false
@@ -621,50 +656,31 @@ final class TitlebarTracker: NSView {
     override func mouseExited(with event: NSEvent) { hover.inside = false }
 }
 
-/// The group on the right of the title bar: word count, outline, edit toggle. Source mode is reached via ⌘/ and the menu, keeping the title bar simple.
-/// Hidden normally; shown only when the mouse enters the title bar or a panel is open.
+/// The group on the right of the document's bar: word count, outline, edit toggle. Source mode is reached via ⌘/ and the menu, keeping the bar simple.
+/// Hidden normally; shown only when the mouse enters the bar or a panel is open.
 struct TitlebarTools: View {
     @ObservedObject var controller: EditorController
     @ObservedObject var hover: TitlebarHover
     @ObservedObject private var settings = AppSettings.shared
     @ObservedObject private var terminals = TerminalStore.shared
+    @ObservedObject private var today = TodayStore.shared
 
     var body: some View {
         // The bell lives in the terminal's tab bar; here only while this window's terminal is hidden and a tab waits for you,
         // and then the tools stay on screen so the count is seen without hovering.
         let bell = terminals.inboxCount > 0 && !terminals.isOpen(controller.webView?.window)
-        let visible = hover.inside || controller.showOutline || controller.showWordCount || bell
+        // Today's to-dos likewise: here only while opened by shortcut with the terminal hidden.
+        let window = controller.webView?.window
+        let showToday = window != nil && today.openWindow === window && !terminals.isOpen(window)
+        let visible = hover.inside || controller.showOutline || controller.showWordCount || bell || showToday
         HStack(spacing: 2) {
+            if showToday { TodayButton(window: window) }
             if bell { InboxButton() }
             WordCountButton(controller: controller)
             OutlineButton(controller: controller)
             EditToggle(controller: controller)
         }
-        .padding(TabMetrics.inset)
-        .modifier(GlassCapsule())
-        .opacity(visible ? 1 : 0)
-        .allowsHitTesting(visible)
-        .animation(.easeOut(duration: visible ? 0.12 : 0.25), value: visible)
-    }
-}
-
-/// The sidebar toggle on the left of the title bar; always lit while the sidebar is open, and when closed it appears only when the mouse enters the title bar, like the tools on the right.
-struct SidebarToggle: View {
-    @ObservedObject var hover: TitlebarHover
-    @ObservedObject var controller: EditorController
-    @ObservedObject private var settings = AppSettings.shared
-
-    var body: some View {
-        let shown = settings.showSidebar && !controller.sidebarFolded
-        let visible = shown || hover.inside
-        TitlebarItem(active: shown, help: "Show Sidebar", action: { controller.toggleSidebar() }) {
-            Image(systemName: "sidebar.left")
-                .font(.system(size: 13))
-                .foregroundStyle(shown ? .primary : .secondary)
-        }
-        .accessibilityLabel(Text("Show Sidebar"))
-        .padding(TabMetrics.inset)
-        .modifier(GlassCapsule())
+        .fixedSize()
         .opacity(visible ? 1 : 0)
         .allowsHitTesting(visible)
         .animation(.easeOut(duration: visible ? 0.12 : 0.25), value: visible)
@@ -755,9 +771,8 @@ final class CommandHint: ObservableObject {
     }
 }
 
-/// The tab strip's shape matches the mode switch on the right: same capsule, same selected fill and height.
 enum TabMetrics {
-    // Measured from the mode switch: outer frame 24 pt, selected block 20 pt.
+    /// Height of the small capsules: the document's tools and the status capsule's items.
     static let height: CGFloat = 20
     static let inset: CGFloat = 2
 }
@@ -770,21 +785,34 @@ struct TabStrip: View {
     var body: some View {
         if model.tabs.count == 1, let tab = model.tabs.first {
             DocumentTitle(tab: tab, renaming: model.renaming == tab.id, finish: { model.finishRename(tab.id, to: $0) },
-                          togglePin: { model.togglePin(tab.id) })
-                .contentShape(Rectangle())
-                .onTapGesture { model.click(tab.id) }
+                          togglePin: { model.togglePin(tab.id) }, click: { model.click(tab.id) })
                 .contextMenu { TabMenu(tab: tab, model: model) }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(maxWidth: .infinity, alignment: .leading)
         } else {
-            strip
+            GeometryReader { geometry in
+                let width = model.tabWidth(available: geometry.size.width)
+                ScrollViewReader { proxy in
+                    ScrollView(.horizontal, showsIndicators: false) { strip(width) }
+                        .scrollDisabled(width > TabStripModel.minTabWidth)
+                        // The selected tab stays in view, also as tabs come and go beside it and the room changes.
+                        .onChange(of: model.tabs.map { "\($0.id.hashValue)\($0.selected)" } + ["\(geometry.size.width)"], initial: true) {
+                            guard let id = model.tabs.first(where: \.selected)?.id else { return }
+                            // Twice: in a window just opened the first comes before the strip has its final layout.
+                            for delay in [0.05, 0.4] {
+                                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { proxy.scrollTo(id, anchor: .center) }
+                            }
+                        }
+                }
+            }
+                .frame(height: TileHeader.itemHeight)
         }
     }
 
-    private var strip: some View {
+    private func strip(_ width: CGFloat) -> some View {
         HStack(spacing: 0) {
             ForEach(Array(model.tabs.enumerated()), id: \.element.id) { index, tab in
                 if index > 0 { separator(between: model.tabs[index - 1], and: tab) }
-                TabButton(tab: tab, width: model.tabWidth(selected: tab.selected), single: model.tabs.count == 1, hovering: hovered == tab.id,
+                TabButton(tab: tab, width: width, hovering: hovered == tab.id,
                           select: { model.click(tab.id) }, close: { model.close(tab.id) },
                           renaming: model.renaming == tab.id, rename: { model.beginRename(tab.id) },
                           finish: { model.finishRename(tab.id, to: $0) },
@@ -796,9 +824,6 @@ struct TabStrip: View {
                     }
             }
         }
-        .padding(TabMetrics.inset)
-        .modifier(GlassCapsule())
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     /// Thin vertical separator between tabs; not drawn next to the selected or hovered tab, like the system segmented control.
@@ -810,11 +835,10 @@ struct TabStrip: View {
     }
 }
 
+/// A document tab, drawn as the terminal's tabs are: name at the left edge, marks on the right, the selected one filled.
 private struct TabButton: View {
     let tab: TabStripModel.Tab
     let width: CGFloat
-    /// With only one tab it is just a title: no selected fill and no close button (close the window with the red light or ⌘W).
-    let single: Bool
     let hovering: Bool
     let select: () -> Void
     let close: () -> Void
@@ -826,61 +850,40 @@ private struct TabButton: View {
     var shortcut: Int? = nil
 
     var body: some View {
-        ZStack {
-            if let shortcut, !renaming, width >= 40 {
-                HStack {
-                    Spacer(minLength: 0)
+        let shape = RoundedRectangle(cornerRadius: TileHeader.radius, style: .continuous)
+        HStack(spacing: 2) {
+            if renaming {
+                RenameField(initial: tab.title, font: .systemFont(ofSize: 13), alignment: .leading, finish: finish)
+            } else {
+                Text(tab.title).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
+            }
+            Spacer(minLength: 0)
+            if !renaming {
+                if let shortcut {
                     Text(verbatim: "⌘\(shortcut)")
                         .font(.system(size: 10, weight: .medium).monospacedDigit())
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 4)
                         .background(Capsule(style: .continuous).fill(Color.primary.opacity(0.08)))
+                } else {
+                    // The pin (12-15): filled and always shown on a pinned tab, a click unpins; an outline on hover over any
+                    // other tab with a file. A pinned tab has no close button (as in VS Code).
+                    if tab.url != nil, tab.pinned || (hovering && width >= 120) { PinToggle(pinned: tab.pinned, action: togglePin) }
+                    if hovering, !tab.pinned {
+                        CloseButton(action: close)
+                    } else if tab.edited {
+                        Circle().fill(.secondary).frame(width: 6, height: 6).frame(width: 18)
+                    }
                 }
-                .padding(.trailing, 4)
-            }
-            if renaming {
-                // Same font and margins as the label, so the name stays where it was.
-                RenameField(initial: tab.title, font: .systemFont(ofSize: 12, weight: .medium), finish: finish)
-                    .padding(.horizontal, max(min(24, width * 0.2) - RenameField.padding, 18))
-            } else {
-            Text(tab.title)
-                .font(.system(size: 12, weight: tab.selected ? .medium : .regular))
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .foregroundStyle(tab.selected ? .primary : .secondary)
-                // Narrow tabs give up margin for the close button; if too narrow (<40), draw no text at all rather than leave only an ellipsis.
-                // A pinned tab keeps room on the right for its pin, which is always shown.
-                .padding(.horizontal, min(24, width * 0.2))
-                .padding(.trailing, tab.pinned ? max(0, 20 - min(24, width * 0.2)) : 0)
-                .opacity(width < 40 ? 0 : 1)
-            }
-            // Left slot: close on hover, a dot when there are unsaved changes; the title stays centred and does not jump.
-            // A pinned tab has no close button (as in VS Code): its pin on the right unpins it.
-            HStack {
-                if hovering && !single && !tab.pinned {
-                    CloseButton(action: close)
-                } else if tab.edited {
-                    Circle().fill(.secondary).frame(width: 6, height: 6).frame(width: 18)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.leading, 4)
-            // Right slot: the pin (12-15). Filled and always shown on a pinned tab, a click unpins; an outline on hover over
-            // any other tab with a file, a click pins. Untitled documents cannot be pinned.
-            if tab.url != nil, !renaming, shortcut == nil, tab.pinned || hovering {
-                HStack {
-                    Spacer(minLength: 0)
-                    PinToggle(pinned: tab.pinned, action: togglePin)
-                }
-                .padding(.trailing, 4)
             }
         }
-        .frame(width: width, height: TabMetrics.height)
-        .background(
-            Capsule(style: .continuous)
-                .fill(Color.primary.opacity(single ? 0 : (tab.selected ? 0.1 : (hovering ? 0.05 : 0))))
-        )
-        .contentShape(Capsule(style: .continuous))
+        .padding(.leading, renaming ? 10 - RenameField.padding - 2 : 10)
+        .padding(.trailing, 5)
+        .frame(width: width, height: TileHeader.itemHeight)
+        .id(tab.id)
+        .foregroundStyle(tab.selected ? .primary : .secondary)
+        .background(shape.fill(Color.primary.opacity(tab.selected ? 0.09 : (hovering ? 0.05 : 0))))
+        .contentShape(Rectangle())
         // Click: an unselected tab is switched to; the selected one waits a moment and then enters rename (see TabStripModel.click).
         .onTapGesture(perform: select)
         .fileDrag(renaming ? nil : tab.url)
@@ -894,27 +897,25 @@ private struct TabButton: View {
     }
 }
 
-/// Title for a single document: document icon plus file name, no capsule, like the system title bar and Typora. When unsaved, the file name is followed by "Edited".
+/// A single document: only its name, in grey at the left of the bar. When unsaved, followed by "Edited".
 private struct DocumentTitle: View {
     let tab: TabStripModel.Tab
     let renaming: Bool
     let finish: (String?) -> Void
     var togglePin: () -> Void = {}
+    var click: () -> Void = {}
     @State private var hovering = false
 
     var body: some View {
         HStack(spacing: 5) {
-            // The icon carries the file, as the system title bar's document icon does (the rest of the title moves the window).
-            Image(nsImage: icon).resizable().frame(width: 15, height: 15).fileDrag(renaming ? nil : tab.url)
             if renaming {
-                RenameField(initial: tab.title, font: .systemFont(ofSize: 13, weight: .semibold), finish: finish, hugging: 360)
+                RenameField(initial: tab.title, font: .systemFont(ofSize: 13), alignment: .leading, finish: finish, hugging: 360)
                     .padding(.horizontal, -RenameField.padding - 2)
             } else {
-            Text(tab.title)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .truncationMode(.middle)
+                Text(tab.title).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: click)
+                    .fileDrag(tab.url)
             }
             // The pin after the name (12-15): filled and always shown when pinned, an outline on hover otherwise; a click toggles.
             if tab.url != nil, !renaming, tab.pinned || hovering {
@@ -924,14 +925,11 @@ private struct DocumentTitle: View {
                 Text("— Edited").font(.system(size: 13)).foregroundStyle(.tertiary).lineLimit(1).fixedSize()
             }
         }
+        .padding(.leading, 10)
+        .frame(height: TileHeader.itemHeight)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
         .accessibilityElement(children: .combine)
-    }
-
-    private var icon: NSImage {
-        if let url = tab.url { return NSWorkspace.shared.icon(forFile: url.path) }
-        return NSWorkspace.shared.icon(for: .markdownDocument)
     }
 }
 
@@ -1008,13 +1006,15 @@ struct HoverFillStyle: ButtonStyle {
     let hovering: Bool
     var shape: Shape = .rounded
     var size: CGFloat = 26
+    /// Wider than tall, for an icon with a number.
+    var width: CGFloat? = nil
     var tint: Color? = nil
 
     func makeBody(configuration: Configuration) -> some View {
         let fill = Color.primary.opacity(configuration.isPressed ? 0.16 : (hovering ? 0.08 : 0))
         configuration.label
             .foregroundStyle(tint ?? (hovering ? Color.primary : Color.secondary))
-            .frame(width: size, height: size)
+            .frame(width: width ?? size, height: size)
             .background {
                 switch shape {
                 case .circle: Circle().fill(fill)

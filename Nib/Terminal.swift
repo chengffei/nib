@@ -46,6 +46,16 @@ final class TerminalSession: Identifiable {
 
     /// What Claude Code reported about the session in this tab (nil when no Claude Code runs or the hooks are not installed).
     var agent: AgentState?
+    /// The session a restored tab was told to resume, until its agent reports. A tab starts when it is first shown: one not
+    /// looked at since launch has no agent yet, and was saved without its session at the next quit (12-16).
+    var resuming: (id: String, kind: AgentKind)?
+    /// The agent session this tab stands for: the live one, else the one it will resume or is resuming. A tab that started
+    /// and sits at its prompt failed to resume, and stands for none.
+    var agentSession: (id: String, kind: AgentKind)? {
+        if let agent, agent.alive { return (agent.sessionID, agent.kind) }
+        guard let resuming, !view.hasStarted || runningProgram != nil else { return nil }
+        return resuming
+    }
     /// The title the agent gave its session (AgentAdapter.lastTitle), and the session it belongs to. The sessions list keeps it.
     var aiTitle: (session: String, title: String)? {
         didSet { if let aiTitle { SessionList.shared.titled(aiTitle.session, aiTitle.title) } }
@@ -202,7 +212,7 @@ final class TerminalStore: ObservableObject {
     /// The owner for a window: its tab group, or the terminal window itself.
     static func owner(of window: NSWindow?) -> ObjectIdentifier? {
         guard let window else { return nil }
-        if window is TerminalWindow { return ObjectIdentifier(window) }
+        if let window = window as? TerminalWindow { return window.successor ?? ObjectIdentifier(window) }
         return WindowTabs.shared.groupID(of: window) ?? ObjectIdentifier(window)
     }
 
@@ -319,12 +329,12 @@ final class TerminalStore: ObservableObject {
 
     /// The tab where an agent session runs now, by the agent's session id.
     func session(running sessionID: String) -> TerminalSession? {
-        owners.values.lazy.flatMap(\.sessions).first { $0.agent?.alive == true && $0.agent?.sessionID == sessionID }
+        owners.values.lazy.flatMap(\.sessions).first { $0.agentSession?.id == sessionID }
     }
 
-    /// The agent sessions alive in some tab.
+    /// The agent sessions alive in some tab, or about to be resumed in one.
     var liveSessionIDs: [String] {
-        owners.values.flatMap(\.sessions).compactMap { $0.agent?.alive == true ? $0.agent?.sessionID : nil }
+        owners.values.flatMap(\.sessions).compactMap { $0.agentSession?.id }
     }
 
     func select(_ session: TerminalSession, in window: NSWindow?) {
@@ -601,8 +611,8 @@ final class TerminalStore: ObservableObject {
                 tabs: tabs.sessions.map { session in
                     TerminalRestore.Tab(id: session.id, name: session.customName,
                                         directory: Self.currentDirectory(of: session) ?? session.workingDirectory,
-                                        claudeSession: session.agent?.alive == true ? session.agent?.sessionID : nil,
-                                        agent: session.agent?.alive == true ? session.agent?.kind : nil)
+                                        claudeSession: session.agentSession?.id,
+                                        agent: session.agentSession?.kind)
                 })
         }
     }
@@ -622,6 +632,7 @@ final class TerminalStore: ObservableObject {
             let directory = FileManager.default.fileExists(atPath: tab.directory) ? tab.directory : NSHomeDirectory()
             let session = addSession(to: id, workingDirectory: directory, sessionID: tab.id)
             session.customName = tab.name
+            if let resumed = tab.claudeSession { session.resuming = (resumed, tab.agent ?? .claude) }
             if let resumed = tab.claudeSession, let command = Agents.adapter(tab.agent ?? .claude).resumeCommand(sessionID: resumed) {
                 session.view.sendText(command)
                 session.view.pressReturn()
@@ -645,6 +656,7 @@ final class TerminalStore: ObservableObject {
         if state.phase == .finished, before.0?.phase != .finished { session.typedSinceAnswer = false }
         if state.phase == .waiting, before.0?.sessionID != state.sessionID { session.typedSinceAnswer = false }
         session.agent = state
+        session.resuming = nil
         // Claude Code writes and rewrites the title as the conversation goes: look again when a turn starts or ends.
         if state.alive, before.0?.sessionID != state.sessionID || before.0?.phase != state.phase { refreshTitle(of: session) }
         defer {

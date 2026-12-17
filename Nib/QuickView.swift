@@ -105,6 +105,7 @@ final class QuickView: NSPanel {
     private func openInTab() {
         let file = file
         close()
+        TerminalSize.makeRoomForDocument()
         NSDocumentController.shared.openDocument(withContentsOf: file, display: true) { _, _, error in
             if let error { NSApp.presentError(error) }
         }

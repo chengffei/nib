@@ -241,7 +241,7 @@
 "Resume" = "恢复";
 "Show all…" = "显示全部…";
 "Show fewer" = "收起";
-"Search sessions" = "搜索会话";
+"Search all sessions" = "搜索全部会话";
 "No sessions yet. Agent sessions run in Nib’s terminals are listed here." = "还没有会话。在 Nib 终端里运行过的 Agent 会话会列在这里。";
 "Nothing to come back to. Pin or note a session under Show all to keep it here." = "没有要回来处理的会话。在「显示全部」里置顶或加备注可以把它留在这里。";
 "%lld sessions · kept %lld days" = "%lld 个会话 · 保留 %lld 天";
@@ -288,3 +288,12 @@
 "Weight" = "字重";
 "Preview" = "预览";
 "Open in Tab" = "在标签页中打开";
+
+// Today’s to-dos (12-16)
+"Today’s To-Dos" = "今日待办";
+"Add a to-do" = "添加待办";
+"Edit To-Do" = "编辑待办";
+"Delete To-Do" = "删除待办";
+"today.md can’t be read or written. Check its folder in Settings." = "无法读写 today.md。请在设置里检查它所在的文件夹。";
+"Show today’s to-dos beside the inbox bell" = "在收件箱铃铛旁显示今日待办";
+"A short list for the day, kept in today.md so agents can read and change it too. Open items stay until done; done ones move to today-archive.md the next day." = "当天要做的短清单，存成 today.md，Agent 也能读写。没做完的一直保留；做完的第二天移到 today-archive.md。";

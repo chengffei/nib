@@ -28,13 +28,13 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --text: #f5f5f7;
+    --text: #ececee;
     --text2: #a1a1a6;
     --text3: #6e6e73;
     --accent: #2997ff;
     --fill: rgba(255, 255, 255, 0.07);
     --sep: rgba(255, 255, 255, 0.16);
-    --panel: #2c2c2e;
+    --panel: #232326;
     --thumb: rgba(255, 255, 255, 0.32);
     --thumb-strong: rgba(255, 255, 255, 0.5);
     --field: rgba(255, 255, 255, 0.08);

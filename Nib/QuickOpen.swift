@@ -189,6 +189,7 @@ enum Reveal {
     }
 
     static func open(_ url: URL, query: String?, line: Int) {
+        TerminalSize.makeRoomForDocument()
         if let query { pending[key(url)] = Request(query: query, line: line) }
         NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in
             MainActor.assumeIsolated {

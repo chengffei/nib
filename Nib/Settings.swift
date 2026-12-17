@@ -52,27 +52,25 @@ final class AppSettings: ObservableObject {
     @Published var contentWidth: Double { didSet { changed("contentWidth", contentWidth) } }
     /// Which mode to open a document in: "read", "edit", "source". An empty document always opens in edit.
     @Published var openMode: String { didSet { changed("openMode", openMode) } }
-    /// Title bar and tile colour: same as the body background, not the default system grey.
-    var chromeColor: NSColor { .textBackgroundColor }
+    /// Title bar and tile colour: same as the body background, not the default system grey. Dark is a step deeper than
+    /// the system's #1e1e1e, over a canvas deeper still (CanvasView).
+    var chromeColor: NSColor { Self.page }
+    private static let page = NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            ? NSColor(srgbRed: 0x1a / 255.0, green: 0x1a / 255.0, blue: 0x1c / 255.0, alpha: 1) : .textBackgroundColor
+    }
 
-    /// Paint the title bar colour onto the document window (the toolbar background is already transparent, so what shows through is the window background).
+    /// The title bar draws nothing and the content runs up under it: the cards carry their own bars, and the traffic lights
+    /// sit in the one in the corner (12-16: a bar across the window read as the whole app's, though its tabs switched only
+    /// the document).
     static func applyChrome(_ window: NSWindow? = nil) {
         let color = shared.chromeColor
-        let targets = window.map { [$0] } ?? (NSApp?.windows ?? []).filter { $0.windowController?.document != nil }
+        let targets = window.map { [$0] } ?? (NSApp?.windows ?? []).filter { $0.windowController?.document != nil || $0 is TerminalWindow }
         for target in targets {
             target.backgroundColor = color
-            // The system draws its own background for the title bar (a fixed grey under the dark appearance) that transparency cannot cover, so lay a same-colour backing at the very bottom of the title bar.
-            if let titlebar = target.standardWindowButton(.closeButton)?.superview {
-                let backdrop = titlebar.subviews.first { $0.identifier == TabStripInstaller.backdropID } ?? {
-                    let view = NSView(frame: titlebar.bounds)
-                    view.identifier = TabStripInstaller.backdropID
-                    view.autoresizingMask = [.width, .height]
-                    view.wantsLayer = true
-                    titlebar.addSubview(view, positioned: .below, relativeTo: nil)
-                    return view
-                }()
-                backdrop.layer?.backgroundColor = color.cgColor
-            }
+            target.titlebarAppearsTransparent = true
+            target.titlebarSeparatorStyle = .none
+            if !target.styleMask.contains(.fullSizeContentView) { target.styleMask.insert(.fullSizeContentView) }
         }
     }
     /// Whether to record Open Recent (also the recent documents in the Dock context menu). Turning it off also clears existing entries.
@@ -124,6 +122,9 @@ final class AppSettings: ObservableObject {
         case .folder: imageFolderPath.isEmpty ? "./${filename}.assets" : imageFolderPath
         }
     }
+    /// Today's to-dos (TodayStore): off until turned on, and the folder that holds today.md and its archive.
+    @Published var todayList: Bool { didSet { UserDefaults.standard.set(todayList, forKey: "todayList"); TodayStore.shared.apply() } }
+    @Published var todayFolder: String { didSet { UserDefaults.standard.set(todayFolder, forKey: "todayFolder"); TodayStore.shared.apply() } }
     /// Keep the sessions list (SessionList): agent sessions that ran in Nib's terminals, for resuming later (12-14).
     @Published var sessionList: Bool { didSet { UserDefaults.standard.set(sessionList, forKey: "sessionList") } }
     /// Whether to restore the windows of the last session (including unsaved "Untitled") when Nib reopens.
@@ -203,6 +204,8 @@ final class AppSettings: ObservableObject {
         wordCountUnit = store.string(forKey: "wordCountUnit") ?? "words"
         keepRunning = store.object(forKey: "keepRunning") == nil ? true : store.bool(forKey: "keepRunning")
         restoreTerminals = store.object(forKey: "restoreTerminals") == nil ? true : store.bool(forKey: "restoreTerminals")
+        todayList = store.bool(forKey: "todayList")
+        todayFolder = store.string(forKey: "todayFolder") ?? Agents.supportFolder.path
         sessionList = store.object(forKey: "sessionList") == nil ? true : store.bool(forKey: "sessionList")
         imageFolder = store.string(forKey: "imageFolder").flatMap(ImageFolder.init) ?? .documentAssets
         imageFolderPath = store.string(forKey: "imageFolderPath") ?? ""
@@ -257,7 +260,7 @@ final class AppSettings: ObservableObject {
     }
 
     /// Background colour behind the editing area.
-    var backgroundColor: Color { Color(nsColor: .textBackgroundColor) }
+    var backgroundColor: Color { Color(nsColor: chromeColor) }
 
     var javascriptPayload: [String: Any] {
         [
@@ -349,6 +352,21 @@ struct SettingsView: View {
                 }
             } footer: {
                 Text("Images pasted or dropped into a document are copied there and linked. A typora-copy-images-to line in the front matter overrides this.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section {
+                Toggle("Show today’s to-dos beside the inbox bell", isOn: $settings.todayList)
+                if settings.todayList {
+                    LabeledContent("Folder") {
+                        HStack(spacing: 8) {
+                            Text(verbatim: (settings.todayFolder as NSString).abbreviatingWithTildeInPath)
+                                .lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary)
+                            Button("Choose…") { chooseTodayFolder() }
+                        }
+                    }
+                }
+            } footer: {
+                Text("A short list for the day, kept in today.md so agents can read and change it too. Open items stay until done; done ones move to today-archive.md the next day.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Section {
@@ -475,6 +493,17 @@ struct SettingsView: View {
         if !settings.imageFolderPath.isEmpty { panel.directoryURL = URL(fileURLWithPath: settings.imageFolderPath, isDirectory: true) }
         panel.prompt = String(localized: "Choose")
         if panel.runModal() == .OK, let url = panel.url { settings.imageFolderPath = url.path }
+    }
+
+    private func chooseTodayFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.directoryURL = URL(fileURLWithPath: settings.todayFolder, isDirectory: true)
+        panel.prompt = String(localized: "Choose")
+        if panel.runModal() == .OK, let url = panel.url { settings.todayFolder = url.path }
     }
 
     private func chooseStartFolder() {

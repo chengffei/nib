@@ -255,7 +255,7 @@ private struct LaneGraph: View {
             let center = CGPoint(x: x(lanes.column), y: mid)
             if isHead {
                 let ring = Path(ellipseIn: CGRect(x: center.x - 4.5, y: center.y - 4.5, width: 9, height: 9))
-                context.fill(ring, with: .color(Color(nsColor: .textBackgroundColor)))
+                context.fill(ring, with: .color(AppSettings.shared.backgroundColor))
                 context.stroke(ring, with: .color(color), lineWidth: 2)
             } else {
                 context.fill(Path(ellipseIn: CGRect(x: center.x - 3.5, y: center.y - 3.5, width: 7, height: 7)), with: .color(color))

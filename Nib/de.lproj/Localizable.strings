@@ -241,7 +241,7 @@
 "Resume" = "Fortsetzen";
 "Show all…" = "Alle anzeigen …";
 "Show fewer" = "Weniger anzeigen";
-"Search sessions" = "Sitzungen durchsuchen";
+"Search all sessions" = "Alle Sitzungen durchsuchen";
 "No sessions yet. Agent sessions run in Nib’s terminals are listed here." = "Noch keine Sitzungen. Agentensitzungen aus Nibs Terminals erscheinen hier.";
 "Nothing to come back to. Pin or note a session under Show all to keep it here." = "Nichts, zu dem du zurückkehren musst. Unter „Alle anzeigen“ eine Sitzung anheften oder notieren, damit sie hier bleibt.";
 "%lld sessions · kept %lld days" = "%lld Sitzungen · %lld Tage aufbewahrt";
@@ -288,3 +288,12 @@
 "Weight" = "Schriftstärke";
 "Preview" = "Vorschau";
 "Open in Tab" = "In Tab öffnen";
+
+// Today’s to-dos (12-16)
+"Today’s To-Dos" = "Aufgaben für heute";
+"Add a to-do" = "Aufgabe hinzufügen";
+"Edit To-Do" = "Aufgabe bearbeiten";
+"Delete To-Do" = "Aufgabe löschen";
+"today.md can’t be read or written. Check its folder in Settings." = "today.md kann nicht gelesen oder geschrieben werden. Prüfe den Ordner in den Einstellungen.";
+"Show today’s to-dos beside the inbox bell" = "Aufgaben für heute neben der Eingangsglocke anzeigen";
+"A short list for the day, kept in today.md so agents can read and change it too. Open items stay until done; done ones move to today-archive.md the next day." = "Eine kurze Liste für den Tag, gespeichert in today.md, sodass auch Agenten sie lesen und ändern können. Offene Aufgaben bleiben, bis sie erledigt sind; erledigte wandern am nächsten Tag nach today-archive.md.";

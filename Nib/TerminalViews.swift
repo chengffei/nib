@@ -33,6 +33,14 @@ struct TileLayout: Layout {
     static let gap: CGFloat = 6
     /// The document keeps at least this much room.
     static let minMain: CGFloat = 160
+    /// A terminal leaving the document less than this takes the whole area.
+    static let snap: CGFloat = 80
+    /// On the left the sidebar's bar holds the traffic lights, its views (the longer name in full), the menu and the pin.
+    static let minSidebar: CGFloat = {
+        let font = NSFont.systemFont(ofSize: 12, weight: .medium)
+        let names = [String(localized: "Files"), String(localized: "Commits")]
+        return (names.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 50).rounded(.up) + 228
+    }()
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         proposal.replacingUnspecifiedDimensions()
@@ -76,7 +84,7 @@ struct TileLayout: Layout {
         // the document folds away and only the gap stays at that edge, to drag it back. At the bottom the gap moves into
         // the window's top margin instead, so the terminal's top lines up with the sidebar (12-09: it sat 6 pt lower);
         // at the sides the margin may hold the sidebar's own gap, so it stays in the area. Short of that the document keeps minMain.
-        let snap: CGFloat = 80
+        let snap = Self.snap
         let inset = Self.inset
         func size(available: CGFloat) -> CGFloat? {
             if live { return max(0, min(terminalSize, available)) }
@@ -118,11 +126,14 @@ struct TileLayout: Layout {
 }
 
 /// The content of a document window as tiles: the document, the terminal when open, the sidebar when pinned. With neither,
-/// the document fills the window as before. The focus outline (accent) only shows while the terminal is open: with one
-/// place to type there is nothing to tell apart.
+/// the document fills the window as before. The focus outline (accent) only shows while the document and the
+/// terminal are both in view: with one place to type there is nothing to tell apart.
 struct TileArea<Main: View, Sidebar: View>: View {
     let window: NSWindow?
     let sidebarShown: Bool
+    /// False where the canvas already runs under the whole window (terminal windows).
+    var ownCanvas = true
+    var showSidebar: @MainActor () -> Void = {}
     @ViewBuilder let main: Main
     @ViewBuilder let sidebar: Sidebar
 
@@ -135,17 +146,24 @@ struct TileArea<Main: View, Sidebar: View>: View {
         let tiled = open || sidebarShown
         let key = activeState == .key
         let terminalFocused = store.isFocused(window)
+        // With the terminal maximized it is the only place to type: nothing to tell apart (12-16).
+        let outlined = open && key && !TerminalSize.isMaximized(settings)
         let position = settings.terminalPosition
         let card = RoundedRectangle(cornerRadius: 10, style: .continuous)
-        let sidebarWidth = liveSidebar ?? settings.sidebarWidth
+        // On the left its bar also holds the traffic lights.
+        let sidebarWidth = max(liveSidebar ?? settings.sidebarWidth, settings.sidebarSide == .left ? TileLayout.minSidebar : 0)
+        let corner = corner(open: open, sidebarWidth: sidebarWidth)
         TileLayout(tiled: tiled, terminalOpen: open, position: position,
                    terminalSize: liveTerminal ?? (position == .bottom ? settings.terminalHeight : settings.terminalWidth),
                    sidebarShown: sidebarShown, sidebarSide: settings.sidebarSide, sidebarWidth: sidebarWidth,
                    live: liveTerminal != nil) {
             main
+                .environment(\.underLights, corner == .main)
+                .environment(\.showSidebar, corner == .main && !sidebarShown ? showSidebar : nil)
+                .padding(.top, tiled ? 0 : TileLayout.inset)
                 .background(Color(nsColor: settings.chromeColor))
                 .clipShape(RoundedRectangle(cornerRadius: tiled ? 10 : 0, style: .continuous))
-                .overlay { if tiled { TileOutline(focused: open && key && !terminalFocused) } }
+                .overlay { if tiled { TileOutline(focused: outlined && !terminalFocused) } }
             // Hidden tiles are empty placeholders: a Layout cannot shrink a view below its ideal size,
             // so a hidden tab bar placed at zero size still drew in the window's corner (12-09).
             if open {
@@ -153,23 +171,59 @@ struct TileArea<Main: View, Sidebar: View>: View {
             } else { Color.clear }
             if open {
                 TerminalTile(window: window, inWindow: window is TerminalWindow)
+                    .environment(\.underLights, corner == .terminal)
+                    .environment(\.showSidebar, corner == .terminal && !sidebarShown ? showSidebar : nil)
                     .clipShape(card)
-                    .overlay { TileOutline(focused: key && terminalFocused) }
+                    .overlay { TileOutline(focused: outlined && terminalFocused) }
             } else {
                 Color.clear
             }
             if sidebarShown { TileGap(kind: .sidebar(settings.sidebarSide), available: 0, live: $liveSidebar) } else { Color.clear }
             if sidebarShown {
+                // Glass, as macOS sidebars are: names to pick from, not text to read.
                 sidebar
-                    .background(Color(nsColor: settings.chromeColor))
+                    .environment(\.underLights, corner == .sidebar)
+                    .background(Color(nsColor: settings.chromeColor).opacity(0.7))
                     .clipShape(card)
                     .overlay { TileOutline(focused: false) }
             } else {
                 Color.clear
             }
         }
-        .background(Color.primary.opacity(tiled ? 0.07 : 0))
+        .background {
+            if tiled, ownCanvas { CanvasBackground() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willEnterFullScreenNotification)) { if $0.object as? NSWindow === window { setFullScreen(true) } }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willExitFullScreenNotification)) { if $0.object as? NSWindow === window { setFullScreen(false) } }
+        // Asked for on the way out, the toolbar did not come back; the traffic lights stayed too high without it.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { note in
+            guard note.object as? NSWindow === window else { return }
+            DispatchQueue.main.async { window?.toolbar?.isVisible = true }
+        }
+        .onChange(of: window, initial: true) { fullScreen = window?.styleMask.contains(.fullScreen) == true }
         .onGeometryChange(for: CGSize.self, of: { $0.size }) { area = $0 }
+    }
+
+    /// Full screen has no traffic lights to leave room for.
+    @State private var fullScreen = false
+
+    /// The toolbar only holds up the title bar's height; in full screen the system drew it as a grey band over the bars.
+    private func setFullScreen(_ on: Bool) {
+        fullScreen = on
+        if on { window?.toolbar?.isVisible = false }
+    }
+
+    private enum Corner { case main, terminal, sidebar, none }
+
+    /// The tile in the window's top-left corner, whose bar holds the traffic lights.
+    private func corner(open: Bool, sidebarWidth: Double) -> Corner {
+        if fullScreen { return .none }
+        if sidebarShown, settings.sidebarSide == .left { return .sidebar }
+        guard open else { return .main }
+        if settings.terminalPosition == .left { return .terminal }
+        let size = settings.terminalPosition == .bottom ? settings.terminalHeight : settings.terminalWidth
+        let covers = liveTerminal == nil && size >= terminalRoom(settings.terminalPosition, sidebarWidth: sidebarWidth) - TileLayout.snap
+        return covers ? .terminal : .main
     }
 
     /// The size of the tiled area, so a drag that starts from a maximized terminal starts from its real size.
@@ -188,12 +242,26 @@ struct TileArea<Main: View, Sidebar: View>: View {
     }
 }
 
-/// Hairline around a card; the accent colour on the card that has the keyboard.
+/// Hairline around a card; the accent colour on the card that has the keyboard. The hairline is lit from above, as the edge of
+/// a pane of glass is: bright along the top in the dark theme, shaded along the bottom in the light one.
 private struct TileOutline: View {
     let focused: Bool
+    @ObservedObject private var settings = AppSettings.shared
+
+    private var edge: AnyShapeStyle {
+        // Quieter than it was (0.85 at 1.5 pt, 12-16): a hint of where the keyboard is, not a frame round the page.
+        if focused { return AnyShapeStyle(Color.accentColor.opacity(0.5)) }
+        guard settings.theme == .dark else {
+            return AnyShapeStyle(LinearGradient(stops: [.init(color: .black.opacity(0.05), location: 0), .init(color: .black.opacity(0.07), location: 0.88),
+                                                        .init(color: .black.opacity(0.16), location: 1)], startPoint: .top, endPoint: .bottom))
+        }
+        return AnyShapeStyle(LinearGradient(stops: [.init(color: .white.opacity(0.22), location: 0), .init(color: .white.opacity(0.09), location: 0.12),
+                                                    .init(color: .white.opacity(0.06), location: 1)], startPoint: .top, endPoint: .bottom))
+    }
+
     var body: some View {
         RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .strokeBorder(focused ? Color.accentColor.opacity(0.85) : Color.primary.opacity(0.1), lineWidth: focused ? 1.5 : 1)
+            .strokeBorder(edge, lineWidth: 1)
             .allowsHitTesting(false)
     }
 }
@@ -242,10 +310,10 @@ private struct TileGap: View {
                         let delta = position == .left ? value.translation.width : -value.translation.width
                         live = min(available, max(240, base + delta))
                     case .sidebar(let side):
-                        let base = start ?? settings.sidebarWidth
+                        let base = start ?? max(settings.sidebarWidth, side == .left ? TileLayout.minSidebar : 180)
                         start = base
                         let delta = side == .left ? value.translation.width : -value.translation.width
-                        live = min(420, max(180, base + delta))
+                        live = min(420, max(side == .left ? TileLayout.minSidebar : 180, base + delta))
                     }
                 }
                 .onEnded { _ in commit() })
@@ -314,6 +382,8 @@ private struct TerminalTabBar: View {
     @State private var dragOffset: CGFloat = 0
     @State private var layoutHover = false
     @State private var hoveredTab: UUID?
+    @Environment(\.underLights) private var underLights
+    @Environment(\.showSidebar) private var showSidebar
 
     static let minTabWidth: CGFloat = 110
     /// Tab and bar heights: at 24/32 the tabs looked thin once the terminal became a tile of its own (12-10).
@@ -321,6 +391,7 @@ private struct TerminalTabBar: View {
 
     var body: some View {
         HStack(spacing: 2) {
+            if let showSidebar { SidebarButton(action: showSidebar) }
             // A tab is labelled by the program running in it; the store reads the labels once a second while a terminal is
             // shown and bumps its revision only when one changed (TerminalStore.refreshLabels).
             Group {
@@ -369,6 +440,7 @@ private struct TerminalTabBar: View {
                     window?.makeFirstResponder(session.view)
                 }
             }
+            if settings.todayList { TodayButton(inTerminalBar: true, window: window) }
             InboxButton(inTerminalBar: true, window: window)
             layoutMenu
             if inWindow {
@@ -380,8 +452,10 @@ private struct TerminalTabBar: View {
         .foregroundStyle(.secondary)
         // 5 pt round the tabs on every side, and their corners 5 pt: concentric with the tile's 10 pt corner (10 − 5), so
         // the selected tab's corner follows the card's instead of sitting in it at a different curve (12-10).
+        .padding(.leading, underLights ? TrafficLights.inset : 0)
         .padding(.horizontal, TileHeader.inset)
         .frame(height: TileHeader.height)
+        .background(WindowHandle(window: window))
         .overlay(alignment: .bottom) { Rectangle().fill(Color.primary.opacity(0.07)).frame(height: 1) }
     }
 
@@ -865,6 +939,8 @@ final class TerminalSlotView: NSView {
 
     func sync() {
         guard let window else { return }
+        if (window as? TerminalWindow)?.successor != nil { return }
+        if let arriving = WindowTabs.shared.arriving, WindowTabs.shared.groupID(of: arriving) == WindowTabs.shared.groupID(of: window) { return }
         let store = TerminalStore.shared
         let shown = WindowTabs.shared.isSelected(window) && (window is TerminalWindow || store.isOpen(window))
         let wanted = shown ? store.currentSession(for: window).view : nil
@@ -912,6 +988,8 @@ final class TerminalWindow: NSWindow, NSWindowDelegate {
     static var all: [TerminalWindow] { open }
     /// The terminal window the user was in last, if no document window has been used since: a document opened now belongs with it.
     private(set) static weak var claimant: TerminalWindow?
+    /// The document group that took over this window's terminals; the window only stays until the document is on screen.
+    var successor: ObjectIdentifier?
 
     static func make(frame: NSRect?) -> TerminalWindow {
         let rect = frame ?? NSRect(x: 0, y: 0, width: 1000, height: 680)
@@ -925,6 +1003,9 @@ final class TerminalWindow: NSWindow, NSWindowDelegate {
         // As in document windows, no title in the bar: the terminal tab and the workspace already name what is here.
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
+        // An empty toolbar gives the title bar the height document windows have, and the traffic lights their place.
+        window.toolbar = NSToolbar()
+        window.toolbarStyle = .unified
         window.tabbingMode = .disallowed
         // Full screen (green button) and the system's tiling (drag to a screen edge, Window › Move & Resize), as document windows have.
         window.collectionBehavior = [.fullScreenPrimary, .managed]
@@ -961,20 +1042,6 @@ final class TerminalWindow: NSWindow, NSWindowDelegate {
 
     func windowDidBecomeKey(_ notification: Notification) { Self.noteKey(self) }
 
-    /// The title bar is the content view's (full-size content), so its double-click never reached the system: do what
-    /// System Settings › Desktop & Dock asks for, as a document window's title bar does (12-10).
-    override func sendEvent(_ event: NSEvent) {
-        super.sendEvent(event)
-        guard event.type == .leftMouseDown, event.clickCount == 2, let content = contentView,
-              event.locationInWindow.y >= content.bounds.height - 28,
-              !(content.superview?.hitTest(event.locationInWindow) is NSButton) else { return }
-        switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") {
-        case "Minimize": performMiniaturize(nil)
-        case "None": break
-        default: performZoom(nil)
-        }
-    }
-
     /// Close without the running-program question: the shell already ended, or the terminal moved to a document group.
     func closeWithoutAsking() { close() }
 }
@@ -990,13 +1057,14 @@ private struct TerminalWindowContent: View {
     @StateObject private var tree = FileTree()
 
     var body: some View {
-        TileArea(window: window, sidebarShown: settings.showSidebar && !settings.workspaceFolders.isEmpty) {
+        TileArea(window: window, sidebarShown: settings.showSidebar && !settings.workspaceFolders.isEmpty, ownCanvas: false,
+                 showSidebar: { settings.showSidebar = true }) {
             EmptyDocument(window: window, hasTerminal: store.isOpen(window))
         } sidebar: {
             FileSidebar(documentURL: nil, tree: tree, pinned: true) { settings.showSidebar = false }
         }
-        .padding(.top, 28 - TileLayout.inset)
-        .background(Color(nsColor: settings.chromeColor))
+        .background { CanvasBackground() }
+        .ignoresSafeArea()
         .frame(minWidth: 480, minHeight: 320)
         .onChange(of: store.revision, initial: true) {
             window.title = store.selected(in: window)?.displayName
@@ -1046,6 +1114,17 @@ enum TerminalSize {
 
     static func isMaximized(_ settings: AppSettings) -> Bool {
         (settings.terminalPosition == .bottom ? settings.terminalHeight : settings.terminalWidth) >= maximized
+    }
+
+    /// A document was asked for while the terminal covers it: the terminal gives back half the window (12-16).
+    static func makeRoomForDocument() {
+        let settings = AppSettings.shared
+        guard let window = NSApp.keyWindow ?? NSApp.mainWindow, TerminalStore.shared.isOpen(window) else { return }
+        let bottom = settings.terminalPosition == .bottom
+        let side = bottom ? window.frame.height : window.frame.width - (settings.showSidebar ? settings.sidebarWidth : 0)
+        guard (bottom ? settings.terminalHeight : settings.terminalWidth) > side - TileLayout.minMain else { return }
+        let size = ((side - TileLayout.inset * 2) / 2).rounded()
+        withAnimation(.easeOut(duration: 0.15)) { if bottom { settings.terminalHeight = size } else { settings.terminalWidth = size } }
     }
 
     static func toggleMaximized(_ settings: AppSettings) {

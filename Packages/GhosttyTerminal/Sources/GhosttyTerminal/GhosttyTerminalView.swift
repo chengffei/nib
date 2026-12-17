@@ -252,6 +252,9 @@ public final class GhosttyTerminalView: NSView, NSTextInputClient {
     /// 띄울 차례를 기다리는 표면도 도는 것으로 친다 — 세션이 그 사이에 다시 띄우지 않게.
     public var isProcessRunning: Bool { (surface != nil || pendingLaunch != nil) && !exited }
 
+    /// Whether the program was launched; with `startWhenSized` not before the view is first in a window with a size.
+    public var hasStarted: Bool { pendingLaunch == nil }
+
     /// 바이트를 그대로 PTY에 쓴다 — 키보드로 친 것과 같다(붙여넣기 괄호도 줄바꿈 변환도 없다).
     /// CLI가 탭에 글자와 특수키를 넣는 길이다(`fine send`·`fine keys`).
     @discardableResult

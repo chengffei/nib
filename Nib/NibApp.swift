@@ -41,8 +41,8 @@ struct NibApp: App {
             DocumentView(text: file.$document.text, fileURL: file.fileURL)
         }
         .defaultSize(width: 860, height: 900)
-        // No window title, toolbar compressed to compact height; the file name is read from the tab.
-        .windowToolbarStyle(.unifiedCompact(showsTitle: false))
+        // No window title. The unified height (52 pt) centres the traffic lights on the bars of the cards under it.
+        .windowToolbarStyle(.unified(showsTitle: false))
         .commands { EditorCommands() }
 
         Settings { SettingsView() }
@@ -229,6 +229,10 @@ struct EditorCommands: Commands {
             Button { controller?.showOutline.toggle() } label: { Label("Show Outline", systemImage: "list.bullet.indent") }
                 .keyboardShortcut(shortcuts.shortcut("Show Outline"))
                 .disabled(controller == nil)
+            if settings.todayList {
+                Button { TodayStore.shared.toggle() } label: { Label("Today’s To-Dos", systemImage: "checklist") }
+                    .keyboardShortcut(shortcuts.shortcut("Today’s To-Dos"))
+            }
             Divider()
             Button { AppSettings.shared.zoom(0) } label: { Label("Actual Size", systemImage: "1.magnifyingglass") }
                 .keyboardShortcut(shortcuts.shortcut("Actual Size"))
@@ -381,6 +385,7 @@ extension DocumentView {
                     peeking = false
                     controller.toggleSidebar()
                 }
+                    .environment(\.underLights, side == .left)
                     .frame(width: settings.sidebarWidth)
                     .frame(maxHeight: .infinity)
                     // The document's own colour, as the pinned tile has: the system material was a grey unrelated to the theme (12-10).
@@ -439,9 +444,12 @@ struct DocumentView: View {
 
     var body: some View {
         let shown = settings.showSidebar && !controller.sidebarFolded
-        TileArea(window: window, sidebarShown: shown) {
-            EditorView(text: $text, baseDirectory: fileURL?.deletingLastPathComponent().path, controller: controller)
-                .overlay(alignment: .bottom) { StatusBarLayer(controller: controller, fileURL: fileURL) }
+        TileArea(window: window, sidebarShown: shown, showSidebar: { controller.toggleSidebar() }) {
+            VStack(spacing: 0) {
+                if let window { DocumentBar(window: window, controller: controller) } else { Color.clear.frame(height: TileHeader.height) }
+                EditorView(text: $text, baseDirectory: fileURL?.deletingLastPathComponent().path, controller: controller)
+                    .overlay(alignment: .bottom) { StatusBarLayer(controller: controller, fileURL: fileURL) }
+            }
         } sidebar: {
             FileSidebar(documentURL: fileURL, tree: tree, pinned: true) { controller.toggleSidebar() }
         }
@@ -456,10 +464,11 @@ struct DocumentView: View {
                         if let webView = controller.webView { webView.window?.makeFirstResponder(webView) }
                     }
                     .id(kind)
-                    .padding(.top, 10)
+                    .padding(.top, 10 + TileHeader.height)
                 }
             }
             .background(settings.backgroundColor)
+            .ignoresSafeArea()
             .frame(minWidth: 480, minHeight: 320)
             .focusedSceneObject(controller)
             .task(id: fileURL) { controller.watch(fileURL) }
@@ -477,11 +486,10 @@ struct DocumentView: View {
                 }
             }
             .toolbar(removing: .title)
-            // The toolbar draws no background of its own, letting the window background show (= body background, see AppSettings.applyChrome), so the top and the body are one colour.
+            // The toolbar draws no background of its own: the cards run up under it (see AppSettings.applyChrome).
             .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
             .toolbar {
-                // Only an invisible placeholder goes in the toolbar, to hold up the title-bar height; the tab strip and mode switch hang on the title bar (see TabStripInstaller),
-                // since in the toolbar they would be collapsed into "»" when the window narrows.
+                // Only an invisible placeholder goes in the toolbar, to hold up the title-bar height and so the traffic lights; tabs and tools are in the document's bar (DocumentBar).
                 // The placeholder must not carry the glass background the system adds to toolbar items, otherwise a vertical line appears in the middle of the window.
                 if #available(macOS 26, *) {
                     ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) }

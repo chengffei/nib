@@ -241,7 +241,7 @@
 "Resume" = "恢復";
 "Show all…" = "顯示全部…";
 "Show fewer" = "收合";
-"Search sessions" = "搜尋工作階段";
+"Search all sessions" = "搜尋全部工作階段";
 "No sessions yet. Agent sessions run in Nib’s terminals are listed here." = "還沒有工作階段。在 Nib 終端機裡執行過的 Agent 工作階段會列在這裡。";
 "Nothing to come back to. Pin or note a session under Show all to keep it here." = "沒有要回來處理的工作階段。在「顯示全部」裡釘選或加註記可以把它留在這裡。";
 "%lld sessions · kept %lld days" = "%lld 個工作階段 · 保留 %lld 天";
@@ -288,3 +288,12 @@
 "Weight" = "字重";
 "Preview" = "預覽";
 "Open in Tab" = "在標籤頁中開啟";
+
+// Today’s to-dos (12-16)
+"Today’s To-Dos" = "今日待辦";
+"Add a to-do" = "新增待辦";
+"Edit To-Do" = "編輯待辦";
+"Delete To-Do" = "刪除待辦";
+"today.md can’t be read or written. Check its folder in Settings." = "無法讀寫 today.md。請在設定裡檢查它所在的資料夾。";
+"Show today’s to-dos beside the inbox bell" = "在收件匣鈴鐺旁顯示今日待辦";
+"A short list for the day, kept in today.md so agents can read and change it too. Open items stay until done; done ones move to today-archive.md the next day." = "當天要做的短清單，存成 today.md，Agent 也能讀寫。沒做完的一直保留；做完的隔天移到 today-archive.md。";

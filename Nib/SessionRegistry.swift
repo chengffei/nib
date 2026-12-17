@@ -42,6 +42,8 @@ struct SessionRegistry: Codable, Equatable {
     static let shownLimit = 8
     /// A session not pinned, running or noted is shown only this long after its last report, and only with enough turns.
     static let recentDays = 7
+    /// "Show all" goes this far back; older sessions are found by its search. Pinned, noted and running ones are always listed.
+    static let listedDays = 14
     static let fewTurns = 5
     /// How close to its deletion a transcript is called out.
     static let warnDays = 7
@@ -105,11 +107,19 @@ struct SessionRegistry: Codable, Equatable {
         return Array((pinned + running + recent).prefix(limit))
     }
 
-    /// Every session, grouped by folder, the group with the latest session first; for "Show all" and its search.
-    func grouped(matching query: String = "") -> [(folder: String, entries: [SessionEntry])] {
+    /// Sessions that can be gone back to: the transcript is there, or the session still runs.
+    func usable(live: Set<String>, missing: Set<String>) -> [SessionEntry] {
+        entries.filter { live.contains($0.id) || !missing.contains($0.id) }
+    }
+
+    /// For "Show all": the last two weeks' sessions, grouped by folder, the group with the latest session first. A search
+    /// looks through every session kept.
+    func grouped(matching query: String = "", live: Set<String> = [], missing: Set<String> = [], now: Date = Date()) -> [(folder: String, entries: [SessionEntry])] {
         let needle = query.trimmingCharacters(in: .whitespaces).lowercased()
-        let matching = entries.filter { entry in
-            needle.isEmpty || entry.label.lowercased().contains(needle) || (entry.title ?? "").lowercased().contains(needle)
+        let cutoff = now.addingTimeInterval(-Double(Self.listedDays) * 86_400)
+        let matching = usable(live: live, missing: missing).filter { entry in
+            if needle.isEmpty { return entry.seen >= cutoff || entry.pinned || entry.note != nil || live.contains(entry.id) }
+            return entry.label.lowercased().contains(needle) || (entry.title ?? "").lowercased().contains(needle)
                 || entry.directory.lowercased().contains(needle)
         }
         var groups: [String: [SessionEntry]] = [:]

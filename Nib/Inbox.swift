@@ -94,8 +94,10 @@ private struct InboxPanel: View {
             .frame(height: contentHeight > 0 ? min(contentHeight, Self.maxListHeight) : nil)
             .floatingScrollbar()
         }
+        // Its own height, no more: a maximum height here let the panel fill the popover at the size it had grown to, so
+        // "Show fewer" left the list floating in the middle (12-16).
         .frame(width: 340)
-        .frame(maxHeight: Self.maxListHeight + 40)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     /// Today, Yesterday, Earlier, by the last thing that happened in each tab.

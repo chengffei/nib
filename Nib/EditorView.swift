@@ -217,6 +217,13 @@ struct EditorView: NSViewRepresentable {
                                     NotificationCenter.default.post(name: SessionList.openRequested, object: window)
                                 }
                             }
+                            // NIB_TODAY=<seconds>: open today's to-dos after that long; NIB_TODAY_TITLEBAR=1 hides the terminal first.
+                            if let after = ProcessInfo.processInfo.environment["NIB_TODAY"].flatMap(Double.init) {
+                                DispatchQueue.main.asyncAfter(deadline: .now() + after) {
+                                    if ProcessInfo.processInfo.environment["NIB_TODAY_TITLEBAR"] != nil { TerminalStore.shared.hide(window) }
+                                    TodayStore.shared.openWindow = window
+                                }
+                            }
                             // NIB_PASTE=1: Paste into the terminal a second later, as ⌘V does.
                             if ProcessInfo.processInfo.environment["NIB_PASTE"] != nil {
                                 DispatchQueue.main.asyncAfter(deadline: .now() + 1) { NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: nil) }
@@ -589,7 +596,6 @@ final class EditorHost: NSView {
         // A newly opened document joins the tabs of the existing window instead of opening a new one.
         if let window {
             WindowTabs.shared.adopt(window)
-            TabStripInstaller.install(in: window, controller: coordinator.controller)
         }
         if let webView { window?.makeFirstResponder(webView) }
         EditorHibernator.shared.scheduleEvaluate()

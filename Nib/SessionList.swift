@@ -226,7 +226,7 @@ struct SessionsSection: View {
     var body: some View {
         let pending = list.pendingFromLastQuit
         let shown = list.shown
-        let count = list.registry.entries.count
+        let count = list.registry.usable(live: list.live, missing: list.missing).count
         VStack(alignment: .leading, spacing: 0) {
             if !pending.isEmpty { banner(pending) }
             HStack {
@@ -239,10 +239,10 @@ struct SessionsSection: View {
             }
             .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 2)
             if all {
-                TextField("Search sessions", text: $query)
+                TextField("Search all sessions", text: $query)
                     .textFieldStyle(.roundedBorder).font(.system(size: 12))
                     .padding(.horizontal, 12).padding(.vertical, 4)
-                ForEach(list.registry.grouped(matching: query), id: \.folder) { group in
+                ForEach(list.registry.grouped(matching: query, live: list.live, missing: list.missing), id: \.folder) { group in
                     Text(verbatim: SessionRegistry.folderName(group.folder)).font(.system(size: 11)).foregroundStyle(.tertiary)
                         .padding(.horizontal, 16).padding(.top, 6)
                     ForEach(group.entries) { entry in row(entry) }

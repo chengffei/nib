@@ -323,6 +323,11 @@ struct EditorCommands: Commands {
                 set: { on in
                     if let controller, controller.sidebarVisible != on { controller.toggleSidebar() } else if controller == nil { settings.showSidebar = on }
                 }))
+            // The sidebar's two views (12-21); a hidden sidebar comes out with the view asked for.
+            Button { showSidebarView("files") } label: { Label("Show Files", systemImage: "folder") }
+                .keyboardShortcut(shortcuts.shortcut("Show Files"))
+            Button { showSidebarView("commits") } label: { Label("Show Commits", systemImage: "arrow.triangle.branch") }
+                .keyboardShortcut(shortcuts.shortcut("Show Commits"))
             Picker(selection: $settings.sidebarSide) {
                 ForEach(SidebarSide.allCases) { Text($0.label).tag($0) }
             } label: { Label("Sidebar Position", systemImage: settings.sidebarSide == .left ? "sidebar.left" : "sidebar.right") }
@@ -408,6 +413,15 @@ struct EditorCommands: Commands {
                 }
             }
             Divider()
+        }
+    }
+
+    private func showSidebarView(_ mode: String) {
+        UserDefaults.standard.set(mode, forKey: "sidebarMode")
+        if let controller {
+            if !controller.sidebarVisible { controller.toggleSidebar() }
+        } else if !settings.showSidebar {
+            settings.showSidebar = true
         }
     }
 

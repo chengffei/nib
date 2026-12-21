@@ -266,7 +266,6 @@ struct FileSidebar: View {
     @State private var picked: FileTree.Entry?
     @State private var menuHover = false
     @State private var commitsShown = false
-    @Namespace private var tabSelection
     @State private var pinHover = false
     @Environment(\.underLights) private var underLights
 
@@ -364,12 +363,13 @@ struct FileSidebar: View {
         .accessibilityLabel(Text("Workspace"))
     }
 
-    /// The sidebar's views as a row of icons at the top, as VS Code's activity bar and Otty's sidebar have it: the selected
-    /// one shows its name in a soft capsule, the others are icons (named in their tooltips). The pin sits at the end.
+    /// The sidebar's views as equal icons, as Xcode's navigator bar has them (12-21): the selected one in the accent colour,
+    /// the others grey, names in the tooltips, nothing moving when the view changes. Before, the selected one grew a named
+    /// capsule and the row shifted. ⌃⌘1 and ⌃⌘2 (View menu) switch too. The pin sits at the end.
     private var viewBar: some View {
         HStack(spacing: 2) {
-            ViewTab(symbol: "folder", title: "Files", selected: mode == "files", namespace: tabSelection) { select("files") }
-            ViewTab(symbol: "arrow.triangle.branch", title: "Commits", selected: mode == "commits", namespace: tabSelection) { select("commits") }
+            ViewTab(symbol: "folder", title: "Files", selected: mode == "files") { select("files") }
+            ViewTab(symbol: "arrow.triangle.branch", title: "Commits", selected: mode == "commits") { select("commits") }
             Spacer(minLength: 4)
             // Keeps its place in Commits, hidden: the pin no longer jumps sideways when the view changes.
             workspaceMenu
@@ -383,10 +383,10 @@ struct FileSidebar: View {
         .background(WindowHandle(window: window))
     }
 
-    /// The selected capsule slides to the other view and the names grow and shrink with it.
+    /// The two views cross-fade (the ZStack's animation); the bar itself does not move.
     private func select(_ next: String) {
         guard next != mode else { return }
-        withAnimation(.snappy(duration: 0.22)) { mode = next }
+        mode = next
     }
 
     /// Pinned, the sidebar is a tile beside the document; unpinned, it slides out over it from the window edge.
@@ -625,28 +625,18 @@ private struct ViewTab: View {
     let symbol: String
     let title: LocalizedStringKey
     let selected: Bool
-    let namespace: Namespace.ID
     let action: () -> Void
     @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 5) {
-                Image(systemName: symbol).font(.system(size: 13))
-                if selected { Text(title).font(.system(size: 12, weight: .medium)).lineLimit(1).fixedSize().transition(.opacity) }
-            }
-            .padding(.horizontal, selected ? 10 : 7)
-            .frame(height: TileHeader.itemHeight)
-            .foregroundStyle(selected ? Color.primary : Color.secondary)
-            .background {
-                if selected {
-                    Capsule(style: .continuous).fill(Color.primary.opacity(0.08))
-                        .matchedGeometryEffect(id: "selected", in: namespace)
-                } else {
-                    Capsule(style: .continuous).fill(Color.primary.opacity(hovering ? 0.05 : 0))
-                }
-            }
-            .contentShape(Capsule())
+            Image(systemName: symbol).font(.system(size: 13, weight: selected ? .semibold : .regular))
+                .foregroundStyle(selected ? Color.accentColor : (hovering ? Color.primary : Color.secondary))
+                .frame(width: 28, height: TileHeader.itemHeight)
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(hovering && !selected ? 0.06 : 0)))
+                .contentShape(Rectangle())
+                .animation(.easeOut(duration: 0.12), value: selected)
+                .animation(.easeOut(duration: 0.1), value: hovering)
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }

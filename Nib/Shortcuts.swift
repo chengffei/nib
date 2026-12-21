@@ -43,6 +43,9 @@ final class ShortcutStore: ObservableObject {
             Action(title: "Show Outline", defaultShortcut: Shortcut("$@l")),
             Action(title: "Today’s To-Dos", defaultShortcut: Shortcut("^@t")),
             Action(title: "Show Sidebar", defaultShortcut: Shortcut("^@s")),
+            // ⌃⌘, not ⌃ alone: ⌃1 and ⌃2 switch desktops in macOS by default.
+            Action(title: "Show Files", defaultShortcut: Shortcut("^@1")),
+            Action(title: "Show Commits", defaultShortcut: Shortcut("^@2")),
             Action(title: "Zoom In", defaultShortcut: Shortcut("@=")),
             Action(title: "Zoom Out", defaultShortcut: Shortcut("@-")),
             Action(title: "Actual Size", defaultShortcut: Shortcut("@0")),

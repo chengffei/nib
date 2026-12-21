@@ -69,7 +69,10 @@ struct TileLayout: Layout {
             return
         }
         let gap = Self.gap
-        var area = bounds.insetBy(dx: Self.inset, dy: Self.inset)
+        // 4 pt at the sides and bottom; 6 at the top, where the cards' bars hold the traffic lights and must sit level with
+        // them (12-21: a 4 pt top put the bars 2 pt above the lights).
+        var area = CGRect(x: bounds.minX + Self.inset, y: bounds.minY + Self.barTop,
+                          width: bounds.width - Self.inset * 2, height: bounds.height - Self.barTop - Self.inset)
         if sidebarShown {
             let width = max(0, min(sidebarWidth, area.width - gap - Self.minMain))
             if sidebarSide == .left {
@@ -96,7 +99,6 @@ struct TileLayout: Layout {
         // the window's top margin instead, so the terminal's top lines up with the sidebar (12-09: it sat 6 pt lower);
         // at the sides the margin may hold the sidebar's own gap, so it stays in the area. Short of that the document keeps minMain.
         let snap = Self.snap
-        let inset = Self.inset
         func size(available: CGFloat) -> CGFloat? {
             if live { return max(0, min(terminalSize, available)) }
             return terminalSize >= available - snap ? nil : max(0, min(terminalSize, available - Self.minMain))
@@ -109,7 +111,7 @@ struct TileLayout: Layout {
                 place(2, CGRect(x: area.minX, y: area.maxY - height, width: area.width, height: height))
             } else {
                 place(0, CGRect(origin: area.origin, size: .zero))
-                place(1, CGRect(x: area.minX, y: area.minY - inset, width: area.width, height: inset))
+                place(1, CGRect(x: area.minX, y: area.minY - Self.barTop, width: area.width, height: Self.barTop))
                 place(2, area)
             }
         case .left:
@@ -259,7 +261,7 @@ struct TileArea<Main: View, Sidebar: View>: View {
 
     private func terminalRoom(_ position: TerminalPosition, sidebarWidth: Double) -> Double {
         let gap = TileLayout.gap, inset = TileLayout.inset
-        if position == .bottom { return area.height - inset * 2 - gap }
+        if position == .bottom { return area.height - TileLayout.barTop - inset - gap }
         let sidebar = sidebarShown ? min(sidebarWidth, area.width - inset * 2 - gap - TileLayout.minMain) + gap : 0
         return area.width - inset * 2 - gap - sidebar
     }

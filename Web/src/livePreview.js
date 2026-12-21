@@ -38,6 +38,9 @@ export const touches = (act, from, to) => act.some((r) => r.from <= to && r.to >
 export const links = { open: (href) => post({ type: 'open', url: href }) }
 
 export function post(message) {
+  // With one engine shared by all tabs (nib.show), every message names the document it is about, so one that was
+  // sent just before a switch still reaches its own tab.
+  if (window.__nibDoc != null) message.doc = window.__nibDoc
   window.webkit?.messageHandlers?.nib?.postMessage(message)
 }
 

@@ -447,12 +447,18 @@ function load(text, baseDir, top, saved) {
   mode = restoring ? saved.mode : text.trim() === '' ? 'edit' : defaultMode
   document.body.dataset.mode = mode
   view.setState(makeState(text, restoring ? saved : null))
+  shown(top)
+}
+
+/** After a state was put in the view: reset the per-document layers, restore the scroll position, report ready. */
+function shown(top) {
   view.scrollDOM.scrollTop = 0
   reader.invalidate()
   activeScroller().scrollTop = 0
   if (mode !== 'read') view.focus()
   wordCounter.reset()
   outline.reset()
+  changesBar.update()
   if (!(top > 0)) {
     post({ type: 'ready', mode })
     return
@@ -469,6 +475,56 @@ function load(text, baseDir, top, saved) {
       post({ type: 'ready', mode })
     })
   })
+}
+
+// ---- One engine for all tabs (prototype, setting sharedEngine) ----
+// The shell moves this one web view into whichever tab is shown and calls show with that tab's id. The tab being left
+// is parked here as its EditorState (text, undo history, selection, find query, marked changes) plus mode and scroll,
+// so a tab in the background costs its text and syntax tree, not a web process.
+const parked = new Map()
+let currentDoc = null
+
+function park() {
+  if (currentDoc == null) return
+  if (pending) flush()
+  parked.set(currentDoc, { state: view.state, mode, top: activeScroller().scrollTop, lineBreak, base: window.__nibBaseDir })
+}
+
+/** text: the tab's text, or null when the shell knows this engine already holds it unchanged. */
+function show(id, text, baseDir) {
+  if (id === currentDoc) {
+    if (text != null) window.nib.setText(text)
+    post({ type: 'ready', mode })
+    return
+  }
+  park()
+  currentDoc = id
+  window.__nibDoc = id
+  const saved = parked.get(id)
+  parked.delete(id)
+  if (!saved) {
+    load(text ?? '', baseDir, 0)
+    return
+  }
+  window.__nibBaseDir = baseDir ?? saved.base
+  lineBreak = saved.lineBreak
+  mode = saved.mode
+  document.body.dataset.mode = mode
+  view.setState(saved.state)
+  // Settings changed while parked (line numbers) are not in the saved state's configuration.
+  view.dispatch({ effects: lineNumbersPart.reconfigure(lineNumbersFor(mode)) })
+  // Changed while parked (the file rewritten on disk): applied as an outside change, so it is marked.
+  if (text != null) window.nib.setText(text)
+  shown(saved.top)
+}
+
+/** The tab closed: forget its parked state. */
+function drop(id) {
+  parked.delete(id)
+  if (id !== currentDoc) return
+  currentDoc = null
+  window.__nibDoc = null
+  view.setState(makeState(''))
 }
 
 // Read-mode keyboard: Space pages, arrow keys scroll, no mouse needed.
@@ -533,6 +589,9 @@ const changesBar = (() => {
 
 window.nib = {
   load,
+  show,
+  drop,
+  parkedCount: () => parked.size,
   /** Only called for external changes (the file on disk rewritten, Versions rollback); does not echo a change back.
    *  Replaces only the changed range and keeps the scroll position; a view that was at the end keeps following the end. */
   setText(text) {

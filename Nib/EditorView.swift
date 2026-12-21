@@ -118,7 +118,9 @@ struct EditorView: NSViewRepresentable {
         coordinator.lastBase = baseDirectory
         let host = EditorHost(coordinator: coordinator)
         coordinator.host = host
-        host.wake()
+        // The shared engine waits until the tab is in its window and selected (viewDidMoveToWindow): woken now, the
+        // tab still shown would keep the engine and this one would make another.
+        if !EditorPool.sharedMode { host.wake() }
         return host
     }
 
@@ -146,6 +148,8 @@ struct EditorView: NSViewRepresentable {
         var lastText = ""
         var lastBase: String?
         weak var host: EditorHost?
+        /// Names this tab to a shared engine (nib.show); messages carry it back.
+        let docID = UUID().uuidString
 
         init(text: Binding<String>, controller: EditorController) {
             self.text = text
@@ -399,9 +403,44 @@ final class EditorPool {
     static let keepFor: TimeInterval = 600
     private var release: DispatchWorkItem?
 
+    /// Prototype (12-21): one engine for all tabs. `defaults write com.… sharedEngine -bool YES`, or `--args -sharedEngine YES`.
+    static let sharedMode = UserDefaults.standard.bool(forKey: "sharedEngine")
+    /// The engine every tab borrows in turn, and the tab that has it now.
+    private(set) var shared: EditorWebView?
+    private weak var holder: EditorHost?
+
     func prewarm() {
+        // The shared engine is the warm one; a spare would be a second web process for nothing.
+        if Self.sharedMode, shared != nil { return }
         if spare == nil { spare = EditorWebView.make() }
         scheduleRelease()
+    }
+
+    /// The shared engine for a tab about to be shown, taken from whichever tab had it. Nil when that tab is on screen
+    /// too (another window group): then the new tab gets an engine of its own, as before.
+    func claimShared(for host: EditorHost) -> EditorWebView? {
+        if let holder, holder !== host {
+            if holder.isSelectedTab, holder.window?.isVisible == true { return nil }
+            holder.releaseShared()
+        }
+        release?.cancel()
+        let engine = shared ?? spare ?? EditorWebView.make()
+        if shared == nil { NibApp.log("shared engine created") }
+        if spare === engine { spare = nil }
+        shared = engine
+        holder = host
+        return engine
+    }
+
+    /// A tab closed: its parked state goes, and the engine is no longer its.
+    func forget(_ host: EditorHost) {
+        guard let shared else { return }
+        shared.send("nib.drop(id)", ["id": host.coordinator.docID])
+        shared.forget(host.coordinator.docID)
+        if holder === host {
+            host.releaseShared()
+            holder = nil
+        }
     }
 
     func take() -> EditorWebView {
@@ -450,6 +489,11 @@ final class EditorWebView: WKWebView {
     /// All live engines; they must be notified one by one when settings change.
     static let all = NSHashTable<EditorWebView>.weakObjects()
     var target: EditorView.Coordinator?
+    /// Shared engine: the tabs that have shown in it, by the id their messages carry.
+    private var docs: [String: WeakCoordinator] = [:]
+    private struct WeakCoordinator { weak var value: EditorView.Coordinator? }
+    func register(_ coordinator: EditorView.Coordinator) { docs[coordinator.docID] = WeakCoordinator(value: coordinator) }
+    func forget(_ id: String) { docs[id] = nil }
     /// Takes the page's messages when the engine shows no document (QuickView).
     var onMessage: ((String, [String: Any]) -> Void)?
     private var booted = false
@@ -557,7 +601,12 @@ final class EditorWebView: WKWebView {
             for (script, arguments) in waiting { send(script, arguments) }
             return
         }
-        if let onMessage { onMessage(type, body) } else { target?.handle(type, body) }
+        if let onMessage { onMessage(type, body); return }
+        if let id = body["doc"] as? String {
+            docs[id]?.value?.handle(type, body)
+            return
+        }
+        target?.handle(type, body)
     }
 }
 
@@ -589,13 +638,17 @@ final class EditorHost: NSView {
         return WindowTabs.shared.isSelected(window)
     }
 
-    var canHibernate: Bool { webView != nil && !hibernating }
+    /// The shared engine moves on instead of hibernating.
+    var canHibernate: Bool { webView != nil && !hibernating && webView !== EditorPool.shared.shared }
+    /// The shared engine last held this tab and still has it parked (so a switch back need not send the text).
+    private weak var parkedIn: EditorWebView?
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         // A newly opened document joins the tabs of the existing window instead of opening a new one.
         if let window {
             WindowTabs.shared.adopt(window)
+            if EditorPool.sharedMode, isSelectedTab { wake() }
         }
         if let webView { window?.makeFirstResponder(webView) }
         EditorHibernator.shared.scheduleEvaluate()
@@ -604,6 +657,10 @@ final class EditorHost: NSView {
     /// Install the engine and load the current text. Newly opened documents and wake-ups from sleep both go through here.
     func wake() {
         guard webView == nil else { return }
+        if EditorPool.sharedMode, let engine = EditorPool.shared.claimShared(for: self) {
+            attachShared(engine)
+            return
+        }
         if placeholder != nil { NibApp.log("wake from hibernation") }
         let webView = EditorPool.shared.take()
         webView.frame = bounds
@@ -620,6 +677,52 @@ final class EditorHost: NSView {
                       "base": coordinator.lastBase ?? NSNull(), "top": savedScroll, "saved": savedState ?? NSNull()])
         savedState = nil
         window?.makeFirstResponder(webView)
+    }
+
+    /// Move the shared engine in and show this tab in it. The text is sent only if the engine does not hold it already.
+    private func attachShared(_ engine: EditorWebView) {
+        let started = Date()
+        engine.frame = bounds
+        engine.autoresizingMask = [.width, .height]
+        addSubview(engine, positioned: .below, relativeTo: placeholder)
+        engine.isHidden = false
+        engine.target = coordinator
+        engine.register(coordinator)
+        webView = engine
+        coordinator.controller.webView = engine
+        coordinator.controller.ready = false
+        let text = coordinator.text.wrappedValue
+        let known = parkedIn === engine && text == coordinator.lastText
+        coordinator.lastText = text
+        var arguments: [String: Any] = ["id": coordinator.docID, "base": coordinator.lastBase ?? NSNull(), "text": NSNull()]
+        var script = "nib.show(id, text, base)"
+        if !known {
+            arguments["text"] = text
+            arguments["sizes"] = ImageSizes.scan(text, base: coordinator.lastBase)
+            script = "nib.setImageSizes(sizes); " + script
+        }
+        engine.send(script, arguments)
+        parkedIn = engine
+        window?.makeFirstResponder(engine)
+        NibApp.log("shared show \(known ? "parked" : "text") \(Int(Date().timeIntervalSince(started) * 1000)) ms")
+    }
+
+    /// Another tab takes the shared engine. A snapshot covers this tab until it is shown again and the engine is ready.
+    func releaseShared() {
+        guard let engine = webView else { return }
+        if !UserDefaults.standard.bool(forKey: "sharedNoSnapshot") {
+            engine.takeSnapshot(with: nil) { [weak self] image, _ in
+                MainActor.assumeIsolated {
+                    guard let self, self.webView == nil, self.placeholder == nil else { return }
+                    self.showPlaceholder(image)
+                }
+            }
+        }
+        if UserDefaults.standard.bool(forKey: "sharedHideFirst") { engine.isHidden = true }
+        engine.removeFromSuperview()
+        webView = nil
+        if coordinator.controller.webView === engine { coordinator.controller.webView = nil }
+        coordinator.controller.ready = false
     }
 
     func didBecomeReady() {
@@ -650,6 +753,7 @@ final class EditorHost: NSView {
 
     /// The window is closing: hand the engine back to the pool.
     func recycle() {
+        if EditorPool.sharedMode { EditorPool.shared.forget(self) }
         guard let webView else { return }
         webView.removeFromSuperview()
         self.webView = nil

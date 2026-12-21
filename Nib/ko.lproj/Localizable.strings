@@ -297,3 +297,10 @@
 "today.md can’t be read or written. Check its folder in Settings." = "today.md를 읽거나 쓸 수 없습니다. 설정에서 폴더를 확인하세요.";
 "Show today’s to-dos beside the inbox bell" = "받은 편지함 벨 옆에 오늘 할 일 표시";
 "A short list for the day, kept in today.md so agents can read and change it too. Open items stay until done; done ones move to today-archive.md the next day." = "하루 동안 할 일을 적는 짧은 목록입니다. today.md에 저장되어 에이전트도 읽고 바꿀 수 있습니다. 끝내지 않은 항목은 그대로 남고, 끝낸 항목은 다음 날 today-archive.md로 옮겨집니다.";
+
+/* File menu, written out since documents left DocumentGroup (12-21) */
+"Open Recent" = "최근 항목 열기";
+"Clear Menu" = "메뉴 지우기";
+"Save As…" = "다른 이름으로 저장…";
+"Move To…" = "다음으로 이동…";
+"Revert to Saved" = "마지막으로 저장된 상태로 복귀";

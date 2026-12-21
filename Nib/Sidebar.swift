@@ -207,8 +207,8 @@ final class FileTree: ObservableObject {
     }
 
     private func applyRename(_ entry: Entry, to input: String) {
-        if let document = NSDocumentController.shared.document(for: entry.url), let window = document.windowControllers.first?.window {
-            DocumentRename.rename(window, to: input)
+        if let document = NSDocumentController.shared.document(for: entry.url) {
+            DocumentRename.rename(document, to: input, window: NSApp.keyWindow)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.reload() }
             return
         }

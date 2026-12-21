@@ -940,9 +940,8 @@ final class TerminalSlotView: NSView {
     func sync() {
         guard let window else { return }
         if (window as? TerminalWindow)?.successor != nil { return }
-        if let arriving = WindowTabs.shared.arriving, WindowTabs.shared.groupID(of: arriving) == WindowTabs.shared.groupID(of: window) { return }
         let store = TerminalStore.shared
-        let shown = WindowTabs.shared.isSelected(window) && (window is TerminalWindow || store.isOpen(window))
+        let shown = window is TerminalWindow || store.isOpen(window)
         let wanted = shown ? store.currentSession(for: window).view : nil
         for case let terminal as GhosttyTerminalView in subviews where terminal !== wanted { terminal.removeFromSuperview() }
         guard let terminal = wanted else { return }

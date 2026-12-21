@@ -37,11 +37,13 @@ targets:
         CFBundleDocumentTypes:
           - CFBundleTypeName: Markdown Document
             CFBundleTypeRole: Editor
+            NSDocumentClass: NibMarkdownDocument
             LSHandlerRank: Owner
             LSItemContentTypes: [net.daringfireball.markdown]
           # Alternate: listed under "Open With" for .txt without taking it over from the user's default editor
           - CFBundleTypeName: Plain Text Document
             CFBundleTypeRole: Editor
+            NSDocumentClass: NibMarkdownDocument
             LSHandlerRank: Alternate
             LSItemContentTypes: [public.plain-text]
         UTImportedTypeDeclarations:

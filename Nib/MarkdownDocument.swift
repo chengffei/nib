@@ -10,48 +10,74 @@ extension URL {
     var isPlainText: Bool { pathExtension.lowercased() == "txt" }
 }
 
-/// The source file is the single source of truth: the document model is just one string. Line endings (LF/CRLF) are kept as in the original, with no normalisation.
-struct MarkdownDocument: FileDocument {
-    var text: String
+/// The source file is the single source of truth: the document model is just one string. Line endings (LF/CRLF) are kept
+/// as in the original, with no normalisation.
+/// An AppKit document (12-21, was a SwiftUI FileDocument in a DocumentGroup): a tab group is one window holding several
+/// documents (WindowTabs), which DocumentGroup's one window per document could not do. The window's controller belongs
+/// to the document shown; the others have none while in the background.
+@objc(NibMarkdownDocument)
+final class MarkdownDocument: NSDocument, ObservableObject {
+    @Published var text = ""
+    /// Per document, kept while it is in the background: the editor state the shell holds, the sidebar's tree, the file's bytes.
+    @MainActor lazy var controller = EditorController()
+    @MainActor lazy var tree = FileTree()
+    @MainActor private lazy var disk = DiskSnapshot()
+    /// Opened at launch as a pinned tab beside the one shown: showWindows must not bring it forward.
+    @MainActor var openedInBackground = false
 
-    init(text: String = "") {
-        self.text = text
+    override init() {
+        super.init()
+        hasUndoManager = false
     }
 
-    static let readableContentTypes: [UTType] = [.markdownDocument, .plainText]
+    deinit { NibApp.log("document deinit") }
 
-    init(configuration: ReadConfiguration) throws {
-        guard let data = configuration.file.regularFileContents,
-              let string = String(data: data, encoding: .utf8)
-        else { throw CocoaError(.fileReadCorruptFile) }
-        text = string
+    /// Unsaved changes must be visible and closing must ask: no autosave in place. Changes are autosaved to the system's
+    /// backup location (recoverable after a crash), and the file is written only on ⌘S or when choosing Save on closing.
+    override class var autosavesInPlace: Bool { false }
+
+    override func read(from data: Data, ofType typeName: String) throws {
+        guard let string = String(data: data, encoding: .utf8) else { throw CocoaError(.fileReadCorruptFile) }
+        MainActor.assumeIsolated { text = string }
     }
 
-    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
-        FileWrapper(regularFileWithContents: Data(text.utf8))
-    }
-}
-
-/// Unsaved changes must be visible and closing the window must ask: turn off "autosave in place".
-/// With autosave in place the system writes changes back to the original file within seconds, the unsaved dot flashes by, and closing a window never asks.
-/// With it off, changes are first autosaved to the system's backup location (recoverable after a crash or power loss), and the original file is written only on ⌘S or when choosing "Save" while closing.
-/// Cost: Versions browsing under "Revert To" is unavailable.
-/// SwiftUI's DocumentGroup does not allow swapping the NSDocument subclass, so the only way is to change its class method autosavesInPlace at runtime.
-@MainActor
-enum ExplicitSave {
-    private static var patched = Set<ObjectIdentifier>()
-
-    static func apply(to window: NSWindow) {
-        guard let document = NSDocumentController.shared.document(for: window) else { return }
-        patch(type(of: document))
+    override func data(ofType typeName: String) throws -> Data {
+        MainActor.assumeIsolated { Data(text.utf8) }
     }
 
-    private static func patch(_ cls: AnyClass) {
-        guard patched.insert(ObjectIdentifier(cls)).inserted, let meta = object_getClass(cls) else { return }
-        let selector = #selector(getter: NSDocument.autosavesInPlace)
-        let block: @convention(block) (AnyObject) -> Bool = { _ in false }
-        class_replaceMethod(meta, selector, imp_implementationWithBlock(block), "c@:")
-        NibApp.log("autosavesInPlace off for \(NSStringFromClass(cls))")
+    override func makeWindowControllers() {
+        MainActor.assumeIsolated { WindowTabs.shared.adopt(self) }
+    }
+
+    override func showWindows() {
+        MainActor.assumeIsolated {
+            if openedInBackground {
+                openedInBackground = false
+                return
+            }
+            WindowTabs.shared.select(self)
+        }
+    }
+
+    override func close() {
+        MainActor.assumeIsolated { WindowTabs.shared.remove(self) }
+        super.close()
+    }
+
+    override var fileURL: URL? {
+        didSet { MainActor.assumeIsolated { objectWillChange.send() } }
+    }
+
+    /// Typed in the editor. Edits that bring the text back to what is on disk (typed and then deleted again) count as no change,
+    /// so the dot goes away and closing does not ask.
+    @MainActor func userEdited(_ newText: String) {
+        guard newText != text else { return }
+        text = newText
+        if disk.matches(newText, url: fileURL) {
+            if isDocumentEdited { updateChangeCount(.changeCleared) }
+        } else {
+            updateChangeCount(.changeDone)
+        }
     }
 }
 

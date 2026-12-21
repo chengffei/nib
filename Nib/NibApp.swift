@@ -26,7 +26,6 @@ struct NibApp: App {
         // that DocumentGroup shows when iCloud Drive is on.
         UserDefaults.standard.set(false, forKey: "NSShowAppCentricOpenPanelInsteadOfUntitledFile")
         // Recents and window restoration at launch follow the settings (by default record recents, do not restore windows).
-        // NSDocumentController must not be touched yet: SwiftUI needs to create it first, and creating it earlier crashes at launch.
         // Clearing recents is done after launch finishes (AppDelegate).
         AppSettings.applyHistory(touchRecents: false)
         // While SwiftUI is still building windows, load the editor engine first.
@@ -36,16 +35,10 @@ struct NibApp: App {
     }
 
     var body: some Scene {
-        // On macOS DocumentGroup is driven by NSDocument: autosave, Versions, window tabs and Open Recent all come for free.
-        DocumentGroup(newDocument: MarkdownDocument()) { file in
-            DocumentView(text: file.$document.text, fileURL: file.fileURL)
-        }
-        .defaultSize(width: 860, height: 900)
-        // No window title. The unified height (52 pt) centres the traffic lights on the bars of the cards under it.
-        .windowToolbarStyle(.unified(showsTitle: false))
-        .commands { EditorCommands() }
-
+        // Documents are AppKit's (MarkdownDocument), in windows of tab groups (WindowTabs), not a SwiftUI DocumentGroup:
+        // that gave each document a window of its own (12-21). The menus hang on the Settings scene and act app-wide.
         Settings { SettingsView() }
+            .commands { EditorCommands() }
     }
 }
 
@@ -95,6 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Launching Nib again from Finder or Spotlight while it sits hidden: show it before SwiftUI puts up a window.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         Self.showInDock()
+        if !flag { MainActor.assumeIsolated { Self.openUntitledIfEmpty() } }
         return true
     }
 
@@ -142,7 +136,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             TerminalRestore.restoreAtLaunch()
             // After the documents macOS opens at launch (a file double-clicked, or the Untitled one) are up.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { WindowTabs.shared.restorePins() }
+            // A plain launch starts with an Untitled document. DocumentGroup did this; AppKit leaves it to the delegate
+            // under the SwiftUI life cycle. Files opened from Finder arrive before this; pinned files replace it (closeEmptyUntitled).
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { Self.openUntitledIfEmpty() }
+            if NibApp.debug, let after = ProcessInfo.processInfo.environment["NIB_CLOSEAFTER"].flatMap(Double.init) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + after) {
+                    guard let document = WindowTabs.shared.groups.first?.selected else { return }
+                    switch ProcessInfo.processInfo.environment["NIB_CLOSEHOW"] {
+                    case "tabs": WindowTabs.shared.close(document)
+                    case "window": WindowTabs.shared.groups.first?.window.performClose(nil)
+                    default: document.close()
+                    }
+                }
+            }
         }
+    }
+
+    @MainActor static func openUntitledIfEmpty() {
+        guard NSDocumentController.shared.documents.isEmpty, TerminalWindow.all.isEmpty else { return }
+        NSDocumentController.shared.newDocument(nil)
     }
 
     /// A program still running in a terminal drawer (Claude Code mid-task) would be killed by quitting: ask first.
@@ -160,8 +172,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 /// Menu commands go to the editor of the current window. Undo and redo do not use SwiftUI's built-in ones: those go through the document's UndoManager, which cannot reach the edit history in the web page.
 struct EditorCommands: Commands {
-    // FocusedObject refreshes the menu as the controller's mode changes, so the checkmarks are correct.
-    @FocusedObject private var controller: EditorController?
+    /// The key window's document; republishes its controller's changes, so the mode checkmarks are correct.
+    @ObservedObject private var active = ActiveEditor.shared
+    private var controller: EditorController? { active.controller }
     /// Shortcuts can be changed in Settings; the menu refreshes accordingly.
     @ObservedObject private var shortcuts = ShortcutStore.shared
     @ObservedObject private var terminal = TerminalStore.shared
@@ -169,7 +182,24 @@ struct EditorCommands: Commands {
 
     var body: some Commands {
         // ⌘T opens a new tab like a browser: the new document window is merged into the current group by WindowTabs. ⌘N is unchanged.
-        CommandGroup(after: .newItem) {
+        // DocumentGroup used to supply New, Open, Open Recent, Save and the rest; they are written out here (12-21).
+        CommandGroup(replacing: .newItem) {
+            Button("New") { NSDocumentController.shared.newDocument(nil) }
+                .keyboardShortcut("n")
+            Button("Open…") { NSDocumentController.shared.openDocument(nil) }
+                .keyboardShortcut("o")
+            Menu("Open Recent") {
+                ForEach(NSDocumentController.shared.recentDocumentURLs, id: \.self) { url in
+                    Button(url.lastPathComponent) {
+                        NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in
+                            if let error { NSApp.presentError(error) }
+                        }
+                    }
+                }
+                Divider()
+                Button("Clear Menu") { NSDocumentController.shared.clearRecentDocuments(nil) }
+            }
+            Divider()
             Button("New Tab") { NSDocumentController.shared.newDocument(nil) }
                 .keyboardShortcut(shortcuts.shortcut("New Tab"))
             Button("Reopen Closed Tab") { WindowTabs.shared.reopenClosed() }
@@ -185,6 +215,22 @@ struct EditorCommands: Commands {
                 let folder = NSDocumentController.shared.currentDocument?.fileURL?.deletingLastPathComponent()
                 Workspace.chooseFolders(window: NSApp.keyWindow, startingAt: folder)
             }
+        }
+        CommandGroup(replacing: .saveItem) {
+            Button("Close") { NSApp.keyWindow?.performClose(nil) }
+                .keyboardShortcut("w")
+            Button("Save") { active.document?.save(nil) }
+                .keyboardShortcut("s")
+                .disabled(active.document == nil)
+            Button("Save As…") { active.document?.saveAs(nil) }
+                .keyboardShortcut("s", modifiers: [.command, .shift])
+                .disabled(active.document == nil)
+            Button("Rename…") { active.document?.rename(nil) }
+                .disabled(active.document?.fileURL == nil)
+            Button("Move To…") { active.document?.move(nil) }
+                .disabled(active.document?.fileURL == nil)
+            Button("Revert to Saved") { active.document?.revertToSaved(nil) }
+                .disabled(active.document?.isDocumentEdited != true || active.document?.fileURL == nil)
         }
         CommandGroup(replacing: .printItem) {
             Button("Print…") { export(.print) }
@@ -316,9 +362,8 @@ struct EditorCommands: Commands {
     }
 
     private func convertToMarkdown() {
-        guard let controller, let url = controller.fileURL, url.isPlainText,
-              let window = controller.webView?.window ?? NSApp.keyWindow else { return }
-        DocumentRename.rename(window, to: url.deletingPathExtension().lastPathComponent + ".md")
+        guard let document = active.document, let url = document.fileURL, url.isPlainText else { return }
+        DocumentRename.rename(document, to: url.deletingPathExtension().lastPathComponent + ".md", window: NSApp.keyWindow)
     }
 
     /// The website in the app's language (docs/<lang>/), English at the root.
@@ -422,14 +467,20 @@ extension DocumentView {
     }
 }
 
+/// The selected document of a tab group's window. Its state (controller, sidebar tree) lives on the document, so it
+/// survives switching tabs; the view itself is reused across switches, only the editor is replaced.
 struct DocumentView: View {
-    @Binding var text: String
-    let fileURL: URL?
-    @StateObject private var controller = EditorController()
+    @ObservedObject var document: MarkdownDocument
+    @ObservedObject private var controller: EditorController
     @ObservedObject private var settings = AppSettings.shared
 
-    @StateObject private var tree = FileTree()
-    @State private var disk = DiskSnapshot()
+    init(document: MarkdownDocument) {
+        self.document = document
+        _controller = ObservedObject(wrappedValue: document.controller)
+    }
+
+    var fileURL: URL? { document.fileURL }
+    var tree: FileTree { document.tree }
 
     @State private var peeking = false
     @State private var peekClose: DispatchWorkItem?
@@ -447,7 +498,8 @@ struct DocumentView: View {
         TileArea(window: window, sidebarShown: shown, showSidebar: { controller.toggleSidebar() }) {
             VStack(spacing: 0) {
                 if let window { DocumentBar(window: window, controller: controller) } else { Color.clear.frame(height: TileHeader.height) }
-                EditorView(text: $text, baseDirectory: fileURL?.deletingLastPathComponent().path, controller: controller)
+                EditorView(text: Binding(get: { document.text }, set: { document.userEdited($0) }),
+                           baseDirectory: fileURL?.deletingLastPathComponent().path, controller: controller)
                     .overlay(alignment: .bottom) { StatusBarLayer(controller: controller, fileURL: fileURL) }
             }
         } sidebar: {
@@ -470,33 +522,6 @@ struct DocumentView: View {
             .background(settings.backgroundColor)
             .ignoresSafeArea()
             .frame(minWidth: 480, minHeight: 320)
-            .focusedSceneObject(controller)
-            .task(id: fileURL) { controller.watch(fileURL) }
-            // Edits that bring the text back to what is on disk (typed and then deleted again) count as no change, so the dot goes away and closing does not ask.
-            // Checked when the document's undo manager closes an edit or undoes/redoes one: that is when NSDocument updates its change count, which may come
-            // well after the text binding changed. Checking earlier would be overwritten by that update.
-            .onReceive(NotificationCenter.default.publisher(for: .NSUndoManagerDidCloseUndoGroup).merge(with:
-                NotificationCenter.default.publisher(for: .NSUndoManagerDidUndoChange),
-                NotificationCenter.default.publisher(for: .NSUndoManagerDidRedoChange))) { note in
-                guard let window = controller.webView?.window,
-                      let document = NSDocumentController.shared.document(for: window), note.object as? UndoManager === document.undoManager else { return }
-                DispatchQueue.main.async {
-                    guard document.isDocumentEdited, disk.matches(text, url: document.fileURL) else { return }
-                    document.updateChangeCount(.changeCleared)
-                }
-            }
-            .toolbar(removing: .title)
-            // The toolbar draws no background of its own: the cards run up under it (see AppSettings.applyChrome).
-            .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
-            .toolbar {
-                // Only an invisible placeholder goes in the toolbar, to hold up the title-bar height and so the traffic lights; tabs and tools are in the document's bar (DocumentBar).
-                // The placeholder must not carry the glass background the system adds to toolbar items, otherwise a vertical line appears in the middle of the window.
-                if #available(macOS 26, *) {
-                    ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) }
-                        .sharedBackgroundVisibility(.hidden)
-                } else {
-                    ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) }
-                }
-            }
+            .task(id: "\(controller.docID)\(fileURL?.path ?? "")") { controller.watch(fileURL) }
     }
 }

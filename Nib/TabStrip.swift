@@ -1,8 +1,123 @@
 import Combine
 import SwiftUI
 
-/// Nib manages its own tabs instead of using system tab groups: with two or more tabs the system forces its own tab bar, which would make the top two rows tall.
-/// Each document is still its own NSDocument window (saving and Versions are unchanged); the tabs of a group are stacked in the same spot, only the selected one is on screen and the rest are tucked away.
+/// A tab group (12-21): one window holding several documents, only the selected one shown. Before, each document was a
+/// window of its own and the tabs of a group were windows stacked in one spot; a web view moved between them left about
+/// 16 MB of WebKit drawing memory behind in every window it had been in.
+@MainActor
+final class TabGroup: ObservableObject {
+    @Published fileprivate(set) var documents: [MarkdownDocument] = []
+    @Published fileprivate(set) var selected: MarkdownDocument?
+    let window: GroupWindow
+    /// Belongs to the selected document (NSDocument's window, sheets, title, the edited dot), handed over on every switch.
+    let controller: NSWindowController
+    /// The one editor engine the tabs of this window show in, in turn (EditorHost.attach). It never leaves the window.
+    private(set) var engine: EditorWebView?
+    fileprivate var closing = false
+
+    fileprivate init(frame: NSRect?) {
+        window = GroupWindow.make(frame: frame)
+        controller = NSWindowController(window: window)
+        window.group = self
+        window.contentView = NSHostingView(rootView: GroupContent(group: self))
+    }
+
+    func tabsEngine() -> EditorWebView {
+        if let engine { return engine }
+        let made = EditorPool.shared.take()
+        engine = made
+        return made
+    }
+
+    fileprivate func releaseEngine() {
+        guard let engine else { return }
+        self.engine = nil
+        engine.removeFromSuperview()
+        EditorPool.shared.recycle(engine)
+    }
+}
+
+/// What a group's window shows: the selected document.
+private struct GroupContent: View {
+    @ObservedObject var group: TabGroup
+    var body: some View {
+        if let document = group.selected {
+            // A fresh view per document: reused across switches, state kept in the SwiftUI graph held on to a closed
+            // document (12-21). Rebuilding costs nothing measurable (switch to ready 26 to 68 ms either way).
+            DocumentView(document: document).id(ObjectIdentifier(document))
+        } else {
+            Color(nsColor: AppSettings.shared.chromeColor)
+        }
+    }
+}
+
+/// A tab group's window: dressed as the terminal window is (no title, an empty unified toolbar for the title-bar height).
+final class GroupWindow: NSWindow, NSWindowDelegate {
+    weak var group: TabGroup?
+    static let frameKey = "groupWindowFrame"
+
+    static func make(frame: NSRect?) -> GroupWindow {
+        let saved = UserDefaults.standard.string(forKey: frameKey).map(NSRectFromString)
+        let rect = frame ?? saved ?? NSRect(x: 0, y: 0, width: 860, height: 900)
+        let window = GroupWindow(contentRect: rect, styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                                 backing: .buffered, defer: false)
+        window.setFrame(rect, display: false)
+        if frame == nil, saved == nil { window.center() }
+        window.isReleasedWhenClosed = false
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.toolbar = NSToolbar()
+        window.toolbarStyle = .unified
+        window.tabbingMode = .disallowed
+        window.collectionBehavior = [.fullScreenPrimary, .managed]
+        window.contentMinSize = NSSize(width: 480, height: 320)
+        window.delegate = window
+        AppSettings.applyChrome(window)
+        AppSettings.applyHistory(window: window)
+        NibApp.log("group window \(window.windowNumber)")
+        return window
+    }
+
+    /// The red light and ⌘W close the tab shown, as they did when each tab was a window; the window goes with the last tab.
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard let group, !group.closing, let document = group.selected else { return true }
+        WindowTabs.shared.close(document)
+        return false
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        if let group { WindowTabs.shared.noteActive(group) }
+    }
+
+    func windowDidEndLiveResize(_ notification: Notification) { saveFrame() }
+    func windowDidMove(_ notification: Notification) { saveFrame() }
+
+    /// The next new window opens where the last one was left.
+    private func saveFrame() {
+        guard !styleMask.contains(.fullScreen) else { return }
+        UserDefaults.standard.set(NSStringFromRect(frame), forKey: Self.frameKey)
+    }
+}
+
+/// Asks a document whether it may close (the unsaved-changes sheet), with a closure instead of a selector.
+@MainActor
+private final class CloseRequest: NSObject {
+    private let completion: (Bool) -> Void
+    private init(_ completion: @escaping (Bool) -> Void) { self.completion = completion }
+
+    static func ask(_ document: NSDocument, completion: @escaping (Bool) -> Void) {
+        let request = CloseRequest(completion)
+        document.canClose(withDelegate: request, shouldClose: #selector(document(_:shouldClose:contextInfo:)),
+                          contextInfo: Unmanaged.passRetained(request).toOpaque())
+    }
+
+    @objc func document(_ document: NSDocument, shouldClose: Bool, contextInfo: UnsafeMutableRawPointer?) {
+        if let contextInfo { Unmanaged<CloseRequest>.fromOpaque(contextInfo).release() }
+        completion(shouldClose)
+    }
+}
+
+/// Nib manages its own tabs instead of using system tab groups: with two or more tabs the system forces its own tab bar.
 @MainActor
 final class WindowTabs {
     static let shared = WindowTabs()
@@ -10,249 +125,188 @@ final class WindowTabs {
     /// A tab group went away (its last tab closed); the object is the group's id (see groupID).
     static let groupClosed = Notification.Name("NibTabGroupClosed")
 
-    private final class Group {
-        var windows: [NSWindow] = []
-        weak var selected: NSWindow?
-    }
-
-    private var groups: [Group] = []
-    /// The document window being renamed (the tab strip shows a text field).
-    weak var renaming: NSWindow? { didSet { if oldValue !== renaming { post() } } }
-    private weak var lastActive: Group?
+    private(set) var groups: [TabGroup] = []
+    /// The document being renamed (the tab strip shows a text field).
+    weak var renaming: MarkdownDocument? { didSet { if oldValue !== renaming { post() } } }
+    private weak var lastActive: TabGroup?
     /// Closed tabs, most recent last; ⇧⌘T reopens them in that order. New unsaved documents have no path and are not recorded.
     private var closedURLs: [URL] = []
-    /// Observers that wait for the unsaved-changes sheet to go away during a bulk close, keyed by window and removed after use.
-    private var sheetObservers: [ObjectIdentifier: NSObjectProtocol] = [:]
-    /// When a new window comes on screen the system makes old and new windows take focus in turn; focus changes in this period are not treated as tab switches.
-    private var adopting = 0
-    /// A new tab's window being lined up out of sight. The terminal stays where it is seen until the window is shown
-    /// (TerminalSlotView.sync): moved at once, it left the old window blank for a moment (12-16).
-    private(set) weak var arriving: NSWindow?
 
     // MARK: Pinned tabs (12-09, as in VS Code)
     // A pinned tab sits at the left of its group and opens again at the next launch. ⌘W leaves it open (VS Code's
-    // default); closing it from its menu or the red light unpins it; quitting keeps it. Pinned windows in pin order.
+    // default); closing it from its menu or the red light unpins it; quitting keeps it. Pinned documents in pin order.
     private var pinned: [ObjectIdentifier] = []
     /// Files to pin as they open at launch, in order; nothing is saved before they were all looked for.
     private var launchPins: [URL] = []
     private var pinsRestored = false
-    /// Quitting: windows closing on the way out stay pinned.
+    /// Quitting: documents closing on the way out stay pinned.
     var quitting = false
     static let pinsKey = "pinnedDocuments"
 
-    private init() {
-        let center = NotificationCenter.default
-        center.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { note in
-            guard let window = note.object as? NSWindow else { return }
-            MainActor.assumeIsolated { WindowTabs.shared.remove(window) }
-        }
-        // A tucked-away tab brought to the front from the Window menu or elsewhere also counts as switching to it.
-        center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { note in
-            guard let window = note.object as? NSWindow else { return }
-            MainActor.assumeIsolated {
-                WindowTabs.shared.didActivate(window)
-                TerminalWindow.noteKey(window)
-            }
-        }
+    // MARK: Windows
+
+    func group(for window: NSWindow?) -> TabGroup? {
+        guard let group = (window as? GroupWindow)?.group, groups.contains(where: { $0 === group }) else { return nil }
+        return group
     }
 
-    /// A new document window arrives: join the group currently in use, placed after the selected tab and stacked in the same spot.
-    func adopt(_ window: NSWindow) {
-        guard group(of: window) == nil else { return }
+    /// Identifies the tab group of a window (the terminal belongs to the group).
+    func groupID(of window: NSWindow) -> ObjectIdentifier? {
+        group(for: window).map(ObjectIdentifier.init)
+    }
+
+    /// The document a window shows.
+    func selectedDocument(in window: NSWindow?) -> MarkdownDocument? {
+        group(for: window)?.selected
+    }
+
+    func isPinned(window: NSWindow) -> Bool {
+        selectedDocument(in: window).map { isPinned($0) } ?? false
+    }
+
+    func noteActive(_ group: TabGroup) { lastActive = group }
+
+    private func group(of document: MarkdownDocument) -> TabGroup? {
+        groups.first { $0.documents.contains { $0 === document } }
+    }
+
+    private func activeGroup() -> TabGroup? {
+        for window in [NSApp.keyWindow, NSApp.mainWindow, (NSApp.keyWindow as? QuickView)?.parent] {
+            if let group = group(for: window) { return group }
+        }
+        if let lastActive, groups.contains(where: { $0 === lastActive }) { return lastActive }
+        return groups.last
+    }
+
+    private func makeGroup(frame: NSRect?) -> TabGroup {
+        // A second window opens offset from the one in use, as the system cascades new windows.
+        let near = frame ?? activeGroup().map { $0.window.frame.offsetBy(dx: 24, dy: -24) }
+        let group = TabGroup(frame: near)
+        groups.append(group)
+        lastActive = group
+        return group
+    }
+
+    // MARK: Documents
+
+    /// A document opens (makeWindowControllers): into the group in use, after the tab shown.
+    func adopt(_ document: MarkdownDocument) {
+        guard group(of: document) == nil else { return }
         AppDelegate.showInDock()
-        ExplicitSave.apply(to: window)
-        window.tabbingMode = .disallowed
-        // Switching tabs hides one window and shows another; the system's window pop-up animation would make it look like a new window opened.
-        window.animationBehavior = .none
-        // The document just opened is added to Recents; cleared if that is turned off in Settings. Window restoration is also aligned with the setting here.
-        AppSettings.applyHistory(window: window)
-        AppSettings.applyChrome(window)
-        // A file pinned last time, opening at launch: pinned again.
+        // A file pinned last time, opening at launch: pinned again, and opened behind the one shown.
         var launchPin = false
-        if let url = Self.fileURL(of: window), let order = launchPins.firstIndex(of: url) {
+        if let url = Self.fileURL(of: document), let order = launchPins.firstIndex(of: url) {
             launchPins[order] = URL(fileURLWithPath: "/")
-            pinned.append(ObjectIdentifier(window))
+            pinned.append(ObjectIdentifier(document))
             launchPin = true
         }
         // Opened from a terminal window: the document takes that window's place and its terminal, in a group of its own.
         if let host = TerminalWindow.claimant, host.isVisible, host.successor == nil {
-            let group = Group()
-            group.windows = [window]
-            group.selected = window
-            groups.append(group)
-            lastActive = group
-            // The old window stays on screen, showing the terminals it handed over, until the new one is drawn (12-16: the
-            // document zoomed in over the desktop, without the terminal for a tenth of a second).
+            let group = makeGroup(frame: host.frame)
+            group.documents = [document]
             host.successor = ObjectIdentifier(group)
             TerminalStore.shared.transfer(from: ObjectIdentifier(host), to: ObjectIdentifier(group))
-            reveal(window, at: host.frame, in: group, settle: 0.06) { host.closeWithoutAsking() }
+            show(document, in: group)
+            // The terminal window stays until the new one is drawn, so the terminal does not vanish for a moment.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { host.closeWithoutAsking() }
             post()
             return
         }
-        guard let target = activeGroup(), let current = target.selected, current !== window else {
-            let group = Group()
-            group.windows = [window]
-            group.selected = window
-            groups.append(group)
-            lastActive = group
+        guard let target = activeGroup() else {
+            let group = makeGroup(frame: nil)
+            group.documents = [document]
+            show(document, in: group)
             post()
             return
         }
-        // Opening at launch beside a document already shown: it takes its place on the left, out of sight.
-        if launchPin {
-            target.windows.append(window)
+        if launchPin, target.selected != nil {
+            NibApp.log("tabs adopt pinned, behind the one shown")
+            target.documents.append(document)
             arrange(target)
-            window.setFrame(current.frame, display: false)
-            // The document controller shows the window after this: keep it invisible until it can be tucked away.
-            window.alphaValue = 0
-            DispatchQueue.main.async {
-                if target.selected !== window { window.orderOut(nil) }
-                window.alphaValue = 1
-            }
+            document.openedInBackground = true
             post()
             return
         }
-        let pinnedCount = target.windows.filter(isPinned).count
-        let index = max(pinnedCount, target.windows.firstIndex { $0 === current }.map { $0 + 1 } ?? target.windows.count)
-        target.windows.insert(window, at: index)
-        target.selected = window
-        lastActive = target
-        NibApp.log("tabs adopt, group size \(target.windows.count)")
-        reveal(window, at: current.frame, in: target) {
-            for other in target.windows where other !== target.selected && other.isVisible { other.orderOut(nil) }
-            self.replaceUntitled(current, with: window)
-        }
-    }
-
-    /// Shows a new window exactly where another stands, without a flicker: lined up out of sight, shown at once, and only
-    /// then is the old one put away (`done`).
-    private func reveal(_ window: NSWindow, at frame: NSRect, in group: Group, settle: Double = 0, done: @escaping @MainActor () -> Void) {
-        window.setFrame(frame, display: false)
-        // The system first offsets the new window (cascade); keep it transparent and reveal it after aligning, otherwise you would see it jump.
-        window.alphaValue = 0
-        arriving = window
-        adopting += 1
-        DispatchQueue.main.async {
-            guard group.selected === window else {
-                self.adopting -= 1
-                window.alphaValue = 1
-                if self.arriving === window { self.arriving = nil }
-                done()
-                return
-            }
-            // The system zooms a new document window in over a sixth of a second, whatever its animationBehavior says, and that
-            // was still running as the window was shown. Put away and brought back, it stands still, as on a tab switch.
-            window.orderOut(nil)
-            window.setFrame(frame, display: true)
-            window.makeKeyAndOrderFront(nil)
-            self.adopting -= 1
-            // The cascade may only take effect after this, so align once more on a later tick, then reveal it and tuck away the old one.
-            DispatchQueue.main.asyncAfter(deadline: .now() + settle) {
-                if window.frame != frame { window.setFrame(frame, display: true) }
-                if self.arriving === window { self.arriving = nil }
-                window.alphaValue = 1
-                self.post()
-                // The old window stays underneath for two frames, or the desktop could show through; no longer, since the canvas
-                // blurs what is behind and looks darker over it.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.034) { done() }
-            }
-        }
-    }
-
-    func tabs(for window: NSWindow) -> (windows: [NSWindow], selected: NSWindow?) {
-        guard let group = group(of: window) else { return ([window], window) }
-        return (group.windows, group.selected)
-    }
-
-    /// Identifies the tab group the window is in (the terminal drawer belongs to the group, not to one tab).
-    func groupID(of window: NSWindow) -> ObjectIdentifier? {
-        group(of: window).map(ObjectIdentifier.init)
-    }
-
-    /// Whether this window is the one currently shown in its group.
-    func isSelected(_ window: NSWindow) -> Bool {
-        guard let group = group(of: window) else { return true }
-        return group.selected === window
-    }
-
-    func select(_ window: NSWindow) {
-        guard let group = group(of: window) else {
-            window.makeKeyAndOrderFront(nil)
-            return
-        }
-        lastActive = group
-        guard let current = group.selected, current !== window else {
-            window.makeKeyAndOrderFront(nil)
-            return
-        }
-        group.selected = window
-        window.setFrame(current.frame, display: true)
-        window.makeKeyAndOrderFront(nil)
-        current.orderOut(nil)
+        let pinnedCount = target.documents.filter { isPinned($0) }.count
+        let after = target.selected.flatMap { shown in target.documents.firstIndex { $0 === shown } }.map { $0 + 1 }
+        let previous = target.selected
+        target.documents.insert(document, at: max(pinnedCount, after ?? target.documents.count))
+        NibApp.log("tabs adopt, group size \(target.documents.count)")
+        show(document, in: target)
+        if let previous { replaceUntitled(previous, with: document) }
         post()
+    }
+
+    /// Show a document in its group: the window's controller moves to it (title, edited dot, sheets).
+    private func show(_ document: MarkdownDocument, in group: TabGroup) {
+        lastActive = group
+        if group.selected !== document {
+            if let old = group.selected { old.removeWindowController(group.controller) }
+            group.selected = document
+            document.addWindowController(group.controller)
+        }
+        group.window.makeKeyAndOrderFront(nil)
+    }
+
+    func select(_ document: MarkdownDocument) {
+        guard let group = group(of: document) else { return }
+        let switching = group.selected !== document
+        show(document, in: group)
+        if switching { post() }
     }
 
     /// Switch to the previous or next tab, wrapping around at the ends.
     func selectAdjacent(_ offset: Int) {
-        guard let group = activeGroup(), group.windows.count > 1, let current = group.selected,
-              let index = group.windows.firstIndex(where: { $0 === current }) else { return }
-        let count = group.windows.count
-        select(group.windows[(index + offset + count) % count])
+        guard let group = activeGroup(), group.documents.count > 1, let current = group.selected,
+              let index = group.documents.firstIndex(where: { $0 === current }) else { return }
+        let count = group.documents.count
+        select(group.documents[(index + offset + count) % count])
     }
 
     /// ⌘1 to ⌘8 switch by position; ⌘9 goes to the last one.
     func select(number: Int) {
-        guard let group = activeGroup(), !group.windows.isEmpty else { return }
-        let index = number == 9 ? group.windows.count - 1 : number - 1
-        guard index < group.windows.count else { return }
-        NibApp.log("select tab \(number) of \(group.windows.count)")
-        select(group.windows[index])
+        guard let group = activeGroup(), !group.documents.isEmpty else { return }
+        let index = number == 9 ? group.documents.count - 1 : number - 1
+        guard index < group.documents.count else { return }
+        NibApp.log("select tab \(number) of \(group.documents.count)")
+        select(group.documents[index])
     }
 
-    /// Close a tab. A tucked-away tab is switched to first and then closed: the unsaved-changes sheet must attach to a visible window.
-    func close(_ window: NSWindow) {
-        select(window)
-        window.performClose(nil)
+    /// Close a tab. It is shown first: the unsaved-changes sheet belongs on it. done says whether it closed.
+    func close(_ document: MarkdownDocument, then done: ((Bool) -> Void)? = nil) {
+        select(document)
+        CloseRequest.ask(document) { shouldClose in
+            if shouldClose { document.close() }
+            done?(shouldClose)
+        }
     }
 
-    /// Close the other tabs in the group (with only = nil, only those to its right). It is brought to the front first; the rest are in the background.
-    /// Tabs with unsaved changes are switched to one by one and asked about; if the user cancels, stop and leave the remaining ones open.
-    func closeOthers(keeping window: NSWindow, rightOnly: Bool) {
-        guard let group = group(of: window), let index = group.windows.firstIndex(where: { $0 === window }) else { return }
-        // Pinned tabs stay, as in VS Code.
-        let targets = (rightOnly ? Array(group.windows[(index + 1)...]) : group.windows.filter { $0 !== window }).filter { !isPinned($0) }
-        select(window)
-        closeInTurn(targets, thenSelect: window)
+    /// Close the other tabs in the group (or only those to its right). Pinned tabs stay, as in VS Code.
+    /// Tabs with unsaved changes are shown one by one and asked about; if the user cancels, the rest stay open.
+    func closeOthers(keeping document: MarkdownDocument, rightOnly: Bool) {
+        guard let group = group(of: document), let index = group.documents.firstIndex(where: { $0 === document }) else { return }
+        let targets = (rightOnly ? Array(group.documents[(index + 1)...]) : group.documents.filter { $0 !== document }).filter { !isPinned($0) }
+        select(document)
+        closeInTurn(targets, thenSelect: document)
     }
 
-    private func closeInTurn(_ list: [NSWindow], thenSelect keep: NSWindow) {
-        guard let window = list.first else {
+    private func closeInTurn(_ list: [MarkdownDocument], thenSelect keep: MarkdownDocument) {
+        guard let document = list.first else {
             select(keep)
             return
         }
         let rest = Array(list.dropFirst())
-        guard window.isDocumentEdited else {
-            window.performClose(nil)
+        guard document.isDocumentEdited else {
+            document.close()
             closeInTurn(rest, thenSelect: keep)
             return
         }
-        select(window)
-        let key = ObjectIdentifier(window)
-        sheetObservers[key] = NotificationCenter.default.addObserver(forName: NSWindow.didEndSheetNotification, object: window, queue: .main) { _ in
-            MainActor.assumeIsolated {
-                let tabs = WindowTabs.shared
-                if let token = tabs.sheetObservers.removeValue(forKey: key) { NotificationCenter.default.removeObserver(token) }
-                // After the sheet goes away the window only closes on the next tick; if it is still there, the user cancelled, so stop on it.
-                DispatchQueue.main.async {
-                    guard tabs.group(of: window) == nil else { return }
-                    tabs.closeInTurn(rest, thenSelect: keep)
-                }
-            }
+        close(document) { closed in
+            if closed { self.closeInTurn(rest, thenSelect: keep) }
         }
-        window.performClose(nil)
     }
 
-    /// ⇧⌘T: reopen the most recently closed tab. Files that were deleted or moved are skipped and the search continues; one that is already open is just brought to the front by the system.
+    /// ⇧⌘T: reopen the most recently closed tab. Files that were deleted or moved are skipped.
     func reopenClosed() {
         while let url = closedURLs.popLast() {
             guard FileManager.default.fileExists(atPath: url.path) else { continue }
@@ -262,52 +316,45 @@ final class WindowTabs {
         }
     }
 
-    private func didActivate(_ window: NSWindow) {
-        guard adopting == 0, let group = group(of: window) else { return }
-        lastActive = group
-        if group.selected !== window { select(window) }
-    }
-
-    private func remove(_ window: NSWindow) {
-        // Nib keeps running with no windows: give the closed tab's engine back to the pool (see EditorPool.recycle).
-        EditorHibernator.shared.recycle(in: window)
-        if NibApp.debug {
-            weak var gone = window
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-                NibApp.log("after close: window alive=\(gone != nil) engines=\(EditorWebView.all.allObjects.count)")
-            }
-        }
-        guard let group = group(of: window), let index = group.windows.firstIndex(where: { $0 === window }) else { return }
-        if let url = NSDocumentController.shared.document(for: window)?.fileURL {
+    /// A document is closing (MarkdownDocument.close): take it out of its group, show its neighbour, and close the window
+    /// with the last one.
+    func remove(_ document: MarkdownDocument) {
+        guard let group = group(of: document), let index = group.documents.firstIndex(where: { $0 === document }) else { return }
+        // Still owning the window's controller, NSDocument.close would close the window with it.
+        if group.selected === document { document.removeWindowController(group.controller) }
+        if let url = document.fileURL {
             closedURLs.removeAll { $0 == url }
             closedURLs.append(url)
         }
-        group.windows.remove(at: index)
-        if !quitting { pinned.removeAll { $0 == ObjectIdentifier(window) } }
-        if group.windows.isEmpty {
-            groups.removeAll { $0 === group }
-            NotificationCenter.default.post(name: Self.groupClosed, object: ObjectIdentifier(group), userInfo: ["frame": window.frame])
-            if groups.isEmpty { AppDelegate.hideFromDockIfIdle() }
-        } else if group.selected === window || group.selected == nil {
-            // The tab being closed is the visible one: bring its neighbour to the front before it disappears, so a window is always on screen and the app does not conclude everything was closed.
-            let next = group.windows[min(index, group.windows.count - 1)]
-            group.selected = next
-            next.setFrame(window.frame, display: true)
-            next.makeKeyAndOrderFront(nil)
+        group.documents.remove(at: index)
+        if !quitting { pinned.removeAll { $0 == ObjectIdentifier(document) } }
+        if renaming === document { renaming = nil }
+        if let engine = group.engine {
+            engine.send("nib.drop(id)", ["id": document.controller.docID])
+            engine.forget(document.controller.docID)
+        }
+        if group.documents.isEmpty {
+            closeGroup(group)
+        } else if group.selected === document {
+            group.selected = nil
+            show(group.documents[min(index, group.documents.count - 1)], in: group)
+        }
+        if NibApp.debug {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { NibApp.log("after close: engines=\(EditorWebView.all.allObjects.count)") }
         }
         post()
     }
 
-    private func group(of window: NSWindow) -> Group? {
-        groups.first { $0.windows.contains { $0 === window } }
-    }
-
-    private func activeGroup() -> Group? {
-        for window in [NSApp.keyWindow, NSApp.mainWindow].compactMap({ $0 }) {
-            if let group = group(of: window) { return group }
-        }
-        if let lastActive, groups.contains(where: { $0 === lastActive }) { return lastActive }
-        return groups.last
+    private func closeGroup(_ group: TabGroup) {
+        groups.removeAll { $0 === group }
+        group.closing = true
+        let frame = group.window.frame
+        group.releaseEngine()
+        group.window.close()
+        // The window's content holds the group: let go of it, or every closed window would stay.
+        group.window.contentView = nil
+        NotificationCenter.default.post(name: Self.groupClosed, object: ObjectIdentifier(group), userInfo: ["frame": frame])
+        if groups.isEmpty { AppDelegate.hideFromDockIfIdle() }
     }
 
     private func post() {
@@ -317,16 +364,16 @@ final class WindowTabs {
 
     // MARK: Pinning
 
-    func isPinned(_ window: NSWindow) -> Bool { pinned.contains(ObjectIdentifier(window)) }
+    func isPinned(_ document: MarkdownDocument) -> Bool { pinned.contains(ObjectIdentifier(document)) }
 
     /// Pin or unpin a tab; a pinned tab moves to the end of the pinned ones, an unpinned one just after them.
-    func togglePin(_ window: NSWindow) {
-        guard let group = group(of: window), Self.fileURL(of: window) != nil else { return }
-        let id = ObjectIdentifier(window)
+    func togglePin(_ document: MarkdownDocument) {
+        guard let group = group(of: document), Self.fileURL(of: document) != nil else { return }
+        let id = ObjectIdentifier(document)
         if let at = pinned.firstIndex(of: id) {
             pinned.remove(at: at)
         } else {
-            let others = group.windows.filter(isPinned).map(ObjectIdentifier.init)
+            let others = group.documents.filter { isPinned($0) }.map(ObjectIdentifier.init)
             let after = others.compactMap { pinned.firstIndex(of: $0) }.max().map { $0 + 1 } ?? pinned.count
             pinned.insert(id, at: after)
         }
@@ -335,24 +382,23 @@ final class WindowTabs {
     }
 
     /// Pinned tabs first in pin order, the rest as they were.
-    private func arrange(_ group: Group) {
-        let pins = group.windows.filter(isPinned).sorted { a, b in
+    private func arrange(_ group: TabGroup) {
+        let pins = group.documents.filter { isPinned($0) }.sorted { a, b in
             (pinned.firstIndex(of: ObjectIdentifier(a)) ?? 0) < (pinned.firstIndex(of: ObjectIdentifier(b)) ?? 0)
         }
-        group.windows = pins + group.windows.filter { !isPinned($0) }
+        group.documents = pins + group.documents.filter { !isPinned($0) }
     }
 
-    private static func fileURL(of window: NSWindow) -> URL? {
-        NSDocumentController.shared.document(for: window)?.fileURL?.standardizedFileURL
+    private static func fileURL(of document: NSDocument) -> URL? {
+        document.fileURL?.standardizedFileURL
     }
 
     /// The pinned files, saved whenever the tabs change (renames included) and as a quit begins.
     func savePins() {
-        // Quitting: the list was saved as the quit began (TerminalGuard.confirmQuit). The windows closing on the way out
-        // must not save again: each save saw fewer windows, and the last one left no pins at all (12-11).
+        // Quitting: the list was saved as the quit began (TerminalGuard.confirmQuit); documents closing on the way out must not save again.
         guard pinsRestored, !quitting else { return }
-        let windows = groups.flatMap(\.windows)
-        let paths = pinned.compactMap { id in windows.first { ObjectIdentifier($0) == id }.flatMap(Self.fileURL(of:))?.path }
+        let documents = groups.flatMap(\.documents)
+        let paths = pinned.compactMap { id in documents.first { ObjectIdentifier($0) == id }.flatMap(Self.fileURL(of:))?.path }
         if UserDefaults.standard.stringArray(forKey: Self.pinsKey) != paths { UserDefaults.standard.set(paths, forKey: Self.pinsKey) }
     }
 
@@ -361,22 +407,23 @@ final class WindowTabs {
     func restorePins() {
         let urls = (UserDefaults.standard.stringArray(forKey: Self.pinsKey) ?? []).map { URL(fileURLWithPath: $0).standardizedFileURL }
             .filter { FileManager.default.fileExists(atPath: $0.path) }
+        NibApp.log("restore pins \(urls.count)")
         guard !urls.isEmpty else { pinsRestored = true; return }
         launchPins = urls
         var left = urls.count
         for url in urls {
             NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { document, _, _ in
                 MainActor.assumeIsolated {
-                    // Already open (Nib was opened on that file): pin the window it has.
-                    if let window = document?.windowControllers.first?.window, !self.isPinned(window), let group = self.group(of: window) {
-                        self.pinned.append(ObjectIdentifier(window))
+                    // Already open (Nib was opened on that file): pin it where it is.
+                    if let document = document as? MarkdownDocument, !self.isPinned(document), let group = self.group(of: document) {
+                        self.pinned.append(ObjectIdentifier(document))
                         self.arrange(group)
                     }
                     left -= 1
                     guard left == 0 else { return }
                     self.launchPins = []
+                    let all = self.groups.flatMap(\.documents)
                     self.pinned.sort { a, b in
-                        let all = self.groups.flatMap(\.windows)
                         let ua = all.first { ObjectIdentifier($0) == a }.flatMap(Self.fileURL(of:))
                         let ub = all.first { ObjectIdentifier($0) == b }.flatMap(Self.fileURL(of:))
                         return (ua.flatMap { urls.firstIndex(of: $0) } ?? 0) < (ub.flatMap { urls.firstIndex(of: $0) } ?? 0)
@@ -391,19 +438,52 @@ final class WindowTabs {
     }
 
     /// A file opened beside an Untitled document nothing was typed in takes its place (12-16: they piled up as tabs).
-    private func replaceUntitled(_ old: NSWindow, with window: NSWindow) {
-        guard Self.fileURL(of: window) != nil, let document = NSDocumentController.shared.document(for: old),
-              document.fileURL == nil, !document.isDocumentEdited else { return }
+    private func replaceUntitled(_ old: MarkdownDocument, with document: MarkdownDocument) {
+        guard document.fileURL != nil, old.fileURL == nil, !old.isDocumentEdited else { return }
         NibApp.log("untitled replaced")
         old.close()
     }
 
     /// The Untitled document a plain launch creates, still empty and untouched: closed once pinned files are open.
     private func closeEmptyUntitled() {
-        for document in NSDocumentController.shared.documents where document.fileURL == nil && !document.isDocumentEdited {
-            guard let window = document.windowControllers.first?.window, let group = group(of: window), group.windows.count > 1 else { continue }
-            if group.selected === window, let first = group.windows.first(where: { $0 !== window }) { select(first) }
-            window.close()
+        for group in groups where group.documents.count > 1 {
+            for document in group.documents where document.fileURL == nil && !document.isDocumentEdited {
+                guard group.documents.count > 1 else { break }
+                document.close()
+            }
+        }
+    }
+}
+
+/// The document of the key window, for the menus (12-21: they read it from SwiftUI's focused scene object while each
+/// document was a SwiftUI scene). Republishes the controller's changes, so the mode checkmarks follow.
+@MainActor
+final class ActiveEditor: ObservableObject {
+    static let shared = ActiveEditor()
+    /// Weak: a closed document must not wait here for the next key-window change.
+    private(set) weak var document: MarkdownDocument?
+    var controller: EditorController? { document?.controller }
+    private var forward: AnyCancellable?
+
+    private init() {
+        let center = NotificationCenter.default
+        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didBecomeMainNotification, NSWindow.didResignKeyNotification, WindowTabs.changed] {
+            center.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { ActiveEditor.shared.update() }
+            }
+        }
+    }
+
+    func update() {
+        let tabs = WindowTabs.shared
+        let next = tabs.selectedDocument(in: NSApp.keyWindow) ?? tabs.selectedDocument(in: (NSApp.keyWindow as? QuickView)?.parent)
+            ?? tabs.selectedDocument(in: NSApp.mainWindow)
+        // Recents and the like change with the tabs: refresh the menus either way.
+        objectWillChange.send()
+        guard next !== document else { return }
+        document = next
+        forward = next?.controller.objectWillChange.sink { _ in
+            MainActor.assumeIsolated { ActiveEditor.shared.objectWillChange.send() }
         }
     }
 }
@@ -423,20 +503,17 @@ final class TabStripModel: ObservableObject {
 
     @Published private(set) var tabs: [Tab] = []
     private weak var window: NSWindow?
-    /// Weak: the model lives in the window's own title bar, so strong references would keep every closed tab's window alive.
-    private struct WeakWindow { weak var window: NSWindow? }
-    private var windowRefs: [ObjectIdentifier: WeakWindow] = [:]
-    private var windows: [ObjectIdentifier: NSWindow] { windowRefs.compactMapValues(\.window) }
+    private struct WeakDocument { weak var document: MarkdownDocument? }
+    private var documentRefs: [ObjectIdentifier: WeakDocument] = [:]
+    private var documents: [ObjectIdentifier: MarkdownDocument] { documentRefs.compactMapValues(\.document) }
     private var becameKey = Date.distantPast
     private var pendingRename: DispatchWorkItem?
     nonisolated(unsafe) private var observers: [NSObjectProtocol] = []
 
     init(window: NSWindow) {
         self.window = window
-        // didUpdate fires very often, but it only publishes when the content changed, at the cost of comparing a few strings; renames and unsaved dots keep up through it.
+        // didUpdate fires very often, but it only publishes when the content changed; renames and unsaved dots keep up through it.
         let names: [Notification.Name] = [WindowTabs.changed, NSWindow.didUpdateNotification]
-        // Every window has a model and didUpdate fires for any window on nearly every event: a window not on screen (a tab in
-        // the background) skips it, and several notifications in one pass make one refresh (12-10).
         observers = names.map { name in
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.refreshSoon() }
@@ -454,15 +531,15 @@ final class TabStripModel: ObservableObject {
     }
 
     /// Like Finder: clicking the name of the already selected tab and waiting one double-click interval with no second click starts renaming; double-click, clicking another tab or the window losing focus cancel it.
-    /// Clicking an unselected tab only switches to it. A click that just brought the window to the front (within 0.3 s) does not count, so switching back to Nib does not start a rename.
-    /// Use only a single-click gesture and detect double-clicks via the event's clickCount: when SwiftUI has both single- and double-click gestures, the single click waits for the double-click timeout, so tab switching would lag.
+    /// Clicking an unselected tab only switches to it. A click that just brought the window to the front (within 0.3 s) does not count.
     func click(_ id: ObjectIdentifier) {
         pendingRename?.cancel()
         pendingRename = nil
-        guard let target = windows[id], let window else { return }
+        guard let target = documents[id], let window else { return }
         let clicks = NSApp.currentEvent.clickCountIfMouse
-        NibApp.log("tab click count=\(clicks) selected=\(target === window)")
-        guard target === window else {
+        let shown = WindowTabs.shared.selectedDocument(in: window)
+        NibApp.log("tab click count=\(clicks) selected=\(target === shown)")
+        guard target === shown else {
             if clicks == 1 { select(id) }
             return
         }
@@ -488,12 +565,11 @@ final class TabStripModel: ObservableObject {
     }
 
     func refresh() {
-        guard let window else { return }
-        let (list, selected) = WindowTabs.shared.tabs(for: window)
-        windowRefs = Dictionary(uniqueKeysWithValues: list.map { (ObjectIdentifier($0), WeakWindow(window: $0)) })
-        let next = list.map { Tab(id: ObjectIdentifier($0), title: $0.title, edited: $0.isDocumentEdited, selected: $0 === selected,
-                                     url: NSDocumentController.shared.document(for: $0)?.fileURL,
-                                     pinned: WindowTabs.shared.isPinned($0)) }
+        guard let window, let group = WindowTabs.shared.group(for: window) else { return }
+        documentRefs = Dictionary(uniqueKeysWithValues: group.documents.map { (ObjectIdentifier($0), WeakDocument(document: $0)) })
+        let next = group.documents.map { Tab(id: ObjectIdentifier($0), title: $0.displayName, edited: $0.isDocumentEdited,
+                                             selected: $0 === group.selected, url: $0.fileURL,
+                                             pinned: WindowTabs.shared.isPinned($0)) }
         if next != tabs { tabs = next }
         let editing = WindowTabs.shared.renaming.map(ObjectIdentifier.init)
         if editing != renaming { renaming = editing }
@@ -501,29 +577,28 @@ final class TabStripModel: ObservableObject {
 
     static let minTabWidth: CGFloat = 96
 
-    /// At most 180 a tab, split evenly; at the minimum the row scrolls, as the terminal's does (12-17: squeezed further,
-    /// tabs in a narrow card were left without a name).
+    /// At most 180 a tab, split evenly; at the minimum the row scrolls.
     func tabWidth(available: CGFloat) -> CGFloat {
         let count = CGFloat(max(tabs.count, 1))
         return max(Self.minTabWidth, min(180, (available - (count - 1)) / count))
     }
 
     func select(_ id: ObjectIdentifier) {
-        if let target = windows[id] { WindowTabs.shared.select(target) }
+        if let target = documents[id] { WindowTabs.shared.select(target) }
     }
 
     func close(_ id: ObjectIdentifier) {
-        if let target = windows[id] { WindowTabs.shared.close(target) }
+        if let target = documents[id] { WindowTabs.shared.close(target) }
     }
 
-    /// The tab being renamed. The state lives on WindowTabs: renaming an unselected tab first switches to it, after which the tab strip of another window is what is displayed.
+    /// The tab being renamed. The state lives on WindowTabs: renaming an unselected tab first switches to it.
     @Published private(set) var renaming: ObjectIdentifier?
 
     func beginRename(_ id: ObjectIdentifier) {
         pendingRename?.cancel()
         pendingRename = nil
         NibApp.log("rename begin")
-        guard let target = windows[id] else { return }
+        guard let target = documents[id] else { return }
         WindowTabs.shared.renaming = target
         select(id)
         refresh()
@@ -532,16 +607,16 @@ final class TabStripModel: ObservableObject {
     func finishRename(_ id: ObjectIdentifier, to name: String?) {
         WindowTabs.shared.renaming = nil
         refresh()
-        guard let name, let target = windows[id] else { return }
-        DocumentRename.rename(target, to: name)
+        guard let name, let target = documents[id] else { return }
+        DocumentRename.rename(target, to: name, window: window)
     }
 
     func togglePin(_ id: ObjectIdentifier) {
-        if let target = windows[id] { WindowTabs.shared.togglePin(target) }
+        if let target = documents[id] { WindowTabs.shared.togglePin(target) }
     }
 
     func closeOthers(_ id: ObjectIdentifier, rightOnly: Bool) {
-        if let target = windows[id] { WindowTabs.shared.closeOthers(keeping: target, rightOnly: rightOnly) }
+        if let target = documents[id] { WindowTabs.shared.closeOthers(keeping: target, rightOnly: rightOnly) }
     }
 
     func hasTabsToRight(of id: ObjectIdentifier) -> Bool {

@@ -297,3 +297,10 @@
 "today.md can’t be read or written. Check its folder in Settings." = "No se puede leer ni escribir today.md. Comprueba su carpeta en los ajustes.";
 "Show today’s to-dos beside the inbox bell" = "Mostrar las tareas de hoy junto a la campana";
 "A short list for the day, kept in today.md so agents can read and change it too. Open items stay until done; done ones move to today-archive.md the next day." = "Una lista corta para el día, guardada en today.md para que los agentes también puedan leerla y cambiarla. Las tareas pendientes se quedan hasta que se hacen; las hechas pasan a today-archive.md al día siguiente.";
+
+/* File menu, written out since documents left DocumentGroup (12-21) */
+"Open Recent" = "Abrir recientes";
+"Clear Menu" = "Borrar menú";
+"Save As…" = "Guardar como…";
+"Move To…" = "Trasladar a…";
+"Revert to Saved" = "Volver a la versión guardada";

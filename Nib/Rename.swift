@@ -5,8 +5,7 @@ import SwiftUI
 /// an unsaved "Untitled" has no file to rename, so a save panel is presented with the new name.
 @MainActor
 enum DocumentRename {
-    static func rename(_ window: NSWindow, to input: String) {
-        guard let document = NSDocumentController.shared.document(for: window) else { return }
+    static func rename(_ document: NSDocument, to input: String, window: NSWindow?) {
         var name = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, !name.contains("/"), !name.hasPrefix(".") else {
             if !name.isEmpty { NSSound.beep() }
@@ -29,7 +28,7 @@ enum DocumentRename {
             let alert = NSAlert()
             alert.messageText = String(localized: "“\(name)” already exists.")
             alert.informativeText = String(localized: "Choose a different name.")
-            alert.beginSheetModal(for: window)
+            if let window { alert.beginSheetModal(for: window) } else { alert.runModal() }
             return
         }
         document.move(to: target) { error in

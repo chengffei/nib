@@ -742,10 +742,8 @@ final class TerminalStore: ObservableObject {
     func reveal(_ session: TerminalSession) {
         guard let id = owner(of: session) else { return }
         let window = TerminalWindow.all.first { ObjectIdentifier($0) == id }
-            ?? NSApp.windows.first { Self.owner(of: $0) == id && WindowTabs.shared.isSelected($0) && $0.isVisible }
             ?? NSApp.windows.first { Self.owner(of: $0) == id }
         guard let window else { return }
-        WindowTabs.shared.select(window)
         window.makeKeyAndOrderFront(nil)
         openOwners.insert(id)
         select(session, in: window)
@@ -781,8 +779,7 @@ final class TerminalStore: ObservableObject {
     static func workingDirectory(for window: NSWindow) -> String {
         let settings = AppSettings.shared
         let folders = settings.workspaceFolders
-        let shown = WindowTabs.shared.tabs(for: window).selected ?? window
-        let file = NSDocumentController.shared.document(for: shown)?.fileURL
+        let file = WindowTabs.shared.selectedDocument(in: window)?.fileURL
         switch settings.terminalStart {
         case .home: return NSHomeDirectory()
         case .folder where FileManager.default.fileExists(atPath: settings.terminalStartFolder): return settings.terminalStartFolder
@@ -942,7 +939,7 @@ enum TerminalKeys {
             if mods == [.control, .shift], store.current("New Terminal Tab") == Shortcut("$^`") { terminals.newTab(in: window); return true }
         }
         // ⌘W leaves a pinned tab open, as VS Code does by default; close it from its menu, or unpin it first.
-        if pressed == Shortcut("@w"), !TerminalStore.terminalHasKeyboard(window), let window, WindowTabs.shared.isPinned(window) {
+        if pressed == Shortcut("@w"), !TerminalStore.terminalHasKeyboard(window), let window, WindowTabs.shared.isPinned(window: window) {
             NSSound.beep()
             return true
         }

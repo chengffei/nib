@@ -65,7 +65,7 @@ final class AppSettings: ObservableObject {
     /// the document).
     static func applyChrome(_ window: NSWindow? = nil) {
         let color = shared.chromeColor
-        let targets = window.map { [$0] } ?? (NSApp?.windows ?? []).filter { $0.windowController?.document != nil || $0 is TerminalWindow }
+        let targets = window.map { [$0] } ?? (NSApp?.windows ?? []).filter { $0 is GroupWindow || $0 is TerminalWindow }
         for target in targets {
             target.backgroundColor = color
             target.titlebarAppearsTransparent = true
@@ -221,7 +221,7 @@ final class AppSettings: ObservableObject {
         store.set(restore, forKey: "NSQuitAlwaysKeepsWindows")
         if restore { store.removeObject(forKey: "ApplePersistenceIgnoreState") }
         else { store.set(true, forKey: "ApplePersistenceIgnoreState") }
-        for window in NSApp?.windows ?? [] where window.windowController?.document != nil { window.isRestorable = restore }
+        for window in NSApp?.windows ?? [] where window is GroupWindow { window.isRestorable = restore }
         window?.isRestorable = restore
         // Recent documents: the document controller records an entry for every document opened, with no switch, so it can only be cleared afterwards.
         // The system records it only after the window is shown, so clear once more one tick later.

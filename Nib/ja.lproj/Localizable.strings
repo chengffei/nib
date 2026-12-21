@@ -297,3 +297,10 @@
 "today.md can’t be read or written. Check its folder in Settings." = "today.md を読み書きできません。設定でフォルダを確認してください。";
 "Show today’s to-dos beside the inbox bell" = "受信箱のベルの横に今日のToDoを表示";
 "A short list for the day, kept in today.md so agents can read and change it too. Open items stay until done; done ones move to today-archive.md the next day." = "その日の短いリストです。today.md に保存され、エージェントも読み書きできます。未完了の項目は完了するまで残り、完了した項目は翌日 today-archive.md に移ります。";
+
+/* File menu, written out since documents left DocumentGroup (12-21) */
+"Open Recent" = "最近使った項目を開く";
+"Clear Menu" = "メニューを消去";
+"Save As…" = "別名で保存…";
+"Move To…" = "移動…";
+"Revert to Saved" = "最後に保存した状態に戻す";

@@ -19,6 +19,8 @@
 			<array>
 				<string>net.daringfireball.markdown</string>
 			</array>
+			<key>NSDocumentClass</key>
+			<string>NibMarkdownDocument</string>
 		</dict>
 		<dict>
 			<key>CFBundleTypeName</key>
@@ -31,6 +33,8 @@
 			<array>
 				<string>public.plain-text</string>
 			</array>
+			<key>NSDocumentClass</key>
+			<string>NibMarkdownDocument</string>
 		</dict>
 	</array>
 	<key>CFBundleExecutable</key>

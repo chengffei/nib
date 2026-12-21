@@ -297,3 +297,10 @@
 "today.md can’t be read or written. Check its folder in Settings." = "無法讀寫 today.md。請在設定裡檢查它所在的資料夾。";
 "Show today’s to-dos beside the inbox bell" = "在收件匣鈴鐺旁顯示今日待辦";
 "A short list for the day, kept in today.md so agents can read and change it too. Open items stay until done; done ones move to today-archive.md the next day." = "當天要做的短清單，存成 today.md，Agent 也能讀寫。沒做完的一直保留；做完的隔天移到 today-archive.md。";
+
+/* File menu, written out since documents left DocumentGroup (12-21) */
+"Open Recent" = "打開最近使用過的";
+"Clear Menu" = "清除選單";
+"Save As…" = "儲存為…";
+"Move To…" = "移動到…";
+"Revert to Saved" = "回復到上次儲存的版本";

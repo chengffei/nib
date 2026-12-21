@@ -16,6 +16,16 @@ if [ "$1" = "--build" ]; then
 fi
 [ -d "$APP" ] || { echo "no build at $APP"; exit 1; }
 
+# Sign with the Apple Development identity when this Mac has one. An ad-hoc signature changes with every build,
+# so macOS forgets privacy grants such as Accessibility after each install; a team signature keeps them.
+IDENTITY=$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Apple Development/ {print $2; exit}')
+if [ -n "$IDENTITY" ]; then
+  ENT=$(mktemp)
+  printf '%s' '<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>com.apple.security.app-sandbox</key><false/></dict></plist>' > "$ENT"
+  codesign --force --options runtime --entitlements "$ENT" --sign "$IDENTITY" "$APP"
+  rm -f "$ENT"
+fi
+
 # The running Nib quits without asking about running programs: it records their sessions for Resume all instead.
 if ps -axo comm | grep -q "[M]acOS/Nib$"; then
   MARK="$HOME/Library/Application Support/Nib/quit-for-reinstall"

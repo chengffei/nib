@@ -297,3 +297,7 @@
 "today.md can’t be read or written. Check its folder in Settings." = "无法读写 today.md。请在设置里检查它所在的文件夹。";
 "Show today’s to-dos beside the inbox bell" = "在收件箱铃铛旁显示今日待办";
 "A short list for the day, kept in today.md so agents can read and change it too. Open items stay until done; done ones move to today-archive.md the next day." = "当天要做的短清单，存成 today.md，Agent 也能读写。没做完的一直保留；做完的第二天移到 today-archive.md。";
+"Enjoying Nib?" = "喜欢 Nib 吗？";
+"No Thanks" = "不了";
+"Star on GitHub" = "去 GitHub 点 Star";
+"Star Nib on GitHub…" = "在 GitHub 上给 Nib 点 Star…";

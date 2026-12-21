@@ -289,6 +289,7 @@ struct EditorCommands: Commands {
             Button("Nib Help") { NSWorkspace.shared.open(Self.helpURL) }
             Divider()
             Button("Report an Issue…") { NSWorkspace.shared.open(URL(string: "https://github.com/chengffei/nib/issues")!) }
+            Button("Star Nib on GitHub…") { StarPromptCenter.shared.star() }
         }
         CommandGroup(before: .windowList) {
             // Like Safari: previous/next switching lives in the Window menu (⇧⌘[ ]; ⌃⇥ is swallowed by the web view as a focus change and was observed not to fire), and ⌘1 to ⌘9 go into a submenu so the Window menu does not grow long.
@@ -436,6 +437,7 @@ struct DocumentView: View {
     @State private var peekOpen: DispatchWorkItem?
 
     @State private var window: NSWindow?
+    @State private var countedOpen = false
 
     /// Below this window width an open sidebar folds away; it comes back only once there is room for it plus a margin,
     /// so unfolding never makes the document narrower than the width that folded it.
@@ -449,11 +451,18 @@ struct DocumentView: View {
                 if let window { DocumentBar(window: window, controller: controller) } else { Color.clear.frame(height: TileHeader.height) }
                 EditorView(text: $text, baseDirectory: fileURL?.deletingLastPathComponent().path, controller: controller)
                     .overlay(alignment: .bottom) { StatusBarLayer(controller: controller, fileURL: fileURL) }
+                    .overlay(alignment: .bottom) { StarPromptLayer(controller: controller) }
             }
         } sidebar: {
             FileSidebar(documentURL: fileURL, tree: tree, pinned: true) { controller.toggleSidebar() }
         }
         .background(HostWindowReader(window: $window))
+        // A document opened from a file counts once toward the one-time star line; untitled ones do not.
+        .onAppear {
+            guard fileURL != nil, !countedOpen else { return }
+            countedOpen = true
+            StarPromptCenter.shared.documentOpened()
+        }
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { old, width in fold(from: old, to: width) }
         .onChange(of: settings.showSidebar) { if !settings.showSidebar { controller.sidebarFolded = false } }
         .overlay(alignment: settings.sidebarSide == .left ? .leading : .trailing) { if !shown { peekLayer } }

@@ -1,0 +1,239 @@
+{
+ "app": "Nib",
+ "repo": "nib",
+ "checked": "2026-12-21",
+ "pages": [
+  {
+   "slug": "typora",
+   "name": "Typora",
+   "names": [
+    "Typora"
+   ],
+   "sources": [
+    {
+     "label": [
+      "typora.io",
+      "typora.io"
+     ],
+     "url": "https://typora.io/"
+    },
+    {
+     "label": [
+      "the Typora store",
+      "Typora 商店页"
+     ],
+     "url": "https://store.typora.io/"
+    },
+    {
+     "label": [
+      "Typora’s macOS notes",
+      "Typora 的 macOS 说明"
+     ],
+     "url": "https://support.typora.io/Typora-on-macOS/"
+    }
+   ],
+   "meta_title": [
+    "Nib — A Free, Open-Source Alternative to Typora for Mac",
+    "Nib — 免费开源的 Typora 替代品，适用于 Mac"
+   ],
+   "description": [
+    "Nib opens Markdown as a rendered page and edits it in place, like Typora, with a terminal for Claude Code beside it. Free and open source. No math, and Apple silicon only.",
+    "Nib 把 Markdown 打开成排好版的页面，像 Typora 那样就地编辑，旁边还有一个跑 Claude Code 的终端。免费开源。不渲染公式，只支持 Apple 芯片。"
+   ],
+   "title": [
+    "A free, open-source alternative to Typora for Mac",
+    "免费开源的 Typora 替代品，适用于 Mac"
+   ],
+   "lead": [
+    "Nib edits Markdown in place the way Typora does and keeps a terminal beside the document. Typora is the fuller writing tool.",
+    "Nib 像 Typora 那样就地编辑 Markdown，文档旁边还有一个终端。论写作功能，Typora 更全。"
+   ],
+   "who": [
+    "This page is for people who like how Typora edits Markdown in place and now work next to Claude Code or another command-line agent that writes those files. Nib opens Markdown as a rendered page, edits it in place and keeps the agent’s terminal beside it. As a writing tool it does less than Typora: no math, fewer export formats, and it runs only on Apple silicon Macs.",
+    "如果你喜欢 Typora 就地编辑 Markdown 的方式，现在又整天和 Claude Code 这类命令行 AI 工具一起工作，文档由它们来写，这一页就是写给你的。Nib 把 Markdown 打开成排好版的页面，就地编辑，AI 工具的终端就在旁边。论写作功能它不如 Typora：不渲染公式，导出格式少，只能在 Apple 芯片的 Mac 上运行。"
+   ],
+   "table": [
+    [
+     [
+      "Opens a .md as",
+      "打开 .md 时"
+     ],
+     [
+      "Rendered page, edit in place",
+      "排好版的页面，就地编辑"
+     ],
+     [
+      "Live-preview editor",
+      "实时预览编辑器"
+     ]
+    ],
+    [
+     [
+      "Terminal",
+      "终端"
+     ],
+     [
+      "Built in, Ghostty engine",
+      "内置，Ghostty 内核"
+     ],
+     [
+      "Not among the features on its site",
+      "官网的功能里没有这一项"
+     ]
+    ],
+    [
+     [
+      "Math",
+      "数学公式"
+     ],
+     [
+      "Not rendered",
+      "不渲染"
+     ],
+     [
+      "Yes, MathJax",
+      "支持，MathJax"
+     ]
+    ],
+    [
+     [
+      "Diagrams",
+      "图表"
+     ],
+     [
+      "Mermaid",
+      "Mermaid"
+     ],
+     [
+      "Mermaid, flowcharts, sequence diagrams",
+      "Mermaid、流程图、时序图"
+     ]
+    ],
+    [
+     [
+      "Export",
+      "导出"
+     ],
+     [
+      "Print, PDF, single-file HTML",
+      "打印、PDF、单文件 HTML"
+     ],
+     [
+      "PDF, DOCX, OpenOffice, LaTeX, MediaWiki, EPUB",
+      "PDF、DOCX、OpenOffice、LaTeX、MediaWiki、EPUB"
+     ]
+    ],
+    [
+     [
+      "Platforms",
+      "平台"
+     ],
+     [
+      "Mac (Apple silicon), macOS 15 or later",
+      "Mac（Apple 芯片），macOS 15 或更高"
+     ],
+     [
+      "Mac · Windows · Linux",
+      "Mac · Windows · Linux"
+     ]
+    ],
+    [
+     [
+      "Price · License",
+      "价格 · 协议"
+     ],
+     [
+      "Free · GPL-3.0",
+      "免费 · GPL-3.0"
+     ],
+     [
+      "$14.99 once, up to 3 devices; 15-day trial",
+      "一次 14.99 美元，最多 3 台设备；试用 15 天"
+     ]
+    ]
+   ],
+   "points": [
+    [
+     [
+      "A terminal beside the document",
+      "文档旁边就是终端"
+     ],
+     [
+      "Press ⌃` and a terminal built on Ghostty’s engine opens on the left, right or bottom of the document. Claude Code, Codex or any other command-line agent runs there with your own login.",
+      "按 ⌃`，文档的左边、右边或下方就打开一个基于 Ghostty 内核的终端。Claude Code、Codex 等命令行 AI 工具用你自己的账号在里面运行。"
+     ]
+    ],
+    [
+     [
+      "It keeps up with the agent",
+      "跟得上 AI 的改动"
+     ],
+     [
+      "When Claude Code or a script rewrites an open file, the page reloads in about 0.1 s. Claude Code started in a Nib terminal knows the current document and selection.",
+      "Claude Code 或脚本改写了打开着的文件，页面约 0.1 秒内刷新。在 Nib 终端里启动的 Claude Code 知道当前文档和选中的内容。"
+     ]
+    ],
+    [
+     [
+      "Clean diffs",
+      "diff 干净"
+     ],
+     [
+      "Saves are byte-identical outside the lines you edited, so a git diff shows only your changes. Nib adds no metadata or sidecar files.",
+      "保存时，你没改过的行逐字节不变，所以 git diff 里只有你的改动。Nib 不加元数据，也不生成附属文件。"
+     ]
+    ]
+   ],
+   "better": [
+    [
+     "You write formulas. Typora renders math with MathJax; Nib doesn’t render math.",
+     "你要写公式。Typora 用 MathJax 渲染数学公式，Nib 不渲染。"
+    ],
+    [
+     "You export to Word, LaTeX or EPUB. Typora lists PDF, DOCX, OpenOffice, LaTeX, MediaWiki and EPUB; Nib exports PDF and single-file HTML.",
+     "你要导出 Word、LaTeX 或 EPUB。Typora 列出了 PDF、DOCX、OpenOffice、LaTeX、MediaWiki 和 EPUB；Nib 只导出 PDF 和单文件 HTML。"
+    ],
+    [
+     "You use Windows, Linux or an Intel Mac. Nib runs only on Apple silicon Macs with macOS 15 or later.",
+     "你用 Windows、Linux 或 Intel 的 Mac。Nib 只能在 Apple 芯片、macOS 15 或更高的 Mac 上运行。"
+    ],
+    [
+     "You want Focus and Typewriter modes, or themes you restyle with CSS. Typora lists both.",
+     "你想要专注模式和打字机模式，或者用 CSS 改主题。这两样 Typora 都列了。"
+    ]
+   ],
+   "faq": [
+    [
+     [
+      "Does Nib edit Markdown the way Typora does?",
+      "Nib 的编辑方式和 Typora 一样吗？"
+     ],
+     [
+      "Close to it. A file opens as a rendered page; press ⌘E and you edit in the same view, where only the line under the cursor shows its Markdown syntax. ⌘/ shows the whole source.",
+      "很接近。文件打开就是排好版的页面；按 ⌘E 在同一个视图里编辑，只有光标所在的那一行显示 Markdown 语法。按 ⌘/ 看全部源码。"
+     ]
+    ],
+    [
+     [
+      "Does Nib render math formulas?",
+      "Nib 能渲染数学公式吗？"
+     ],
+     [
+      "No. Nib doesn’t render math. If your documents contain formulas, Typora is the better choice.",
+      "不能。Nib 不渲染数学公式。如果你的文档里有公式，Typora 更合适。"
+     ]
+    ],
+    [
+     [
+      "Does Nib run on Intel Macs or on Windows?",
+      "Nib 能在 Intel Mac 或 Windows 上用吗？"
+     ],
+     [
+      "No. Nib needs macOS 15 or later on Apple silicon.",
+      "不能。Nib 需要 Apple 芯片的 Mac，系统为 macOS 15 或更高。"
+     ]
+    ]
+   ]
+  }
+ ]
+}

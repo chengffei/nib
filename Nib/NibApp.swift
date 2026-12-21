@@ -358,6 +358,7 @@ struct EditorCommands: Commands {
             Button("Nib Help") { NSWorkspace.shared.open(Self.helpURL) }
             Divider()
             Button("Report an Issue…") { NSWorkspace.shared.open(URL(string: "https://github.com/chengffei/nib/issues")!) }
+            Button("Star Nib on GitHub…") { StarPromptCenter.shared.star() }
         }
         CommandGroup(before: .windowList) {
             // Like Safari: previous/next switching lives in the Window menu (⇧⌘[ ]; ⌃⇥ is swallowed by the web view as a focus change and was observed not to fire), and ⌘1 to ⌘9 go into a submenu so the Window menu does not grow long.
@@ -524,11 +525,19 @@ struct DocumentView: View {
                 EditorView(text: Binding(get: { document.text }, set: { document.userEdited($0) }),
                            baseDirectory: fileURL?.deletingLastPathComponent().path, controller: controller)
                     .overlay(alignment: .bottom) { StatusBarLayer(controller: controller, fileURL: fileURL) }
+                    .overlay(alignment: .bottom) { StarPromptLayer(controller: controller) }
             }
         } sidebar: {
             FileSidebar(documentURL: fileURL, tree: tree, pinned: true) { controller.toggleSidebar() }
         }
         .background(HostWindowReader(window: $window))
+        // A document opened from a file counts once toward the one-time star line; untitled ones do not.
+        .onAppear {
+            // On the document, not the view: the view is rebuilt on every tab switch (GroupContent).
+            guard fileURL != nil, !document.countedOpen else { return }
+            document.countedOpen = true
+            StarPromptCenter.shared.documentOpened()
+        }
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { old, width in fold(from: old, to: width) }
         .onChange(of: settings.showSidebar) { if !settings.showSidebar { controller.sidebarFolded = false } }
         .overlay(alignment: settings.sidebarSide == .left ? .leading : .trailing) { if !shown { peekLayer } }

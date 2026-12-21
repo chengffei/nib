@@ -322,5 +322,39 @@ do {
     check(TodayList.archive(first, adding: [], day: "2026-12-17") == first, "today: nothing to archive")
 }
 
+// StarPrompt: its own defaults suite, removed afterwards; never the app's.
+do {
+    let suite = "nib-unit-star-\(getpid())"
+    let store = UserDefaults(suiteName: suite)!
+    defer { store.removePersistentDomain(forName: suite) }
+    let calendar = Calendar(identifier: .gregorian)
+    func day(_ n: Int) -> Date { calendar.date(from: DateComponents(year: 2026, month: 12, day: n, hour: 9))! }
+    let prompt = StarPrompt(defaults: store)
+    var due = false
+    for _ in 1...12 { due = prompt.noteDocumentOpened(on: day(1), calendar: calendar) || due }
+    check(!due && prompt.documentCount == 12 && prompt.dayCount == 1, "star: twelve documents on one day are not enough")
+    check(!prompt.noteDocumentOpened(on: day(2), calendar: calendar) && prompt.dayCount == 2, "star: second day")
+    check(prompt.noteDocumentOpened(on: day(5), calendar: calendar), "star: due on the third distinct day")
+    check(prompt.shown && !prompt.noteDocumentOpened(on: day(6), calendar: calendar), "star: once ever")
+    check(prompt.documentCount == 14 && prompt.dayCount == 3, "star: no counting after it was shown")
+    check(!StarPrompt(defaults: store).noteDocumentOpened(on: day(9), calendar: calendar), "star: survives a relaunch")
+    check(Set(store.persistentDomain(forName: suite)!.keys) == ["openedDocumentCount", "openDayCount", "openDayLast", "starPromptShown"],
+          "star: stores only the counters and the flag")
+
+    store.removePersistentDomain(forName: suite)
+    let slow = StarPrompt(defaults: store)
+    due = false
+    for n in 1...9 { due = slow.noteDocumentOpened(on: day(n), calendar: calendar) || due }
+    check(!due, "star: nine documents over nine days are not enough")
+    check(slow.noteDocumentOpened(on: day(9), calendar: calendar), "star: due at the tenth document")
+
+    store.removePersistentDomain(forName: suite)
+    let early = StarPrompt(defaults: store)
+    early.markShown()
+    due = false
+    for n in 1...12 { due = early.noteDocumentOpened(on: day(n), calendar: calendar) || due }
+    check(!due && early.documentCount == 0, "star: starring from the menu first prevents the prompt")
+}
+
 print(failures == 0 ? "unit checks passed" : "\(failures) failed")
 exit(failures == 0 ? 0 : 1)

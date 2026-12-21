@@ -24,6 +24,8 @@ final class MarkdownDocument: NSDocument, ObservableObject {
     @MainActor private lazy var disk = DiskSnapshot()
     /// Opened at launch as a pinned tab beside the one shown: showWindows must not bring it forward.
     @MainActor var openedInBackground = false
+    /// Counted once toward the one-time star line (StarPromptCenter.documentOpened).
+    @MainActor var countedOpen = false
 
     override init() {
         super.init()

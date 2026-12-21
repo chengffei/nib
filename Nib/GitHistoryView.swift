@@ -9,14 +9,26 @@ struct GitHistoryView: View {
     @State private var repositories: [URL] = []
     @State private var chosen: URL?
     @State private var documentRepo: URL?
+    /// The header's document button: only the commits that touched the document shown (12-21). Shared by all windows.
+    @AppStorage("commitsOfDocument") private var ofDocument = false
 
     private var repo: URL? { chosen ?? documentRepo ?? repositories.first }
+
+    /// The document's path inside the shown repository; nil when it is not in it (or not saved).
+    private var documentPath: String? {
+        guard let repo, let documentURL else { return nil }
+        let root = repo.resolvingSymlinksInPath().path + "/"
+        let file = documentURL.resolvingSymlinksInPath().path
+        return file.hasPrefix(root) ? String(file.dropFirst(root.count)) : nil
+    }
 
     var body: some View {
         Group {
             if let repo {
-                GitHistoryList(history: GitHistory.of(repo), repositories: repositories) { chosen = $0 }
-                    .id(repo)
+                let file = ofDocument ? documentPath : nil
+                GitHistoryList(history: GitHistory.of(repo, file: file), repositories: repositories,
+                               documentPath: documentPath, ofDocument: $ofDocument) { chosen = $0 }
+                    .id("\(repo.path)\n\(file ?? "")")
             } else {
                 VStack(spacing: 8) {
                     Image(systemName: "clock.arrow.circlepath").font(.system(size: 22, weight: .light)).foregroundStyle(.tertiary)
@@ -44,14 +56,38 @@ struct GitHistoryView: View {
 private struct GitHistoryList: View {
     @ObservedObject var history: GitHistory
     let repositories: [URL]
+    let documentPath: String?
+    @Binding var ofDocument: Bool
     let choose: (URL) -> Void
     @State private var open: String?
+    @ObservedObject private var status = GitStatus.shared
+    @AppStorage("uncommittedExpanded") private var uncommittedExpanded = true
+
+    /// What is not committed yet in this repository, from the sidebar's own git status (no extra git run): modified first,
+    /// then new, then deleted, each by path.
+    private var uncommitted: [GitLog.FileChange] {
+        let root = history.repo.resolvingSymlinksInPath().path + "/"
+        let order: [GitStatus.Change: Int] = [.modified: 0, .added: 1, .deleted: 2]
+        return status.files.compactMap { path, change -> (GitStatus.Change, GitLog.FileChange)? in
+            let real = URL(fileURLWithPath: path).resolvingSymlinksInPath().path
+            guard real.hasPrefix(root) else { return nil }
+            let relative = String(real.dropFirst(root.count))
+            if let file = history.file, relative != file { return nil }
+            let letter = change == .modified ? "M" : change == .added ? "A" : "D"
+            return (change, GitLog.FileChange(status: letter, path: relative, from: nil))
+        }
+        .reduce(into: [String: (GitStatus.Change, GitLog.FileChange)]()) { $0[$1.1.path] = $1 }.values
+        .sorted { (order[$0.0] ?? 3, $0.1.path) < (order[$1.0] ?? 3, $1.1.path) }
+        .map(\.1)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             header
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
+                    let changes = uncommitted
+                    if !changes.isEmpty { uncommittedSection(changes) }
                     ForEach(Array(history.commits.enumerated()), id: \.element.id) { index, commit in
                         CommitRow(commit: commit, lanes: index < history.lanes.count ? history.lanes[index] : nil,
                                   isHead: commit.sha == history.head, isOpen: open == commit.sha) {
@@ -90,6 +126,16 @@ private struct GitHistoryList: View {
                 Text(verbatim: "· \(history.branch)").foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 4)
+            // Only the shown document's commits; greyed out when the document is not in this repository.
+            Button { ofDocument.toggle() } label: {
+                Image(systemName: ofDocument && documentPath != nil ? "doc.text.fill" : "doc.text")
+                    .foregroundStyle(ofDocument && documentPath != nil ? Color.accentColor : Color.secondary)
+                    .frame(width: 20, height: 20).contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .disabled(documentPath == nil)
+            .help(ofDocument ? "Showing this document’s commits; click for all" : "Only this document’s commits")
+            .accessibilityLabel(Text("Only this document’s commits"))
             if history.loading { ProgressView().controlSize(.mini) }
             Button { history.reload() } label: {
                 Image(systemName: "arrow.clockwise").frame(width: 20, height: 20).contentShape(Rectangle())
@@ -101,6 +147,34 @@ private struct GitHistoryList: View {
         .font(.system(size: 12))
         .padding(.horizontal, 12)
         .frame(height: 28)
+    }
+}
+
+extension GitHistoryList {
+    /// Uncommitted changes, above the commits (12-21): what an agent just changed and nobody committed yet. Click a file
+    /// to open it, Diff to see what changed against the last commit.
+    @ViewBuilder func uncommittedSection(_ changes: [GitLog.FileChange]) -> some View {
+        Button { withAnimation(.easeOut(duration: 0.15)) { uncommittedExpanded.toggle() } } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
+                    .rotationEffect(.degrees(uncommittedExpanded ? 90 : 0))
+                Text("Uncommitted Changes").font(.system(size: 11, weight: .semibold))
+                Text(verbatim: "\(changes.count)").font(.system(size: 11)).foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 12)
+            .frame(height: 24)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        if uncommittedExpanded {
+            ForEach(changes) { change in
+                FileChangeRow(history: history, change: change, sha: GitHistory.worktree)
+                    .padding(.leading, 18).padding(.trailing, 6)
+            }
+        }
+        Divider().padding(.horizontal, 12).padding(.vertical, 4)
     }
 }
 

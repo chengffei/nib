@@ -323,3 +323,6 @@
 "Star Nib on GitHub…" = "在 GitHub 上給 Nib 一顆 Star…";
 "Show Files" = "顯示檔案";
 "Show Commits" = "顯示提交";
+"Uncommitted Changes" = "未提交的變更";
+"Only this document’s commits" = "只看這份文件的提交";
+"Showing this document’s commits; click for all" = "正在顯示這份文件的提交，按一下顯示全部";

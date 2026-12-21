@@ -6,6 +6,8 @@ import CoreServices
 @MainActor
 final class GitHistory: ObservableObject {
     let repo: URL
+    /// Only the commits that touched this file (path inside the repository), following renames (12-21); nil for all.
+    let file: String?
     @Published private(set) var commits: [GitLog.Commit] = []
     @Published private(set) var lanes: [GitLog.Lanes] = []
     @Published private(set) var branch = ""
@@ -23,18 +25,22 @@ final class GitHistory: ObservableObject {
     static let page = 200
     private var signature = ""
     private var watcher: GitWatcher?
-    private static var cache: [URL: GitHistory] = [:]
+    private static var cache: [String: GitHistory] = [:]
+    /// Stands for the working tree where a commit's sha is expected: the uncommitted changes (FileChangeRow, diff, open).
+    nonisolated static let worktree = "WORKTREE"
 
-    /// One history per repository, shared by the windows and the peeking sidebar.
-    static func of(_ repo: URL) -> GitHistory {
-        if let history = cache[repo] { return history }
-        let history = GitHistory(repo: repo)
-        cache[repo] = history
+    /// One history per repository (and per file, for a file's own history), shared by the windows and the peeking sidebar.
+    static func of(_ repo: URL, file: String? = nil) -> GitHistory {
+        let key = repo.path + "\n" + (file ?? "")
+        if let history = cache[key] { return history }
+        let history = GitHistory(repo: repo, file: file)
+        cache[key] = history
         return history
     }
 
-    private init(repo: URL) {
+    private init(repo: URL, file: String?) {
         self.repo = repo
+        self.file = file
     }
 
     /// Start (or keep) watching, and load the first page if nothing is loaded yet.
@@ -58,13 +64,22 @@ final class GitHistory: ObservableObject {
         guard let git = Git.executable, !loading else { return }
         loading = true
         let path = repo.path
+        let file = self.file
         Task.detached {
-            let log = Git.run(git, ["-C", path, "log", "--all", "--topo-order", "-n\(count)", "--format=\(GitLog.format)"]) ?? ""
+            // A file's history follows it through renames; --follow takes no --all, so it is the current branch's.
+            let arguments = file.map { ["log", "--follow", "-n\(count)", "--format=\(GitLog.format)", "--", $0] }
+                ?? ["log", "--all", "--topo-order", "-n\(count)", "--format=\(GitLog.format)"]
+            let log = Git.run(git, ["-C", path] + arguments) ?? ""
+""
             let head = Git.run(git, ["-C", path, "rev-parse", "HEAD"])?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let branch = Git.run(git, ["-C", path, "branch", "--show-current"])?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let remote = Git.run(git, ["-C", path, "remote", "get-url", "origin"]) ?? ""
             let signature = Self.signature(git: git, path: path)
-            let commits = GitLog.parse(log)
+            var commits = GitLog.parse(log)
+            // A file's commits are not each other's parents: drawn as one straight line, each joined to the next.
+            if file != nil {
+                for index in commits.indices { commits[index].parents = index + 1 < commits.count ? [commits[index + 1].sha] : [] }
+            }
             let lanes = GitLog.lanes(commits)
             await MainActor.run {
                 self.commits = commits
@@ -107,12 +122,20 @@ final class GitHistory: ObservableObject {
         }
     }
 
-    /// The change a commit made to one file, as a unified diff.
+    /// The change a commit made to one file, as a unified diff. For the working tree: what is not committed yet, staged or
+    /// not; a file git does not track yet is shown whole, as added.
     func diff(_ sha: String, path file: String) async -> String {
         guard let git = Git.executable else { return "" }
         let path = repo.path
         return await Task.detached {
-            Git.run(git, ["-C", path, "show", "--format=%h %s%n", "-M", sha, "--", file]) ?? ""
+            guard sha == GitHistory.worktree else {
+                return Git.run(git, ["-C", path, "show", "--format=%h %s%n", "-M", sha, "--", file]) ?? ""
+            }
+            if let changed = Git.run(git, ["-C", path, "diff", "HEAD", "--", file]), !changed.isEmpty { return changed }
+            let url = URL(fileURLWithPath: path).appendingPathComponent(file)
+            guard let text = try? String(contentsOf: url, encoding: .utf8) else { return "" }
+            let lines = text.split(separator: "\n", omittingEmptySubsequences: false).prefix(5000)
+            return "+++ \(file) (new)\n" + lines.map { "+" + $0 }.joined(separator: "\n")
         }.value
     }
 
@@ -126,8 +149,10 @@ final class GitHistory: ObservableObject {
         }
         guard let git = Git.executable else { return }
         let path = repo.path
+        // A file deleted in the working tree opens as it was at HEAD; one a commit deleted, as it was before that commit.
+        let before = sha == Self.worktree ? "HEAD" : "\(sha)^"
         Task.detached {
-            guard let text = Git.run(git, ["-C", path, "show", "\(sha)^:\(change.path)"]) else { return }
+            guard let text = Git.run(git, ["-C", path, "show", "\(before):\(change.path)"]) else { return }
             let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
                 .appendingPathComponent("Nib/git/\(sha.prefix(8))", isDirectory: true)
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

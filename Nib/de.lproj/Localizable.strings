@@ -323,3 +323,6 @@
 "Star Nib on GitHub…" = "Nib auf GitHub einen Stern geben …";
 "Show Files" = "Dateien anzeigen";
 "Show Commits" = "Commits anzeigen";
+"Uncommitted Changes" = "Nicht übernommene Änderungen";
+"Only this document’s commits" = "Nur Commits dieses Dokuments";
+"Showing this document’s commits; click for all" = "Zeigt die Commits dieses Dokuments; klicken für alle";

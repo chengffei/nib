@@ -323,3 +323,6 @@
 "Star Nib on GitHub…" = "GitHub で Nib にスターを付ける…";
 "Show Files" = "ファイルを表示";
 "Show Commits" = "コミットを表示";
+"Uncommitted Changes" = "未コミットの変更";
+"Only this document’s commits" = "この書類のコミットだけ";
+"Showing this document’s commits; click for all" = "この書類のコミットを表示中。クリックですべて表示";

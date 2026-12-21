@@ -323,3 +323,6 @@
 "Star Nib on GitHub…" = "GitHub에서 Nib에 별 주기…";
 "Show Files" = "파일 보기";
 "Show Commits" = "커밋 보기";
+"Uncommitted Changes" = "커밋하지 않은 변경 사항";
+"Only this document’s commits" = "이 문서의 커밋만";
+"Showing this document’s commits; click for all" = "이 문서의 커밋을 보는 중. 클릭하면 전체";

@@ -815,7 +815,9 @@ final class TerminalStore: ObservableObject {
         // Padding comes from the tile (TerminalTile), not from Ghostty: a surface keeps the padding it was created with.
         // Scrollback per tab from Settings (12-14): Ghostty's default of 10 MB a tab added up with a few tabs of agent output.
         let scrollback = Int(settings.terminalScrollback * 1_000_000)
-        return GhosttyTheme(colors: colors, extraConfig: fontConfig() + ["cursor-style = block", "cursor-style-blink = false", "scrollback-limit = \(scrollback)"])
+        return GhosttyTheme(colors: colors, extraConfig: fontConfig() + ["cursor-style = block", "cursor-style-blink = false", "scrollback-limit = \(scrollback)",
+                                                                     // Images a program draws (kitty graphics): Ghostty keeps up to 320 MB per screen by default.
+                                                                     "image-storage-limit = 32000000"])
     }
 
     /// The terminal font, matched to Otty's (12-09, side by side): Menlo at 14 pt, 20% more line height, macOS's own

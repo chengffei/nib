@@ -291,6 +291,25 @@ struct EditorView: NSViewRepresentable {
                             }
                             // NIB_TABS=n: n terminal tabs in all, to look at the tab bar.
                             for _ in 1..<max(1, Int(ProcessInfo.processInfo.environment["NIB_TABS"] ?? "") ?? 1) { TerminalStore.shared.newTab(in: window) }
+                            // NIB_TERMCMD=command: show each terminal tab in turn (0.6 s apart) and run the command in it, as a
+                            // session that was used would be; then back to the first. For measuring what every tab costs.
+                            if let command = ProcessInfo.processInfo.environment["NIB_TERMCMD"] {
+                                let count = TerminalStore.shared.tabs(of: window).count
+                                for index in 0..<count {
+                                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6 * Double(index + 1)) {
+                                        TerminalStore.shared.select(number: index + 1, in: window)
+                                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                                            let view = TerminalStore.shared.currentSession(for: window).view
+                                            view.sendText(command)
+                                            view.pressReturn()
+                                        }
+                                    }
+                                }
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6 * Double(count + 2)) {
+                                    TerminalStore.shared.select(number: 1, in: window)
+                                    NibApp.log("termcmd done")
+                                }
+                            }
                         }
                         if action == "plain" { NSApp.sendAction(#selector(NSTextView.pasteAsPlainText(_:)), to: nil, from: nil) }
                     }
@@ -306,8 +325,9 @@ struct EditorView: NSViewRepresentable {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5 + 0.7 * Double(index)) { WindowTabs.shared.select(number: number) }
                     }
                 }
-                // Once this one is shown, prepare an engine for the next one.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { EditorPool.shared.prewarm() }
+                // No spare is made here any more (12-21): every tab of a window shows in that window's engine, so a spare
+                // waited 10 minutes as a second web process (38 MB) for a quick view or a new window. Those make their
+                // own when needed, and a quick view's engine stays as the spare after it closes (EditorPool.recycle).
             case "open":
                 if let link = body["url"] as? String { Self.open(link, base: lastBase) }
             case "outline":

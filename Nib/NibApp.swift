@@ -139,6 +139,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // A plain launch starts with an Untitled document. DocumentGroup did this; AppKit leaves it to the delegate
             // under the SwiftUI life cycle. Files opened from Finder arrive before this; pinned files replace it (closeEmptyUntitled).
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { Self.openUntitledIfEmpty() }
+            // NIB_LAYERDUMP=seconds: list the layers that hold pixels of their own (contents), biggest first, to find
+            // what draws on the CPU (12-21, memory work).
+            if NibApp.debug, let after = ProcessInfo.processInfo.environment["NIB_LAYERDUMP"].flatMap(Double.init) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + after) { Self.dumpLayers() }
+            }
             if NibApp.debug, let after = ProcessInfo.processInfo.environment["NIB_CLOSEAFTER"].flatMap(Double.init) {
                 DispatchQueue.main.asyncAfter(deadline: .now() + after) {
                     guard let document = WindowTabs.shared.groups.first?.selected else { return }
@@ -150,6 +155,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
         }
+    }
+
+    @MainActor static func dumpLayers() {
+        var found: [(Double, String)] = []
+        func walk(_ layer: CALayer, depth: Int) {
+            let pixels = layer.bounds.width * layer.bounds.height * layer.contentsScale * layer.contentsScale
+            if layer.contents != nil || pixels > 4_000_000 {
+                let owner = layer.delegate.map { String(describing: type(of: $0)) } ?? "-"
+                let kind = layer.contents.map { String(describing: type(of: $0)) } ?? "no contents"
+                found.append((pixels * 4 / 1_048_576, "\(type(of: layer)) owner=\(owner) \(Int(layer.bounds.width))x\(Int(layer.bounds.height))@\(layer.contentsScale) \(kind)"))
+            }
+            for sub in layer.sublayers ?? [] { walk(sub, depth: depth + 1) }
+        }
+        for window in NSApp.windows {
+            guard let layer = window.contentView?.superview?.layer ?? window.contentView?.layer else { continue }
+            walk(layer, depth: 0)
+        }
+        for (mb, line) in found.sorted(by: { $0.0 > $1.0 }).prefix(25) { NibApp.log(String(format: "layer %.1f MB ", mb) + line) }
     }
 
     @MainActor static func openUntitledIfEmpty() {

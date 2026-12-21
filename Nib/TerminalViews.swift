@@ -244,25 +244,65 @@ struct TileArea<Main: View, Sidebar: View>: View {
 
 /// Hairline around a card; the accent colour on the card that has the keyboard. The hairline is lit from above, as the edge of
 /// a pane of glass is: bright along the top in the dark theme, shaded along the bottom in the light one.
-private struct TileOutline: View {
+/// A card's edge. Drawn by Core Animation as a layer border (12-21): as a SwiftUI stroke it was painted into a bitmap the
+/// size of the card, 14 MB for a 1200 × 760 window, though only its 1 pt edge shows. The gradient is a CAGradientLayer
+/// masked by a bordered layer, so it costs no pixels in the app either.
+private struct TileOutline: NSViewRepresentable {
     let focused: Bool
     @ObservedObject private var settings = AppSettings.shared
 
-    private var edge: AnyShapeStyle {
-        // Quieter than it was (0.85 at 1.5 pt, 12-16): a hint of where the keyboard is, not a frame round the page.
-        if focused { return AnyShapeStyle(Color.accentColor.opacity(0.5)) }
-        guard settings.theme == .dark else {
-            return AnyShapeStyle(LinearGradient(stops: [.init(color: .black.opacity(0.05), location: 0), .init(color: .black.opacity(0.07), location: 0.88),
-                                                        .init(color: .black.opacity(0.16), location: 1)], startPoint: .top, endPoint: .bottom))
+    func makeNSView(context: Context) -> OutlineView { OutlineView() }
+
+    func updateNSView(_ view: OutlineView, context: Context) {
+        let colors: [(NSColor, CGFloat)]
+        if focused {
+            colors = [(NSColor.controlAccentColor.withAlphaComponent(0.5), 0), (NSColor.controlAccentColor.withAlphaComponent(0.5), 1)]
+        } else if settings.theme == .dark {
+            // Quieter than it was (0.85 at 1.5 pt, 12-16): a hint of where the keyboard is, not a frame round the page.
+            colors = [(.white.withAlphaComponent(0.22), 0), (.white.withAlphaComponent(0.09), 0.12), (.white.withAlphaComponent(0.06), 1)]
+        } else {
+            colors = [(.black.withAlphaComponent(0.05), 0), (.black.withAlphaComponent(0.07), 0.88), (.black.withAlphaComponent(0.16), 1)]
         }
-        return AnyShapeStyle(LinearGradient(stops: [.init(color: .white.opacity(0.22), location: 0), .init(color: .white.opacity(0.09), location: 0.12),
-                                                    .init(color: .white.opacity(0.06), location: 1)], startPoint: .top, endPoint: .bottom))
+        view.apply(colors)
     }
 
-    var body: some View {
-        RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .strokeBorder(edge, lineWidth: 1)
-            .allowsHitTesting(false)
+    final class OutlineView: NSView {
+        private let gradient = CAGradientLayer()
+        private let edge = CALayer()
+
+        init() {
+            super.init(frame: .zero)
+            wantsLayer = true
+            layer?.addSublayer(gradient)
+            edge.cornerRadius = 10
+            edge.cornerCurve = .continuous
+            edge.borderWidth = 1
+            edge.borderColor = NSColor.black.cgColor
+            gradient.mask = edge
+            // Top to bottom, as the SwiftUI gradient ran (CA's y axis points up in an unflipped view).
+            gradient.startPoint = CGPoint(x: 0.5, y: 1)
+            gradient.endPoint = CGPoint(x: 0.5, y: 0)
+        }
+
+        required init?(coder: NSCoder) { fatalError() }
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func layout() {
+            super.layout()
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            gradient.frame = bounds
+            edge.frame = gradient.bounds
+            CATransaction.commit()
+        }
+
+        func apply(_ stops: [(NSColor, CGFloat)]) {
+            effectiveAppearance.performAsCurrentDrawingAppearance {
+                gradient.colors = stops.map { $0.0.cgColor }
+            }
+            gradient.locations = stops.map { NSNumber(value: Double($0.1)) }
+        }
     }
 }
 
@@ -382,6 +422,9 @@ private struct TerminalTabBar: View {
     @State private var dragOffset: CGFloat = 0
     @State private var layoutHover = false
     @State private var hoveredTab: UUID?
+    /// Width the tabs have; below minTabWidth each, the row scrolls and the overflow menu lists them all (12-21: tabs past
+    /// the edge could not be reached with a mouse).
+    @State private var stripWidth: CGFloat = 0
     @Environment(\.underLights) private var underLights
     @Environment(\.showSidebar) private var showSidebar
 
@@ -401,6 +444,7 @@ private struct TerminalTabBar: View {
                     let spacing: CGFloat = 2
                     let fitted = (geometry.size.width - spacing * CGFloat(max(tabs.count - 1, 0))) / CGFloat(max(tabs.count, 1))
                     let width = max(Self.minTabWidth, fitted)
+                    ScrollViewReader { proxy in
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: spacing) {
                             ForEach(Array(tabs.enumerated()), id: \.element.id) { index, session in
@@ -425,14 +469,23 @@ private struct TerminalTabBar: View {
                                     .offset(x: dragging == session.id ? dragOffset : 0)
                                     .zIndex(dragging == session.id ? 1 : 0)
                                     .gesture(reorder(session, step: width + spacing))
+                                    .id(session.id)
                             }
                         }
                         .coordinateSpace(name: "terminalTabs")
                     }
                     .scrollDisabled(fitted >= Self.minTabWidth)
+                    // The selected tab stays in view, also when picked from the overflow menu or by ⌘1…⌘9.
+                    .onChange(of: "\(selected?.id.uuidString ?? "")\(tabs.count)\(geometry.size.width)", initial: true) {
+                        guard let id = selected?.id, dragging == nil else { return }
+                        DispatchQueue.main.async { withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(id) } }
+                    }
+                    }
                 }
             }
             .frame(height: Self.tabHeight)
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { stripWidth = $0 }
+            if overflowing { overflowMenu }
             BarButton(symbol: "plus", help: "New Terminal Tab") { store.newTab(in: window) }
             if let session = store.selected(in: window), let agent = session.agent, agent.alive {
                 UsageButton(terminal: session.id, kind: agent.kind) {
@@ -457,6 +510,32 @@ private struct TerminalTabBar: View {
         .frame(height: TileHeader.height)
         .background(WindowHandle(window: window))
         .overlay(alignment: .bottom) { Rectangle().fill(Color.primary.opacity(0.07)).frame(height: 1) }
+    }
+
+    private var overflowing: Bool {
+        let count = CGFloat(store.tabs(of: window).count)
+        return count > 1 && (stripWidth - 2 * (count - 1)) / count < Self.minTabWidth
+    }
+
+    /// Every tab, for the ones scrolled out of sight.
+    private var overflowMenu: some View {
+        let selected = store.selected(in: window)
+        return Menu {
+            ForEach(store.tabs(of: window), id: \.id) { session in
+                Toggle(isOn: Binding(get: { session === selected }, set: { _ in
+                    store.select(session, in: window)
+                    window?.makeFirstResponder(session.view)
+                })) { Text(session.displayName) }
+            }
+        } label: {
+            Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold))
+        }
+        .menuStyle(.button)
+        .buttonStyle(HoverFillStyle(hovering: false))
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("All Terminal Tabs")
+        .accessibilityLabel(Text("All Terminal Tabs"))
     }
 
     /// Drag a tab along the bar to reorder (12-10): it follows the pointer and takes a neighbour's place once past half of it.

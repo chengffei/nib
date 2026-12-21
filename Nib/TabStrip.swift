@@ -856,6 +856,7 @@ struct TabStrip: View {
     @ObservedObject var model: TabStripModel
     @ObservedObject private var hint = CommandHint.shared
     @State private var hovered: ObjectIdentifier?
+    @State private var stripWidth: CGFloat = 0
 
     var body: some View {
         if model.tabs.count == 1, let tab = model.tabs.first {
@@ -880,7 +881,29 @@ struct TabStrip: View {
                 }
             }
                 .frame(height: TileHeader.itemHeight)
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { stripWidth = $0 }
+            if model.tabWidth(available: stripWidth) <= TabStripModel.minTabWidth, stripWidth > 0,
+               (stripWidth - CGFloat(model.tabs.count - 1)) / CGFloat(model.tabs.count) < TabStripModel.minTabWidth {
+                overflowMenu
+            }
         }
+    }
+
+    /// Every tab, for the ones scrolled out of sight (12-21).
+    private var overflowMenu: some View {
+        Menu {
+            ForEach(model.tabs, id: \.id) { tab in
+                Toggle(isOn: Binding(get: { tab.selected }, set: { _ in model.select(tab.id) })) { Text(tab.title) }
+            }
+        } label: {
+            Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold))
+        }
+        .menuStyle(.button)
+        .buttonStyle(HoverFillStyle(hovering: false))
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("All Tabs")
+        .accessibilityLabel(Text("All Tabs"))
     }
 
     private func strip(_ width: CGFloat) -> some View {

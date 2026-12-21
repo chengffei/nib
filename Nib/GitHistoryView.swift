@@ -488,18 +488,29 @@ private struct FileChangeRow: View {
                 .foregroundStyle(.secondary)
                 .frame(width: 24, height: 13)
                 .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color.primary.opacity(0.15)))
-            Text(verbatim: change.name).font(.system(size: 12)).lineLimit(1).layoutPriority(1)
-            Text(verbatim: change.folder).font(.system(size: 11)).foregroundStyle(.tertiary).lineLimit(1).truncationMode(.head)
-            Spacer(minLength: 4)
-            Button("Diff") { showingDiff = true }
-                .buttonStyle(.link)
-                .font(.system(size: 11))
-                .opacity(hovering ? 1 : 0)
-                .popover(isPresented: $showingDiff, arrowEdge: .trailing) { DiffPanel(history: history, sha: sha, path: change.path) }
-            Text(verbatim: change.status)
-                .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                .foregroundStyle(statusColor)
-                .help(statusHelp)
+            // The folder shows whole or not at all, and a long name is cut in the middle (12-21: squeezed, the folder and
+            // the status letter shrank to slivers at the edge).
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) {
+                    Text(verbatim: change.name).font(.system(size: 12)).lineLimit(1).fixedSize()
+                    Text(verbatim: change.folder).font(.system(size: 11)).foregroundStyle(.tertiary).lineLimit(1).fixedSize()
+                }
+                Text(verbatim: change.name).font(.system(size: 12)).lineLimit(1).fixedSize()
+                Text(verbatim: change.name).font(.system(size: 12)).lineLimit(1).truncationMode(.middle)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 6) {
+                Button("Diff") { showingDiff = true }
+                    .buttonStyle(.link)
+                    .font(.system(size: 11))
+                    .opacity(hovering ? 1 : 0)
+                    .popover(isPresented: $showingDiff, arrowEdge: .trailing) { DiffPanel(history: history, sha: sha, path: change.path) }
+                Text(verbatim: change.status)
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(statusColor)
+                    .help(statusHelp)
+            }
+            .fixedSize()
         }
         .frame(height: 24)
         .padding(.horizontal, 6)

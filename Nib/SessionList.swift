@@ -374,7 +374,10 @@ private struct SessionRow: View {
                         .onSubmit { list.setNote(entry, draft); editing = nil }
                         .onExitCommand { editing = nil }
                         .focused($fieldFocused)
-                        .onAppear { fieldFocused = true }
+                        .onAppear {
+                            // A beat later: set as the row appears (it just moved into the follow-up group), the focus did not take (12-21).
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { fieldFocused = true }
+                        }
                 } else {
                     HStack(spacing: 4) {
                         Text(verbatim: entry.label).font(.system(size: 13)).lineLimit(1)
@@ -388,7 +391,10 @@ private struct SessionRow: View {
                         .onSubmit { list.setNext(entry, draft); editing = nil }
                         .onExitCommand { editing = nil }
                         .focused($fieldFocused)
-                        .onAppear { fieldFocused = true }
+                        .onAppear {
+                            // A beat later: set as the row appears (it just moved into the follow-up group), the focus did not take (12-21).
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { fieldFocused = true }
+                        }
                 } else if followUp, let next = entry.next {
                     Text(verbatim: next + " · " + subtitle).font(.system(size: 11)).foregroundStyle(warn || missing ? Color.red : Color.secondary).lineLimit(1)
                 } else {

@@ -27,10 +27,16 @@ struct TileLayout: Layout {
     /// A gap is being dragged: the terminal follows the pointer exactly, with no snapping and no minimum for the document.
     /// Snapping and the minimum are settled when the drag ends (TileGap.commit).
     var live = false
+    /// Only the terminal is in view (it covers the document, no sidebar): one card, so it fills the window with no margin
+    /// and no gap (12-21: the margin read as a thick frame with nothing beside it to set apart).
+    var single = false
 
-    /// 6 pt (was 8, 12-09: read too wide): still enough to tell the cards apart and to grab a gap to resize.
-    static let inset: CGFloat = 6
+    /// Margin round the cards when there are several: 4 pt (8 until 12-09, 6 until 12-21). The gap between cards stays 6,
+    /// wide enough to grab and resize.
+    static let inset: CGFloat = 4
     static let gap: CGFloat = 6
+    /// Above the document's bar when it is alone in the window (not a margin: it lines the bar up with the traffic lights).
+    static let barTop: CGFloat = 6
     /// The document keeps at least this much room.
     static let minMain: CGFloat = 160
     /// A terminal leaving the document less than this takes the whole area.
@@ -52,6 +58,11 @@ struct TileLayout: Layout {
             subviews[index].place(at: rect.origin, proposal: ProposedViewSize(width: max(rect.width, 0), height: max(rect.height, 0)))
         }
         let hidden = CGRect(origin: bounds.origin, size: .zero)
+        if tiled, single {
+            for index in [0, 1, 3, 4] { place(index, hidden) }
+            place(2, bounds)
+            return
+        }
         guard tiled else {
             place(0, bounds)
             for index in 1...4 { place(index, hidden) }
@@ -153,14 +164,16 @@ struct TileArea<Main: View, Sidebar: View>: View {
         // On the left its bar also holds the traffic lights.
         let sidebarWidth = max(liveSidebar ?? settings.sidebarWidth, settings.sidebarSide == .left ? TileLayout.minSidebar : 0)
         let corner = corner(open: open, sidebarWidth: sidebarWidth)
+        // The terminal alone in view fills the window, square-cornered (the window's own corners round it).
+        let single = open && !sidebarShown && covers(sidebarWidth: sidebarWidth)
         TileLayout(tiled: tiled, terminalOpen: open, position: position,
                    terminalSize: liveTerminal ?? (position == .bottom ? settings.terminalHeight : settings.terminalWidth),
                    sidebarShown: sidebarShown, sidebarSide: settings.sidebarSide, sidebarWidth: sidebarWidth,
-                   live: liveTerminal != nil) {
+                   live: liveTerminal != nil, single: single) {
             main
                 .environment(\.underLights, corner == .main)
                 .environment(\.showSidebar, corner == .main && !sidebarShown ? showSidebar : nil)
-                .padding(.top, tiled ? 0 : TileLayout.inset)
+                .padding(.top, tiled ? 0 : TileLayout.barTop)
                 .background(Color(nsColor: settings.chromeColor))
                 .clipShape(RoundedRectangle(cornerRadius: tiled ? 10 : 0, style: .continuous))
                 .overlay { if tiled { TileOutline(focused: outlined && !terminalFocused) } }
@@ -173,8 +186,11 @@ struct TileArea<Main: View, Sidebar: View>: View {
                 TerminalTile(window: window, inWindow: window is TerminalWindow)
                     .environment(\.underLights, corner == .terminal)
                     .environment(\.showSidebar, corner == .terminal && !sidebarShown ? showSidebar : nil)
-                    .clipShape(card)
-                    .overlay { TileOutline(focused: outlined && terminalFocused) }
+                    // Alone, its bar sits as the document's does, level with the traffic lights.
+                    .padding(.top, single ? TileLayout.barTop : 0)
+                    .background { if single { Color(nsColor: settings.chromeColor) } }
+                    .clipShape(RoundedRectangle(cornerRadius: single ? 0 : 10, style: .continuous))
+                    .overlay { if !single { TileOutline(focused: outlined && terminalFocused) } }
             } else {
                 Color.clear
             }
@@ -234,6 +250,13 @@ struct TileArea<Main: View, Sidebar: View>: View {
     @State private var liveSidebar: Double?
 
     /// Room the terminal can take: the tiled area less the margins, the gap, and the pinned sidebar beside it.
+    /// The terminal takes the whole area (maximized, or dragged to the far edge), as `corner` decides it.
+    private func covers(sidebarWidth: Double) -> Bool {
+        let position = settings.terminalPosition
+        let size = position == .bottom ? settings.terminalHeight : settings.terminalWidth
+        return liveTerminal == nil && size >= terminalRoom(position, sidebarWidth: sidebarWidth) - TileLayout.snap
+    }
+
     private func terminalRoom(_ position: TerminalPosition, sidebarWidth: Double) -> Double {
         let gap = TileLayout.gap, inset = TileLayout.inset
         if position == .bottom { return area.height - inset * 2 - gap }

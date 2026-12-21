@@ -173,7 +173,7 @@ def head(lang, page, faq):
         f'<link rel="canonical" href="{page["url"]}">',
         *alternates,
         f'<link rel="alternate" type="text/plain" title="llms.txt" href="{SITE}llms.txt">',
-        '<meta name="theme-color" content="#ffffff">',
+        '<meta name="theme-color" content="#f4f6f8">',
         '<meta property="og:type" content="website">',
         '<meta property="og:site_name" content="Nib">',
         f'<meta property="og:url" content="{page["url"]}">',

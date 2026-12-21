@@ -306,3 +306,13 @@
 "Revert to Saved" = "最後に保存した状態に戻す";
 "All Tabs" = "すべてのタブ";
 "All Terminal Tabs" = "すべてのターミナルタブ";
+
+/* Sessions marked to follow up (12-21) */
+"Follow Up" = "あとで続ける";
+"%lld expiring soon" = "%lld 件がまもなく期限切れ";
+"Claude Code deletes a session’s record after it has been idle for the kept period; resume it before then." = "Claude Code は保持期間アイドル状態のセッション記録を削除します。それまでに再開してください。";
+"Next step (optional)" = "次のステップ（任意）";
+"Remove from Follow Up" = "「あとで続ける」から外す";
+"Mark to Follow Up" = "あとで続けるにマーク";
+"Edit next step…" = "次のステップを編集…";
+"Nothing else to come back to. Mark a session with the flag to follow it up." = "ほかに戻る予定のセッションはありません。旗を押すとあとで続けるにマークできます。";

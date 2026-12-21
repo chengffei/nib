@@ -122,7 +122,9 @@ enum Agents {
     }
 
     static var supportFolder: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Nib", isDirectory: true)
+        // NIB_SUPPORT=<folder>: a test instance keeps its sessions list and reports apart from the Nib in use (12-21).
+        if let path = ProcessInfo.processInfo.environment["NIB_SUPPORT"] { return URL(fileURLWithPath: path, isDirectory: true) }
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Nib", isDirectory: true)
     }
 
     /// A report file's terminal and agent: "<uuid>.json" is Claude Code's (the name it always had), "<uuid>.<kind>.json"

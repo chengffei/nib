@@ -306,3 +306,13 @@
 "Revert to Saved" = "마지막으로 저장된 상태로 복귀";
 "All Tabs" = "모든 탭";
 "All Terminal Tabs" = "모든 터미널 탭";
+
+/* Sessions marked to follow up (12-21) */
+"Follow Up" = "이어서 할 일";
+"%lld expiring soon" = "%lld개 곧 만료";
+"Claude Code deletes a session’s record after it has been idle for the kept period; resume it before then." = "Claude Code는 보관 기간 동안 사용하지 않은 세션 기록을 삭제합니다. 그 전에 이어서 진행하세요.";
+"Next step (optional)" = "다음 단계(선택)";
+"Remove from Follow Up" = "이어서 할 일에서 제거";
+"Mark to Follow Up" = "이어서 할 일로 표시";
+"Edit next step…" = "다음 단계 편집…";
+"Nothing else to come back to. Mark a session with the flag to follow it up." = "다시 돌아올 다른 세션이 없습니다. 깃발을 눌러 이어서 할 일로 표시하세요.";

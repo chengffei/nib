@@ -186,9 +186,23 @@ do {
     registry.pin("e", true)
     let now = t0 + 60
     let shown = registry.shown(live: ["b"], missing: [], now: now).map(\.id)
-    check(shown == ["e", "b", "c", "a"], "pinned, then running, then noted or many-turn recent sessions, latest first: \(shown)")
-    check(registry.shown(live: [], missing: ["a"], now: now).map(\.id) == ["e", "c"], "few-turn and gone sessions left out")
-    check(registry.shown(live: [], missing: [], now: now, limit: 2).map(\.id) == ["e", "c"], "limit")
+    check(shown == ["b", "c", "a"], "running, then noted or many-turn recent sessions, latest first; marked ones apart: \(shown)")
+    check(registry.shown(live: [], missing: ["a"], now: now).map(\.id) == ["c"], "few-turn and gone sessions left out")
+    check(registry.shown(live: [], missing: [], now: now, limit: 1).map(\.id) == ["c"], "limit")
+    do {
+        var marks = registry
+        marks.pin("a", true, now: t0 + 100)
+        marks.pin("c", true, now: t0 + 90)
+        check(marks.followUps().map(\.id) == ["c", "a", "e"], "follow-ups oldest mark first: \(marks.followUps().map(\.id))")
+        // Pinned before 12-21: no mark date, placed by when the session started.
+        if let index = marks.entries.firstIndex(where: { $0.id == "e" }) { marks.entries[index].markedAt = nil }
+        check(marks.followUps().map(\.id) == ["e", "c", "a"], "an old pin goes by its start")
+        marks.setNext("a", "  reply to Li  ")
+        check(marks.entry("a")?.next == "reply to Li", "next step trimmed")
+        marks.pin("a", false)
+        check(marks.entry("a")?.next == nil && marks.entry("a")?.markedAt == nil && !marks.followUps().contains { $0.id == "a" }, "unmarking drops the next step")
+        check(marks.shown(live: [], missing: [], now: now, limit: 8).map(\.id) == ["a"], "unmarked comes back to the list")
+    }
     check(registry.entry("c")?.note == "keep" && registry.entry("c")?.label == "keep", "note trimmed and shown as the label")
     registry.note("c", "  ")
     check(registry.entry("c")?.note == nil && registry.entry("c")?.label == "one", "empty note cleared, folder as the label")
@@ -214,8 +228,9 @@ do {
     }
     registry.remove("b")
     check(registry.entry("b") == nil && registry.lastQuit == ["zz"], "removed from the list and the last quit")
-    registry.prune(keepDays: 30, now: t0 + 15 * day) { $0.id != "e" }
-    check(registry.entries.map(\.id).sorted() == ["a2", "c", "d"], "pruned: gone transcript older than the period; recent ones kept")
+    registry.started("f", agent: .claude, directory: "/p/f", transcript: nil, now: t0 - 20 * day)
+    registry.prune(keepDays: 30, now: t0 + 15 * day) { !["e", "f"].contains($0.id) }
+    check(registry.entries.map(\.id).sorted() == ["a2", "c", "d", "e"], "pruned: gone transcript older than the period; recent and marked ones kept")
     check(SessionRegistry.daysLeft(registry.entry("d")!, keepDays: 30, now: t0 + 15 * day) == 5, "days left before the transcript goes")
     check(SessionRegistry.daysLeft(registry.entry("d")!, keepDays: nil) == nil, "agents that keep transcripts have no expiry")
     let encoded = try! JSONEncoder().encode(registry)

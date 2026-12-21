@@ -306,3 +306,13 @@
 "Revert to Saved" = "复原到上次存储的版本";
 "All Tabs" = "所有标签页";
 "All Terminal Tabs" = "所有终端标签页";
+
+/* Sessions marked to follow up (12-21) */
+"Follow Up" = "待继续";
+"%lld expiring soon" = "%lld 个即将过期";
+"Claude Code deletes a session’s record after it has been idle for the kept period; resume it before then." = "Claude Code 会在会话闲置满保留天数后删除记录，请在那之前继续。";
+"Next step (optional)" = "下一步（可不填）";
+"Remove from Follow Up" = "取消待继续";
+"Mark to Follow Up" = "标为待继续";
+"Edit next step…" = "编辑下一步…";
+"Nothing else to come back to. Mark a session with the flag to follow it up." = "没有其他要回来处理的会话。点旗标可把会话标为待继续。";

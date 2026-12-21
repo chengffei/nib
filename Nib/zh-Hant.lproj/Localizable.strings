@@ -306,3 +306,13 @@
 "Revert to Saved" = "回復到上次儲存的版本";
 "All Tabs" = "所有標籤頁";
 "All Terminal Tabs" = "所有終端機標籤頁";
+
+/* Sessions marked to follow up (12-21) */
+"Follow Up" = "待繼續";
+"%lld expiring soon" = "%lld 個即將過期";
+"Claude Code deletes a session’s record after it has been idle for the kept period; resume it before then." = "Claude Code 會在工作階段閒置滿保留天數後刪除紀錄，請在那之前繼續。";
+"Next step (optional)" = "下一步（可不填）";
+"Remove from Follow Up" = "取消待繼續";
+"Mark to Follow Up" = "標為待繼續";
+"Edit next step…" = "編輯下一步…";
+"Nothing else to come back to. Mark a session with the flag to follow it up." = "沒有其他要回來處理的工作階段。點旗標可把工作階段標為待繼續。";

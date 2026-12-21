@@ -116,6 +116,14 @@ final class SessionList: ObservableObject {
 
     var shown: [SessionEntry] { registry.shown(live: live, missing: missing) }
 
+    /// Marked to follow up, oldest mark first (SessionRegistry.followUps).
+    var followUps: [SessionEntry] { registry.followUps() }
+
+    /// Marked sessions whose transcript the agent deletes within warnDays (or already did): called out on the group's title.
+    var followUpsExpiring: Int {
+        followUps.filter { missing.contains($0.id) || (daysLeft($0) ?? .max) <= SessionRegistry.warnDays }.count
+    }
+
     var pendingFromLastQuit: [SessionEntry] { registry.pendingFromLastQuit(live: live, missing: missing) }
 
     func daysLeft(_ entry: SessionEntry) -> Int? {
@@ -152,6 +160,11 @@ final class SessionList: ObservableObject {
 
     func pin(_ entry: SessionEntry, _ pinned: Bool) {
         registry.pin(entry.id, pinned)
+        scheduleSave()
+    }
+
+    func setNext(_ entry: SessionEntry, _ next: String?) {
+        registry.setNext(entry.id, next)
         scheduleSave()
     }
 
@@ -229,6 +242,7 @@ struct SessionsSection: View {
         let count = list.registry.usable(live: list.live, missing: list.missing).count
         VStack(alignment: .leading, spacing: 0) {
             if !pending.isEmpty { banner(pending) }
+            if !list.followUps.isEmpty, !all { followUpGroup }
             HStack {
                 Text("Resume").font(.system(size: 11)).foregroundStyle(.tertiary)
                 Spacer()
@@ -249,7 +263,7 @@ struct SessionsSection: View {
                 }
             } else if shown.isEmpty {
                 Text(count == 0 ? "No sessions yet. Agent sessions run in Nib’s terminals are listed here."
-                                : "Nothing to come back to. Pin or note a session under Show all to keep it here.")
+                                : "Nothing else to come back to. Mark a session with the flag to follow it up.")
                     .font(.system(size: 12)).foregroundStyle(.secondary)
                     .padding(.horizontal, 16).padding(.vertical, 8)
             } else {
@@ -262,9 +276,37 @@ struct SessionsSection: View {
         .onAppear { list.refreshMissing() }
     }
 
-    private func row(_ entry: SessionEntry) -> some View {
+    /// Marked to follow up (12-21): above the rest and not counted in their limit, the oldest mark first. Past five rows
+    /// the group scrolls on its own, so the popover keeps its height.
+    @ViewBuilder private var followUpGroup: some View {
+        let entries = list.followUps
+        let expiring = list.followUpsExpiring
+        HStack(spacing: 6) {
+            Text("Follow Up").font(.system(size: 11)).foregroundStyle(.tertiary)
+            Text(verbatim: "\(entries.count)").font(.system(size: 11).monospacedDigit()).foregroundStyle(.tertiary)
+            Spacer()
+            if expiring > 0 {
+                Text(String(format: String(localized: "%lld expiring soon"), expiring))
+                    .font(.system(size: 11)).foregroundStyle(.red)
+                    .help("Claude Code deletes a session’s record after it has been idle for the kept period; resume it before then.")
+            }
+        }
+        .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 2)
+        if entries.count > Self.followUpRows {
+            ScrollView { VStack(alignment: .leading, spacing: 0) { ForEach(entries) { row($0, followUp: true) } } }
+                .frame(height: CGFloat(Self.followUpRows) * Self.rowHeight)
+        } else {
+            ForEach(entries) { row($0, followUp: true) }
+        }
+        Divider().padding(.horizontal, 16).padding(.top, 6)
+    }
+
+    static let followUpRows = 5
+    static let rowHeight: CGFloat = 46
+
+    private func row(_ entry: SessionEntry, followUp: Bool = false) -> some View {
         SessionRow(entry: entry, running: store.session(running: entry.id) != nil, missing: list.missing.contains(entry.id),
-                   daysLeft: list.daysLeft(entry), editing: $editing, window: window, close: close)
+                   daysLeft: list.daysLeft(entry), followUp: followUp, editing: $editing, window: window, close: close)
             .id(entry.id)
     }
 
@@ -307,35 +349,58 @@ private struct SessionRow: View {
     let running: Bool
     let missing: Bool
     let daysLeft: Int?
+    /// Shown in the follow-up group: the next step under the name.
+    var followUp = false
+    /// "note:<id>" or "next:<id>" while one of them is edited in place.
     @Binding var editing: String?
     let window: NSWindow?
     let close: () -> Void
     @State private var hovering = false
     @State private var draft = ""
+    /// The note or next-step field takes the keyboard as it appears, so marking and typing are one motion.
+    @FocusState private var fieldFocused: Bool
     @ObservedObject private var list = SessionList.shared
 
-    private var isEditing: Bool { editing == entry.id }
+    private var isEditing: Bool { editing == "note:" + entry.id || editing == "next:" + entry.id }
+    private var editingNext: Bool { editing == "next:" + entry.id }
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
             Circle().fill(running ? Color.green : Color.primary.opacity(missing ? 0.12 : 0.22)).frame(width: 8, height: 8)
             VStack(alignment: .leading, spacing: 2) {
-                if isEditing {
+                if isEditing, !editingNext {
                     TextField("", text: $draft)
                         .textFieldStyle(.plain).font(.system(size: 13))
                         .onSubmit { list.setNote(entry, draft); editing = nil }
                         .onExitCommand { editing = nil }
+                        .focused($fieldFocused)
+                        .onAppear { fieldFocused = true }
                 } else {
                     HStack(spacing: 4) {
                         Text(verbatim: entry.label).font(.system(size: 13)).lineLimit(1)
-                        if entry.pinned { Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(.secondary) }
+                        if entry.pinned, !followUp { Image(systemName: "flag.fill").font(.system(size: 9)).foregroundStyle(.orange) }
                     }
                 }
-                Text(verbatim: subtitle).font(.system(size: 11)).foregroundStyle(warn ? Color.red : Color.secondary).lineLimit(1)
+                if editingNext {
+                    // Written as it is marked; Return with nothing typed just keeps the mark.
+                    TextField("Next step (optional)", text: $draft)
+                        .textFieldStyle(.plain).font(.system(size: 11))
+                        .onSubmit { list.setNext(entry, draft); editing = nil }
+                        .onExitCommand { editing = nil }
+                        .focused($fieldFocused)
+                        .onAppear { fieldFocused = true }
+                } else if followUp, let next = entry.next {
+                    Text(verbatim: next + " · " + subtitle).font(.system(size: 11)).foregroundStyle(warn || missing ? Color.red : Color.secondary).lineLimit(1)
+                } else {
+                    Text(verbatim: subtitle).font(.system(size: 11)).foregroundStyle(warn || (followUp && missing) ? Color.red : Color.secondary).lineLimit(1)
+                }
             }
             Spacer(minLength: 0)
-            if hovering, !isEditing, !missing {
-                iconButton(running ? "arrow.right" : "play.fill", running ? "Go to tab" : "Resume", tinted: true) { act() }
+            if hovering, !isEditing {
+                if !missing {
+                    iconButton(running ? "arrow.right" : "play.fill", running ? "Go to tab" : "Resume", tinted: true) { act() }
+                }
+                flagButton
                 iconButton("xmark", "Remove from list") { list.remove(entry) }
             }
         }
@@ -349,8 +414,9 @@ private struct SessionRow: View {
         .onHover { hovering = $0 }
         .help(entry.title ?? entry.directory)
         .contextMenu {
-            Button("Edit note…") { draft = entry.note ?? ""; editing = entry.id }
-            Button(entry.pinned ? "Unpin" : "Pin") { list.pin(entry, !entry.pinned) }
+            Button(entry.pinned ? "Remove from Follow Up" : "Mark to Follow Up") { toggleMark() }
+            if entry.pinned { Button("Edit next step…") { draft = entry.next ?? ""; editing = "next:" + entry.id } }
+            Button("Edit note…") { draft = entry.note ?? ""; editing = "note:" + entry.id }
             Button("Copy resume command") { list.copyCommand(entry) }
             if entry.agent == .claude, !missing {
                 Button("Export as Markdown…") { close(); list.exportMarkdown(entry, window: window) }
@@ -360,6 +426,29 @@ private struct SessionRow: View {
             }
             Divider()
             Button("Remove from list") { list.remove(entry) }
+        }
+    }
+
+    /// Marked: orange flag. A click marks and opens the next-step field; on a marked row it unmarks.
+    private var flagButton: some View {
+        Button(action: toggleMark) {
+            Image(systemName: entry.pinned ? "flag.fill" : "flag").font(.system(size: 10, weight: .semibold))
+                .frame(width: 22, height: 22)
+                .foregroundStyle(entry.pinned ? Color.orange : Color.secondary)
+        }
+        .buttonStyle(.plain)
+        .help(entry.pinned ? "Remove from Follow Up" : "Mark to Follow Up")
+        .accessibilityLabel(Text(entry.pinned ? "Remove from Follow Up" : "Mark to Follow Up"))
+    }
+
+    private func toggleMark() {
+        if entry.pinned {
+            list.pin(entry, false)
+            if editingNext { editing = nil }
+        } else {
+            list.pin(entry, true)
+            draft = ""
+            editing = "next:" + entry.id
         }
     }
 

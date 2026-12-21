@@ -306,3 +306,13 @@
 "Revert to Saved" = "Revenir à la version enregistrée";
 "All Tabs" = "Tous les onglets";
 "All Terminal Tabs" = "Tous les onglets du terminal";
+
+/* Sessions marked to follow up (12-21) */
+"Follow Up" = "À reprendre";
+"%lld expiring soon" = "%lld expirent bientôt";
+"Claude Code deletes a session’s record after it has been idle for the kept period; resume it before then." = "Claude Code supprime l’historique d’une session restée inactive pendant la durée de conservation : reprenez-la avant.";
+"Next step (optional)" = "Étape suivante (facultatif)";
+"Remove from Follow Up" = "Retirer de « À reprendre »";
+"Mark to Follow Up" = "Marquer à reprendre";
+"Edit next step…" = "Modifier l’étape suivante…";
+"Nothing else to come back to. Mark a session with the flag to follow it up." = "Rien d’autre à reprendre. Marquez une session avec le drapeau pour y revenir.";

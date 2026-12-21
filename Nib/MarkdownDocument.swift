@@ -61,13 +61,27 @@ final class MarkdownDocument: NSDocument, ObservableObject {
         }
     }
 
+    /// Asked before closing or quitting: its tab comes forward first, so the question is asked over the document it is about
+    /// (a tab in the background has no window for the sheet).
+    override func canClose(withDelegate delegate: Any, shouldClose shouldCloseSelector: Selector?, contextInfo: UnsafeMutableRawPointer?) {
+        MainActor.assumeIsolated { if isDocumentEdited { WindowTabs.shared.select(self) } }
+        super.canClose(withDelegate: delegate, shouldClose: shouldCloseSelector, contextInfo: contextInfo)
+    }
+
     override func close() {
         MainActor.assumeIsolated { WindowTabs.shared.remove(self) }
         super.close()
     }
 
+    /// Renamed, moved or saved for the first time: the tab's name and the saved pins follow at once (12-21: the tab kept
+    /// the old name until the next event reached the window).
     override var fileURL: URL? {
-        didSet { MainActor.assumeIsolated { objectWillChange.send() } }
+        didSet {
+            MainActor.assumeIsolated {
+                objectWillChange.send()
+                DispatchQueue.main.async { WindowTabs.shared.documentChanged() }
+            }
+        }
     }
 
     /// Typed in the editor. Edits that bring the text back to what is on disk (typed and then deleted again) count as no change,

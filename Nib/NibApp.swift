@@ -141,7 +141,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { Self.openUntitledIfEmpty() }
             // NIB_LAYERDUMP=seconds: list the layers that hold pixels of their own (contents), biggest first, to find
             // what draws on the CPU (12-21, memory work).
-            if NibApp.debug, let after = ProcessInfo.processInfo.environment["NIB_LAYERDUMP"].flatMap(Double.init) {
+            // NIB_EDITALL=seconds: every open document gets " edited" appended, as typing would (12-21, checking the
+            // unsaved-changes flows). NIB_QUITAFTER=seconds: File › Quit. NIB_RENAMETO=name:seconds: rename the shown document.
+            let env = ProcessInfo.processInfo.environment
+            if NibApp.debug, let after = env["NIB_EDITALL"].flatMap(Double.init) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + after) {
+                    for case let document as MarkdownDocument in NSDocumentController.shared.documents { document.userEdited(document.text + " edited") }
+                    NibApp.log("edited \(NSDocumentController.shared.documents.filter(\.isDocumentEdited).count) documents")
+                }
+            }
+            if NibApp.debug, let after = env["NIB_QUITAFTER"].flatMap(Double.init) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + after) { NibApp.log("quit requested"); NSApp.terminate(nil) }
+            }
+            if NibApp.debug, let spec = env["NIB_RENAMETO"], let colon = spec.lastIndex(of: ":"), let after = Double(spec[spec.index(after: colon)...]) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + after) {
+                    guard let document = ActiveEditor.shared.document ?? WindowTabs.shared.groups.first?.selected else { return }
+                    DocumentRename.rename(document, to: String(spec[..<colon]), window: NSApp.keyWindow ?? WindowTabs.shared.groups.first?.window)
+                }
+            }
+            // NIB_SECONDWINDOW=path:seconds: Terminal › New Terminal Window, then open the file from it (a second tab group).
+            if NibApp.debug, let spec = env["NIB_SECONDWINDOW"], let colon = spec.lastIndex(of: ":"), let after = Double(spec[spec.index(after: colon)...]) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + after) {
+                    TerminalStore.shared.newWindow()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                        NSDocumentController.shared.openDocument(withContentsOf: URL(fileURLWithPath: String(spec[..<colon])), display: true) { _, _, _ in
+                            MainActor.assumeIsolated {
+                                NibApp.log("groups \(WindowTabs.shared.groups.map { $0.documents.map { $0.displayName } })")
+                            }
+                        }
+                    }
+                }
+            }
+            if NibApp.debug, let after = env["NIB_LAYERDUMP"].flatMap(Double.init) {
                 DispatchQueue.main.asyncAfter(deadline: .now() + after) { Self.dumpLayers() }
             }
             if NibApp.debug, let after = ProcessInfo.processInfo.environment["NIB_CLOSEAFTER"].flatMap(Double.init) {

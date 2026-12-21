@@ -357,6 +357,9 @@ final class WindowTabs {
         if groups.isEmpty { AppDelegate.hideFromDockIfIdle() }
     }
 
+    /// A document's name or file changed (MarkdownDocument.fileURL).
+    func documentChanged() { post() }
+
     private func post() {
         savePins()
         NotificationCenter.default.post(name: Self.changed, object: nil)

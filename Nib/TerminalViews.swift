@@ -34,7 +34,11 @@ struct TileLayout: Layout {
     /// Margin round the cards when there are several: 4 pt (8 until 12-09, 6 until 12-21). The gap between cards stays 6,
     /// wide enough to grab and resize.
     static let inset: CGFloat = 4
-    static let gap: CGFloat = 6
+    /// Between cards: 4 pt (6 until 12-21, read too wide). The grab area reaches 4 pt past it on each side (TileGap).
+    static let gap: CGFloat = 4
+    /// Cards' corners, concentric with the window's (about 16 pt on macOS 26) less the 4 pt margin (12-21: 10 read as a
+    /// different curve from the window's).
+    static let cardRadius: CGFloat = 12
     /// Above the document's bar when it is alone in the window (not a margin: it lines the bar up with the traffic lights).
     static let barTop: CGFloat = 6
     /// The document keeps at least this much room.
@@ -59,8 +63,14 @@ struct TileLayout: Layout {
         }
         let hidden = CGRect(origin: bounds.origin, size: .zero)
         if tiled, single {
-            for index in [0, 1, 3, 4] { place(index, hidden) }
+            for index in [0, 3, 4] { place(index, hidden) }
             place(2, bounds)
+            // Still a handle to drag the terminal back: at the bottom it is the overlay on the terminal's top; at the sides here.
+            switch position {
+            case .bottom: place(1, hidden)
+            case .left: place(1, CGRect(x: bounds.maxX - Self.gap - 4, y: bounds.minY, width: Self.gap, height: bounds.height))
+            case .right: place(1, CGRect(x: bounds.minX + 4, y: bounds.minY, width: Self.gap, height: bounds.height))
+            }
             return
         }
         guard tiled else {
@@ -110,8 +120,10 @@ struct TileLayout: Layout {
                 place(1, CGRect(x: area.minX, y: area.maxY - height - gap, width: area.width, height: gap))
                 place(2, CGRect(x: area.minX, y: area.maxY - height, width: area.width, height: height))
             } else {
+                // No gap of its own: the handle to drag it back lies on the terminal's top edge (TileArea's overlay). In the
+                // window's top margin the window's own resize edge took the pointer (12-21).
                 place(0, CGRect(origin: area.origin, size: .zero))
-                place(1, CGRect(x: area.minX, y: area.minY - Self.barTop, width: area.width, height: Self.barTop))
+                place(1, hidden)
                 place(2, area)
             }
         case .left:
@@ -162,7 +174,7 @@ struct TileArea<Main: View, Sidebar: View>: View {
         // With the terminal maximized it is the only place to type: nothing to tell apart (12-16).
         let outlined = open && key && !TerminalSize.isMaximized(settings)
         let position = settings.terminalPosition
-        let card = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        let card = RoundedRectangle(cornerRadius: TileLayout.cardRadius, style: .continuous)
         // On the left its bar also holds the traffic lights.
         let sidebarWidth = max(liveSidebar ?? settings.sidebarWidth, settings.sidebarSide == .left ? TileLayout.minSidebar : 0)
         let corner = corner(open: open, sidebarWidth: sidebarWidth)
@@ -177,7 +189,7 @@ struct TileArea<Main: View, Sidebar: View>: View {
                 .environment(\.showSidebar, corner == .main && !sidebarShown ? showSidebar : nil)
                 .padding(.top, tiled ? 0 : TileLayout.barTop)
                 .background(Color(nsColor: settings.chromeColor))
-                .clipShape(RoundedRectangle(cornerRadius: tiled ? 10 : 0, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: tiled ? TileLayout.cardRadius : 0, style: .continuous))
                 .overlay { if tiled { TileOutline(focused: outlined && !terminalFocused) } }
             // Hidden tiles are empty placeholders: a Layout cannot shrink a view below its ideal size,
             // so a hidden tab bar placed at zero size still drew in the window's corner (12-09).
@@ -191,8 +203,18 @@ struct TileArea<Main: View, Sidebar: View>: View {
                     // Alone, its bar sits as the document's does, level with the traffic lights.
                     .padding(.top, single ? TileLayout.barTop : 0)
                     .background { if single { Color(nsColor: settings.chromeColor) } }
-                    .clipShape(RoundedRectangle(cornerRadius: single ? 0 : 10, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: single ? 0 : TileLayout.cardRadius, style: .continuous))
                     .overlay { if !single { TileOutline(focused: outlined && terminalFocused) } }
+                    // Maximized at the bottom: its top edge is the handle to drag it back down, over the tab bar's window drag.
+                    .overlay(alignment: .top) {
+                        // By the setting, not the live size: dragging it out of maximized must not take the strip away mid-drag.
+                        if position == .bottom, covers(sidebarWidth: sidebarWidth, live: false) {
+                            TileGap(kind: .terminal(.bottom), available: terminalRoom(.bottom, sidebarWidth: sidebarWidth), live: $liveTerminal,
+                                    inTitleBar: true)
+                                .frame(height: TileLayout.gap)
+                                .padding(.top, single ? 2 : 0)
+                        }
+                    }
             } else {
                 Color.clear
             }
@@ -253,10 +275,10 @@ struct TileArea<Main: View, Sidebar: View>: View {
 
     /// Room the terminal can take: the tiled area less the margins, the gap, and the pinned sidebar beside it.
     /// The terminal takes the whole area (maximized, or dragged to the far edge), as `corner` decides it.
-    private func covers(sidebarWidth: Double) -> Bool {
+    private func covers(sidebarWidth: Double, live: Bool = true) -> Bool {
         let position = settings.terminalPosition
         let size = position == .bottom ? settings.terminalHeight : settings.terminalWidth
-        return liveTerminal == nil && size >= terminalRoom(position, sidebarWidth: sidebarWidth) - TileLayout.snap
+        return (!live || liveTerminal == nil) && size >= terminalRoom(position, sidebarWidth: sidebarWidth) - TileLayout.snap
     }
 
     private func terminalRoom(_ position: TerminalPosition, sidebarWidth: Double) -> Double {
@@ -299,7 +321,7 @@ private struct TileOutline: NSViewRepresentable {
             super.init(frame: .zero)
             wantsLayer = true
             layer?.addSublayer(gradient)
-            edge.cornerRadius = 10
+            edge.cornerRadius = TileLayout.cardRadius
             edge.cornerCurve = .continuous
             edge.borderWidth = 1
             edge.borderColor = NSColor.black.cgColor
@@ -331,6 +353,68 @@ private struct TileOutline: NSViewRepresentable {
     }
 }
 
+/// A strip that keeps the mouse for itself: drags report their translation (SwiftUI's axes) and the window does not move.
+private struct DragStrip: NSViewRepresentable {
+    let cursor: NSCursor
+    let changed: (CGSize) -> Void
+    let ended: () -> Void
+
+    func makeNSView(context: Context) -> StripView { StripView() }
+    func updateNSView(_ view: StripView, context: Context) {
+        view.cursor = cursor
+        view.changed = changed
+        view.ended = ended
+    }
+
+    /// In the title-bar band the window server moves the window on a drag before the view sees it, whatever
+    /// mouseDownCanMoveWindow says; so the window is made unmovable while the pointer is on the strip (12-21).
+    final class StripView: NSView {
+        var cursor = NSCursor.resizeUpDown
+        var changed: (CGSize) -> Void = { _ in }
+        var ended: () -> Void = {}
+        private var origin: NSPoint?
+        private var inside = false
+
+        override var mouseDownCanMoveWindow: Bool { false }
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        override func resetCursorRects() { addCursorRect(bounds, cursor: cursor) }
+
+        override func updateTrackingAreas() {
+            super.updateTrackingAreas()
+            trackingAreas.forEach(removeTrackingArea)
+            addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+        }
+
+        override func mouseEntered(with event: NSEvent) {
+            inside = true
+            window?.isMovable = false
+        }
+
+        override func mouseExited(with event: NSEvent) {
+            inside = false
+            if origin == nil { window?.isMovable = true }
+        }
+
+        override func viewWillMove(toWindow newWindow: NSWindow?) {
+            if newWindow == nil { window?.isMovable = true }
+            super.viewWillMove(toWindow: newWindow)
+        }
+
+        override func mouseDown(with event: NSEvent) { origin = NSEvent.mouseLocation }
+        override func mouseDragged(with event: NSEvent) {
+            guard let origin else { return }
+            let now = NSEvent.mouseLocation
+            cursor.set()
+            changed(CGSize(width: now.x - origin.x, height: origin.y - now.y))
+        }
+        override func mouseUp(with event: NSEvent) {
+            origin = nil
+            if !inside { window?.isMovable = true }
+            ended()
+        }
+    }
+}
+
 /// A gap between cards; drag it to resize the terminal or the sidebar.
 private struct TileGap: View {
     enum Kind {
@@ -342,6 +426,9 @@ private struct TileGap: View {
     let available: Double
     /// The size while dragging, shown by the layout; written to the settings once, when the drag ends.
     @Binding var live: Double?
+    /// In the title-bar band (a maximized terminal's top edge): an AppKit view that keeps the mouse, since there the window
+    /// took a SwiftUI drag as a move of the window itself (12-21).
+    var inTitleBar = false
     @ObservedObject private var settings = AppSettings.shared
     @State private var start: Double?
 
@@ -352,6 +439,14 @@ private struct TileGap: View {
     var body: some View {
         let vertical: Bool = { if case .terminal(.bottom) = kind { return false }; return true }()
         let cursor = vertical ? NSCursor.resizeLeftRight : NSCursor.resizeUpDown
+        if inTitleBar {
+            DragStrip(cursor: cursor, changed: changed, ended: commit)
+        } else {
+            gesturedBody(cursor)
+        }
+    }
+
+    private func gesturedBody(_ cursor: NSCursor) -> some View {
         Color.clear
             // 4 pt more on each side to grab; the gap is drawn on top of the tiles beside it (zIndex) so this reaches them.
             .contentShape(Rectangle().inset(by: -4))
@@ -364,24 +459,29 @@ private struct TileGap: View {
             .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
                 .onChanged { value in
                     cursor.set()
-                    switch kind {
-                    case .terminal(.bottom):
-                        let base = start ?? min(settings.terminalHeight, available)
-                        start = base
-                        live = min(available, max(100, base - value.translation.height))
-                    case .terminal(let position):
-                        let base = start ?? min(settings.terminalWidth, available)
-                        start = base
-                        let delta = position == .left ? value.translation.width : -value.translation.width
-                        live = min(available, max(240, base + delta))
-                    case .sidebar(let side):
-                        let base = start ?? max(settings.sidebarWidth, side == .left ? TileLayout.minSidebar : 180)
-                        start = base
-                        let delta = side == .left ? value.translation.width : -value.translation.width
-                        live = min(420, max(side == .left ? TileLayout.minSidebar : 180, base + delta))
-                    }
+                    changed(value.translation)
                 }
                 .onEnded { _ in commit() })
+    }
+
+    /// The pointer moved this far from where the drag began (SwiftUI's axes: y grows downwards).
+    private func changed(_ translation: CGSize) {
+        switch kind {
+        case .terminal(.bottom):
+            let base = start ?? min(settings.terminalHeight, available)
+            start = base
+            live = min(available, max(100, base - translation.height))
+        case .terminal(let position):
+            let base = start ?? min(settings.terminalWidth, available)
+            start = base
+            let delta = position == .left ? translation.width : -translation.width
+            live = min(available, max(240, base + delta))
+        case .sidebar(let side):
+            let base = start ?? max(settings.sidebarWidth, side == .left ? TileLayout.minSidebar : 180)
+            start = base
+            let delta = side == .left ? translation.width : -translation.width
+            live = min(420, max(side == .left ? TileLayout.minSidebar : 180, base + delta))
+        }
     }
 
     /// The drag ended: snap and save. A terminal leaving the document less than half its minimum takes the whole area;
@@ -858,7 +958,7 @@ enum TileHeader {
     static let height: CGFloat = 38
     static let inset: CGFloat = 5
     static let itemHeight: CGFloat = height - inset * 2
-    static let radius: CGFloat = 10 - inset
+    static let radius: CGFloat = TileLayout.cardRadius - inset
 }
 
 /// An icon button of the tab bar: borderless, 22 pt square, with a tooltip and a spoken label.

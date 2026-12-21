@@ -504,8 +504,8 @@ extension DocumentView {
                     .frame(maxHeight: .infinity)
                     // The document's own colour, as the pinned tile has: the system material was a grey unrelated to the theme (12-10).
                     .background(Color(nsColor: settings.chromeColor))
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.primary.opacity(0.1)))
+                    .clipShape(RoundedRectangle(cornerRadius: TileLayout.cardRadius, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: TileLayout.cardRadius, style: .continuous).strokeBorder(Color.primary.opacity(0.1)))
                     .shadow(color: .black.opacity(0.18), radius: 12, x: side == .left ? 2 : -2)
                     .padding(TileLayout.inset)
                     .transition(.move(edge: side.edge).combined(with: .opacity))

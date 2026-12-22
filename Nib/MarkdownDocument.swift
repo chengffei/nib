@@ -18,9 +18,8 @@ extension URL {
 @objc(NibMarkdownDocument)
 final class MarkdownDocument: NSDocument, ObservableObject {
     @Published var text = ""
-    /// Per document, kept while it is in the background: the editor state the shell holds, the sidebar's tree, the file's bytes.
+    /// Per document, kept while it is in the background: the editor state the shell holds, the file's bytes.
     @MainActor lazy var controller = EditorController()
-    @MainActor lazy var tree = FileTree()
     @MainActor private lazy var disk = DiskSnapshot()
     /// Opened at launch as a pinned tab beside the one shown: showWindows must not bring it forward.
     @MainActor var openedInBackground = false

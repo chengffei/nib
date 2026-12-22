@@ -192,8 +192,6 @@
 "Inbox — what each terminal tab is doing" = "收件箱 — 每个终端标签页在做什么";
 "Nothing needs you right now." = "现在没有需要你处理的事。";
 "Today" = "今天";
-"Yesterday" = "昨天";
-"Earlier" = "更早";
 "Session ended" = "会话已结束";
 "Waiting for your approval: %@" = "等你批准：%@";
 "Waiting for your approval" = "等你批准";
@@ -222,7 +220,10 @@
 "Usage" = "用量";
 "5-hour limit" = "5 小时额度";
 "Weekly limit" = "本周额度";
+"Type /model in the terminal. In its list, Return also changes the default for new sessions; S changes this session only." = "在终端中输入 /model。在列表中按回车会同时改新会话的默认模型，按 S 只改当前会话。";
+"The mark shows how much of the time has passed" = "竖线表示时间已过多少";
 "Context" = "上下文";
+"Open Tabs" = "打开的标签页";
 "Couldn’t refresh the usage" = "用量刷新失败";
 "Claude Code already runs a status line (%@). Nib leaves it as it is." = "Claude Code 已在使用状态栏（%@），Nib 不会覆盖。";
 "%@: %lld%% used" = "%@：已用 %lld%%";
@@ -250,7 +251,6 @@
 "Dismiss" = "关闭";
 "Go to tab" = "前往标签";
 "Remove from list" = "从清单移除";
-"Edit note…" = "编辑备注…";
 "Pin" = "置顶";
 "Unpin" = "取消置顶";
 "Copy resume command" = "复制恢复命令";
@@ -272,7 +272,7 @@
 "Connected, the inbox and tabs follow Claude Code and its sessions resume after a restart. Adds hooks to ~/.claude/settings.json (a backup is kept); they do nothing outside Nib." = "连接后，收件箱和标签会跟踪 Claude Code，重启后会话自动恢复。会在 ~/.claude/settings.json 中添加 hooks（保留备份），在 Nib 之外不起作用。";
 "Usage shows limits and context beside the inbox bell. Sets Nib as Claude Code’s status line, using no tokens; an existing status line is never replaced." = "用量在收件箱铃铛旁显示额度和上下文。把 Nib 设为 Claude Code 的状态栏，不消耗 token；已有的状态栏不会被替换。";
 "Connected, the same for Codex. Adds hooks to ~/.codex/hooks.json and turns them on in ~/.codex/config.toml (backups are kept); Codex asks you to trust them at its next start." = "连接后，Codex 同样如此。会在 ~/.codex/hooks.json 中添加 hooks 并在 ~/.codex/config.toml 中开启（保留备份）；Codex 下次启动时会请你确认信任。";
-"Reopened tabs resume the agent sessions that ran in them. The list, under the inbox bell, resumes any past session with a click; pin or note the ones to come back to." = "恢复的标签会接着跑其中的 Agent 会话。收件箱铃铛下的清单可以一键恢复任何过去的会话；置顶或加备注标出要回来处理的。";
+"Reopened tabs resume the agent sessions that ran in them. The list, under the inbox bell, resumes any past session with a click; pin or rename the ones to come back to." = "恢复的标签会接着跑其中的 Agent 会话。收件箱铃铛下的清单可以一键恢复任何过去的会话；置顶或重命名标出要回来处理的。";
 "Folder: %@" = "文件夹：%@";
 "Session: %@" = "会话：%@";
 "Started: %@" = "开始于：%@";

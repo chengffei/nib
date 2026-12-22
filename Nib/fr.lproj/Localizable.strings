@@ -192,8 +192,6 @@
 "Inbox — what each terminal tab is doing" = "Boîte de réception — ce que fait chaque onglet de terminal";
 "Nothing needs you right now." = "Rien ne requiert votre attention pour l’instant.";
 "Today" = "Aujourd’hui";
-"Yesterday" = "Hier";
-"Earlier" = "Plus tôt";
 "Session ended" = "Session terminée";
 "Waiting for your approval: %@" = "Attend votre approbation : %@";
 "Waiting for your approval" = "Attend votre approbation";
@@ -222,7 +220,10 @@
 "Usage" = "Utilisation";
 "5-hour limit" = "Limite de 5 heures";
 "Weekly limit" = "Limite hebdomadaire";
+"Type /model in the terminal. In its list, Return also changes the default for new sessions; S changes this session only." = "Saisir /model dans le terminal. Dans la liste, Retour change aussi le modèle par défaut des nouvelles sessions ; S ne change que cette session.";
+"The mark shows how much of the time has passed" = "Le repère indique la part du temps écoulée";
 "Context" = "Contexte";
+"Open Tabs" = "Onglets ouverts";
 "Couldn’t refresh the usage" = "Impossible d’actualiser l’utilisation";
 "Claude Code already runs a status line (%@). Nib leaves it as it is." = "Claude Code utilise déjà une ligne d’état (%@). Nib n’y touche pas.";
 "%@: %lld%% used" = "%@ : %lld %% utilisés";
@@ -250,7 +251,6 @@
 "Dismiss" = "Fermer";
 "Go to tab" = "Aller à l’onglet";
 "Remove from list" = "Retirer de la liste";
-"Edit note…" = "Modifier la note…";
 "Pin" = "Épingler";
 "Unpin" = "Désépingler";
 "Copy resume command" = "Copier la commande de reprise";
@@ -272,7 +272,7 @@
 "Connected, the inbox and tabs follow Claude Code and its sessions resume after a restart. Adds hooks to ~/.claude/settings.json (a backup is kept); they do nothing outside Nib." = "Connecté, la boîte de réception et les onglets suivent Claude Code et ses sessions reprennent après un redémarrage. Ajoute des hooks à ~/.claude/settings.json (une sauvegarde est conservée) ; ils ne font rien hors de Nib.";
 "Usage shows limits and context beside the inbox bell. Sets Nib as Claude Code’s status line, using no tokens; an existing status line is never replaced." = "Utilisation affiche les limites et le contexte à côté de la cloche. Définit Nib comme ligne d’état de Claude Code, sans jeton ; une ligne d’état existante n’est jamais remplacée.";
 "Connected, the same for Codex. Adds hooks to ~/.codex/hooks.json and turns them on in ~/.codex/config.toml (backups are kept); Codex asks you to trust them at its next start." = "Connecté, idem pour Codex. Ajoute des hooks à ~/.codex/hooks.json et les active dans ~/.codex/config.toml (sauvegardes conservées) ; Codex demandera de les approuver à son prochain démarrage.";
-"Reopened tabs resume the agent sessions that ran in them. The list, under the inbox bell, resumes any past session with a click; pin or note the ones to come back to." = "Les onglets rouverts reprennent les sessions d’agent qui y tournaient. La liste, sous la cloche de la boîte de réception, reprend toute session passée d’un clic ; épinglez ou annotez celles à reprendre.";
+"Reopened tabs resume the agent sessions that ran in them. The list, under the inbox bell, resumes any past session with a click; pin or rename the ones to come back to." = "Les onglets rouverts reprennent les sessions d’agent qui y tournaient. La liste, sous la cloche de la boîte de réception, reprend toute session passée d’un clic ; épinglez ou renommez celles à reprendre.";
 "Folder: %@" = "Dossier : %@";
 "Session: %@" = "Session : %@";
 "Started: %@" = "Commencée : %@";

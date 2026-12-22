@@ -63,6 +63,8 @@ private struct InboxPanel: View {
     /// The list's own height: the popover takes it, up to a limit, and grows and shrinks with it (12-15: a scroll view
     /// in a popover kept the height it opened with, so "Show all" scrolled in a short box).
     @State private var contentHeight: CGFloat = 0
+    /// "tab:<session id>" here, "note:" or "next:" in the sessions below, while one is edited in place.
+    @State private var editing: String?
     static let maxListHeight: CGFloat = 560
 
     var body: some View {
@@ -76,16 +78,15 @@ private struct InboxPanel: View {
                             .font(.system(size: 12)).foregroundStyle(.secondary)
                             .padding(.horizontal, 16).padding(.bottom, 8)
                     } else {
-                        ForEach(Self.sections(items), id: \.title) { section in
-                            Text(section.title).font(.system(size: 11)).foregroundStyle(.tertiary)
-                                .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 2)
-                            ForEach(section.items) { item in InboxRow(item: item) { go(item.session) } }
-                        }
+                        // One group (12-22): by day it read as a to-do list for today, though every row is an open tab.
+                        Text("Open Tabs").font(.system(size: 11)).foregroundStyle(.tertiary)
+                            .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 2)
+                        ForEach(items) { item in InboxRow(item: item, editing: $editing, window: window, close: close) { go(item.session) } }
                     }
                     // The sessions to come back to, under what runs now (12-14).
                     if settings.sessionList {
                         Divider().padding(.horizontal, 12).padding(.top, 8)
-                        SessionsSection(window: window, close: close)
+                        SessionsSection(window: window, close: close, editing: $editing)
                     }
                 }
                 .padding(.bottom, 10)
@@ -99,30 +100,54 @@ private struct InboxPanel: View {
         .frame(width: 340)
         .fixedSize(horizontal: false, vertical: true)
     }
-
-    /// Today, Yesterday, Earlier, by the last thing that happened in each tab.
-    static func sections(_ items: [TerminalStore.InboxItem]) -> [(title: String, items: [TerminalStore.InboxItem])] {
-        let calendar = Calendar.current
-        let groups: [(String, (Date) -> Bool)] = [
-            (String(localized: "Today"), { calendar.isDateInToday($0) }),
-            (String(localized: "Yesterday"), { calendar.isDateInYesterday($0) }),
-            (String(localized: "Earlier"), { _ in true }),
-        ]
-        var rest = items
-        return groups.compactMap { title, test in
-            let picked = rest.filter { test($0.state.updated) }
-            rest.removeAll { test($0.state.updated) }
-            return picked.isEmpty ? nil : (title, picked)
-        }
-    }
 }
 
+/// An open tab and what its agent is doing. Its session can be marked and renamed here: it is not listed again below.
 private struct InboxRow: View {
     let item: TerminalStore.InboxItem
+    @Binding var editing: String?
+    let window: NSWindow?
+    let close: () -> Void
     let go: () -> Void
+    @ObservedObject private var list = SessionList.shared
     @State private var hovering = false
+    @State private var draft = ""
+    @FocusState private var fieldFocused: Bool
+
+    /// The session's entry in the list, while it runs.
+    private var entry: SessionEntry? {
+        list.enabled && item.state.alive ? list.registry.entry(item.state.sessionID) : nil
+    }
 
     var body: some View {
+        Group {
+            if let entry, editing == "tab:" + entry.id { nameField(entry) } else { row }
+        }
+        .onHover { hovering = $0 }
+    }
+
+    private func nameField(_ entry: SessionEntry) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            icon.frame(width: 16, height: 16).padding(.top, 1)
+            VStack(alignment: .leading, spacing: 2) {
+                TextField("", text: $draft, prompt: Text(verbatim: entry.title ?? ""))
+                    .textFieldStyle(.plain).font(.system(size: 13))
+                    .onSubmit { list.setNote(entry, draft); editing = nil }
+                    .onExitCommand { editing = nil }
+                    .focused($fieldFocused)
+                    .onAppear {
+                        draft = entry.note ?? ""
+                        // A beat later, as in SessionRow: set as the field appears, the focus does not take.
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { fieldFocused = true }
+                    }
+                Text(verbatim: line).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(2)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+    }
+
+    private var row: some View {
         Button(action: go) {
             HStack(alignment: .top, spacing: 10) {
                 icon.frame(width: 16, height: 16).padding(.top, 1)
@@ -136,7 +161,7 @@ private struct InboxRow: View {
                     }
                     Text(verbatim: line).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(2)
                 }
-                Spacer(minLength: 0)
+                Spacer(minLength: entry == nil ? 0 : 20)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
@@ -144,8 +169,15 @@ private struct InboxRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .overlay(alignment: .trailing) {
+            if let entry, hovering || entry.pinned { SessionFlag(entry: entry, editing: $editing).padding(.trailing, 6) }
+        }
         .padding(.horizontal, 6)
-        .onHover { hovering = $0 }
+        .contextMenu {
+            if let entry {
+                SessionMenu(entry: entry, missing: list.missing.contains(entry.id), window: window, close: close, editing: $editing, renameKey: "tab:")
+            }
+        }
         .help(item.state.updated.formatted(date: .abbreviated, time: .shortened))
     }
 

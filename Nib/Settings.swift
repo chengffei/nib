@@ -450,7 +450,7 @@ struct SettingsView: View {
                 Toggle("Reopen terminal tabs when Nib starts", isOn: $settings.restoreTerminals)
                 Toggle("Keep a list of agent sessions to resume", isOn: $settings.sessionList)
             } footer: {
-                Text("Reopened tabs resume the agent sessions that ran in them. The list, under the inbox bell, resumes any past session with a click; pin or note the ones to come back to.")
+                Text("Reopened tabs resume the agent sessions that ran in them. The list, under the inbox bell, resumes any past session with a click; pin or rename the ones to come back to.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Section {

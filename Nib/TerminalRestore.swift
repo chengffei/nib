@@ -8,6 +8,8 @@ enum TerminalRestore {
     struct Tab: Codable {
         var id: UUID
         var name: String?
+        /// The session the name belongs to (TabName); absent in files from before 12-22.
+        var nameSession: String?
         var directory: String
         /// The agent session id, when a session was alive in the tab (reported by its adapter, see Agents). The key keeps
         /// its first name so files saved by earlier versions still restore.

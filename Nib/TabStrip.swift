@@ -7,7 +7,12 @@ import SwiftUI
 @MainActor
 final class TabGroup: ObservableObject {
     @Published fileprivate(set) var documents: [MarkdownDocument] = []
-    @Published fileprivate(set) var selected: MarkdownDocument?
+    @Published fileprivate(set) var selected: MarkdownDocument? { didSet { noteURL() } }
+    /// The selected document's file, for the parts of the window that must not hold the document (WindowContent).
+    @Published private(set) var selectedURL: URL?
+    /// The window's, not the documents': a switch of tabs leaves the sidebar alone (12-22).
+    let sidebar = WindowSidebar()
+    let tree: FileTree
     let window: GroupWindow
     /// Belongs to the selected document (NSDocument's window, sheets, title, the edited dot), handed over on every switch.
     let controller: NSWindowController
@@ -15,11 +20,16 @@ final class TabGroup: ObservableObject {
     private(set) var engine: EditorWebView?
     fileprivate var closing = false
 
-    fileprivate init(frame: NSRect?) {
+    fileprivate init(frame: NSRect?, tree: FileTree?) {
+        self.tree = tree ?? FileTree()
         window = GroupWindow.make(frame: frame)
         controller = NSWindowController(window: window)
         window.group = self
-        window.contentView = NSHostingView(rootView: GroupContent(group: self))
+        window.contentView = NSHostingView(rootView: WindowContent(group: self))
+    }
+
+    fileprivate func noteURL() {
+        if selectedURL != selected?.fileURL { selectedURL = selected?.fileURL }
     }
 
     func tabsEngine() -> EditorWebView {
@@ -34,20 +44,6 @@ final class TabGroup: ObservableObject {
         self.engine = nil
         engine.removeFromSuperview()
         EditorPool.shared.recycle(engine)
-    }
-}
-
-/// What a group's window shows: the selected document.
-private struct GroupContent: View {
-    @ObservedObject var group: TabGroup
-    var body: some View {
-        if let document = group.selected {
-            // A fresh view per document: reused across switches, state kept in the SwiftUI graph held on to a closed
-            // document (12-21). Rebuilding costs nothing measurable (switch to ready 26 to 68 ms either way).
-            DocumentView(document: document).id(ObjectIdentifier(document))
-        } else {
-            Color(nsColor: AppSettings.shared.chromeColor)
-        }
     }
 }
 
@@ -178,10 +174,10 @@ final class WindowTabs {
         return groups.last
     }
 
-    private func makeGroup(frame: NSRect?) -> TabGroup {
+    private func makeGroup(frame: NSRect?, tree: FileTree? = nil) -> TabGroup {
         // A second window opens offset from the one in use, as the system cascades new windows.
         let near = frame ?? activeGroup().map { $0.window.frame.offsetBy(dx: 24, dy: -24) }
-        let group = TabGroup(frame: near)
+        let group = TabGroup(frame: near, tree: tree)
         groups.append(group)
         lastActive = group
         return group
@@ -202,7 +198,8 @@ final class WindowTabs {
         }
         // Opened from a terminal window: the document takes that window's place and its terminal, in a group of its own.
         if let host = TerminalWindow.claimant, host.isVisible, host.successor == nil {
-            let group = makeGroup(frame: host.frame)
+            // To the user it is the same window: the sidebar keeps its open folders.
+            let group = makeGroup(frame: host.frame, tree: host.tree)
             group.documents = [document]
             host.successor = ObjectIdentifier(group)
             TerminalStore.shared.transfer(from: ObjectIdentifier(host), to: ObjectIdentifier(group))
@@ -242,6 +239,7 @@ final class WindowTabs {
         lastActive = group
         if group.selected !== document {
             if let old = group.selected { old.removeWindowController(group.controller) }
+            document.controller.sidebar = group.sidebar
             group.selected = document
             document.addWindowController(group.controller)
         }
@@ -353,12 +351,15 @@ final class WindowTabs {
         group.window.close()
         // The window's content holds the group: let go of it, or every closed window would stay.
         group.window.contentView = nil
-        NotificationCenter.default.post(name: Self.groupClosed, object: ObjectIdentifier(group), userInfo: ["frame": frame])
+        NotificationCenter.default.post(name: Self.groupClosed, object: ObjectIdentifier(group), userInfo: ["frame": frame, "tree": group.tree])
         if groups.isEmpty { AppDelegate.hideFromDockIfIdle() }
     }
 
     /// A document's name or file changed (MarkdownDocument.fileURL).
-    func documentChanged() { post() }
+    func documentChanged() {
+        for group in groups { group.noteURL() }
+        post()
+    }
 
     private func post() {
         savePins()
@@ -682,7 +683,8 @@ struct DocumentBar: View {
                 SidebarButton(action: showSidebar).opacity(hover.inside ? 1 : 0)
             }
             TabStrip(model: model)
-            TitlebarTools(controller: controller, hover: hover)
+            // Its own per document: the bar stays across switches, and nothing in it may hold on to a closed one.
+            TitlebarTools(controller: controller, hover: hover).id(ObjectIdentifier(controller))
         }
         .padding(.leading, underLights ? TrafficLights.inset : 0)
         .padding(.horizontal, TileHeader.inset)

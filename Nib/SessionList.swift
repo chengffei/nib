@@ -80,6 +80,7 @@ final class SessionList: ObservableObject {
             let directory = TerminalStore.currentDirectory(of: session) ?? session.workingDirectory
             registry.started(state.sessionID, agent: state.kind, directory: directory, transcript: state.transcript, now: state.updated)
             if let aiTitle = session.aiTitle, aiTitle.session == state.sessionID { registry.title(state.sessionID, aiTitle.title) }
+            registry.began(state.sessionID, in: &session.tabName, resuming: session.resuming?.id)
         }
         // A turn: work starting from the prompt (not from an approval, which is the same turn going on).
         let idle: Set<AgentState.Phase> = [.waiting, .finished, .failed]
@@ -114,7 +115,10 @@ final class SessionList: ObservableObject {
     /// Sessions running in a tab now, by id.
     var live: Set<String> { Set(TerminalStore.shared.liveSessionIDs) }
 
-    var shown: [SessionEntry] { registry.shown(live: live, missing: missing) }
+    var shown: [SessionEntry] {
+        let listed = Set(TerminalStore.shared.inbox.filter(\.state.alive).map(\.state.sessionID))
+        return registry.shown(live: live, listed: listed, missing: missing)
+    }
 
     /// Marked to follow up, oldest mark first (SessionRegistry.followUps).
     var followUps: [SessionEntry] { registry.followUps() }
@@ -154,13 +158,37 @@ final class SessionList: ObservableObject {
     }
 
     func setNote(_ entry: SessionEntry, _ note: String?) {
-        registry.note(entry.id, note)
+        if let session = TerminalStore.shared.session(running: entry.id) {
+            registry.renameSession(entry.id, to: note, tab: &session.tabName)
+            TerminalStore.shared.changed()
+        } else {
+            registry.note(entry.id, note)
+        }
+        scheduleSave()
+    }
+
+    /// The user renamed a tab: the session in it takes the name.
+    func renameTab(_ session: TerminalSession, to name: String) {
+        registry.renameTab(&session.tabName, to: name, running: enabled ? session.agentSession?.id : nil)
+        scheduleSave()
+    }
+
+    /// A saved tab came back, about to resume its session.
+    func restored(_ session: TerminalSession) {
+        guard enabled, let id = session.resuming?.id else { return }
+        registry.restored(id, in: &session.tabName)
         scheduleSave()
     }
 
     func pin(_ entry: SessionEntry, _ pinned: Bool) {
         registry.pin(entry.id, pinned)
         scheduleSave()
+    }
+
+    /// Marks or unmarks to follow up; returns what to edit next: the next step of a session just marked.
+    func toggleMark(_ entry: SessionEntry) -> String? {
+        pin(entry, !entry.pinned)
+        return entry.pinned ? nil : "next:" + entry.id
     }
 
     func setNext(_ entry: SessionEntry, _ next: String?) {
@@ -234,7 +262,8 @@ struct SessionsSection: View {
     let close: () -> Void
     @State private var all = false
     @State private var query = ""
-    @State private var editing: String?
+    /// What is edited in place, here or in the open tabs above (InboxRow).
+    @Binding var editing: String?
 
     var body: some View {
         let pending = list.pendingFromLastQuit
@@ -342,8 +371,47 @@ struct SessionsSection: View {
     }
 }
 
+/// What a session's row offers wherever it is listed: among the open tabs or under Resume.
+struct SessionMenu: View {
+    let entry: SessionEntry
+    let missing: Bool
+    let window: NSWindow?
+    let close: () -> Void
+    @Binding var editing: String?
+    /// "note:" or "tab:": the row the name is edited in.
+    let renameKey: String
+
+    var body: some View {
+        let list = SessionList.shared
+        Button(entry.pinned ? "Remove from Follow Up" : "Mark to Follow Up") { editing = list.toggleMark(entry) }
+        if entry.pinned { Button("Edit next step…") { editing = "next:" + entry.id } }
+        Button("Rename…") { editing = renameKey + entry.id }
+        Button("Copy resume command") { list.copyCommand(entry) }
+        if entry.agent == .claude, !missing {
+            Button("Export as Markdown…") { close(); list.exportMarkdown(entry, window: window) }
+        }
+    }
+}
+
+/// Marked: orange flag. A click marks and opens the next-step field; on a marked session it unmarks.
+struct SessionFlag: View {
+    let entry: SessionEntry
+    @Binding var editing: String?
+
+    var body: some View {
+        Button { editing = SessionList.shared.toggleMark(entry) } label: {
+            Image(systemName: entry.pinned ? "flag.fill" : "flag").font(.system(size: 10, weight: .semibold))
+                .frame(width: 22, height: 22)
+                .foregroundStyle(entry.pinned ? Color.orange : Color.secondary)
+        }
+        .buttonStyle(.plain)
+        .help(entry.pinned ? "Remove from Follow Up" : "Mark to Follow Up")
+        .accessibilityLabel(Text(entry.pinned ? "Remove from Follow Up" : "Mark to Follow Up"))
+    }
+}
+
 /// One session: a dot (running, ended, gone), its name and folder, and on hover the resume (or go to tab) and remove buttons.
-/// A click resumes; the context menu edits the note, pins, copies the command, resumes in a new window or removes.
+/// A click resumes; the context menu renames, pins, copies the command, resumes in a new window or removes.
 private struct SessionRow: View {
     let entry: SessionEntry
     let running: Bool
@@ -369,7 +437,7 @@ private struct SessionRow: View {
             Circle().fill(running ? Color.green : Color.primary.opacity(missing ? 0.12 : 0.22)).frame(width: 8, height: 8)
             VStack(alignment: .leading, spacing: 2) {
                 if isEditing, !editingNext {
-                    TextField("", text: $draft)
+                    TextField("", text: $draft, prompt: Text(verbatim: entry.title ?? ""))
                         .textFieldStyle(.plain).font(.system(size: 13))
                         .onSubmit { list.setNote(entry, draft); editing = nil }
                         .onExitCommand { editing = nil }
@@ -406,7 +474,7 @@ private struct SessionRow: View {
                 if !missing {
                     iconButton(running ? "arrow.right" : "play.fill", running ? "Go to tab" : "Resume", tinted: true) { act() }
                 }
-                flagButton
+                SessionFlag(entry: entry, editing: $editing)
                 iconButton("xmark", "Remove from list") { list.remove(entry) }
             }
         }
@@ -419,42 +487,18 @@ private struct SessionRow: View {
         .padding(.horizontal, 6)
         .onHover { hovering = $0 }
         .help(entry.title ?? entry.directory)
+        // Set here, not by who asks: the menu and flag of an open tab's row edit in this one too.
+        .onChange(of: editing, initial: true) {
+            if editing == "next:" + entry.id { draft = entry.next ?? "" }
+            if editing == "note:" + entry.id { draft = entry.note ?? "" }
+        }
         .contextMenu {
-            Button(entry.pinned ? "Remove from Follow Up" : "Mark to Follow Up") { toggleMark() }
-            if entry.pinned { Button("Edit next step…") { draft = entry.next ?? ""; editing = "next:" + entry.id } }
-            Button("Edit note…") { draft = entry.note ?? ""; editing = "note:" + entry.id }
-            Button("Copy resume command") { list.copyCommand(entry) }
-            if entry.agent == .claude, !missing {
-                Button("Export as Markdown…") { close(); list.exportMarkdown(entry, window: window) }
-            }
+            SessionMenu(entry: entry, missing: missing, window: window, close: close, editing: $editing, renameKey: "note:")
             if !running, !missing {
                 Button("Resume in new window") { close(); list.resume(entry, in: window, newWindow: true) }
             }
             Divider()
             Button("Remove from list") { list.remove(entry) }
-        }
-    }
-
-    /// Marked: orange flag. A click marks and opens the next-step field; on a marked row it unmarks.
-    private var flagButton: some View {
-        Button(action: toggleMark) {
-            Image(systemName: entry.pinned ? "flag.fill" : "flag").font(.system(size: 10, weight: .semibold))
-                .frame(width: 22, height: 22)
-                .foregroundStyle(entry.pinned ? Color.orange : Color.secondary)
-        }
-        .buttonStyle(.plain)
-        .help(entry.pinned ? "Remove from Follow Up" : "Mark to Follow Up")
-        .accessibilityLabel(Text(entry.pinned ? "Remove from Follow Up" : "Mark to Follow Up"))
-    }
-
-    private func toggleMark() {
-        if entry.pinned {
-            list.pin(entry, false)
-            if editingNext { editing = nil }
-        } else {
-            list.pin(entry, true)
-            draft = ""
-            editing = "next:" + entry.id
         }
     }
 

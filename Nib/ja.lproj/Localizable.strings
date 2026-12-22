@@ -192,8 +192,6 @@
 "Inbox — what each terminal tab is doing" = "受信箱 — 各ターミナルタブの状況";
 "Nothing needs you right now." = "今は対応が必要なものはありません。";
 "Today" = "今日";
-"Yesterday" = "昨日";
-"Earlier" = "それ以前";
 "Session ended" = "セッションは終了しました";
 "Waiting for your approval: %@" = "承認待ち：%@";
 "Waiting for your approval" = "承認待ち";
@@ -222,7 +220,10 @@
 "Usage" = "使用量";
 "5-hour limit" = "5 時間の上限";
 "Weekly limit" = "週の上限";
+"Type /model in the terminal. In its list, Return also changes the default for new sessions; S changes this session only." = "ターミナルに /model を入力。リストで Return を押すと新規セッションのデフォルトも変わり、S を押すとこのセッションだけ変わります。";
+"The mark shows how much of the time has passed" = "縦線は経過した時間の割合を示します";
 "Context" = "コンテキスト";
+"Open Tabs" = "開いているタブ";
 "Couldn’t refresh the usage" = "使用量を更新できませんでした";
 "Claude Code already runs a status line (%@). Nib leaves it as it is." = "Claude Code はすでにステータスラインを使っています（%@）。Nib は変更しません。";
 "%@: %lld%% used" = "%@：%lld%% 使用";
@@ -250,7 +251,6 @@
 "Dismiss" = "閉じる";
 "Go to tab" = "タブへ移動";
 "Remove from list" = "一覧から削除";
-"Edit note…" = "メモを編集…";
 "Pin" = "ピン留め";
 "Unpin" = "ピン留めを解除";
 "Copy resume command" = "再開コマンドをコピー";
@@ -272,7 +272,7 @@
 "Connected, the inbox and tabs follow Claude Code and its sessions resume after a restart. Adds hooks to ~/.claude/settings.json (a backup is kept); they do nothing outside Nib." = "接続すると、受信トレイとタブが Claude Code を追い、再起動後にセッションが再開されます。~/.claude/settings.json にフックを追加します（バックアップを保持）。Nib の外では何もしません。";
 "Usage shows limits and context beside the inbox bell. Sets Nib as Claude Code’s status line, using no tokens; an existing status line is never replaced." = "使用量は受信トレイのベルの横に上限とコンテキストを表示します。Nib を Claude Code のステータスラインに設定します。トークンは使わず、既存のステータスラインは置き換えません。";
 "Connected, the same for Codex. Adds hooks to ~/.codex/hooks.json and turns them on in ~/.codex/config.toml (backups are kept); Codex asks you to trust them at its next start." = "接続すると、Codex も同様です。~/.codex/hooks.json にフックを追加し、~/.codex/config.toml で有効にします（バックアップを保持）。次回起動時に Codex が信頼を確認します。";
-"Reopened tabs resume the agent sessions that ran in them. The list, under the inbox bell, resumes any past session with a click; pin or note the ones to come back to." = "再開したタブは、そこで動いていたエージェントセッションを再開します。受信トレイのベルの下の一覧から過去のセッションをクリックで再開でき、戻るべきものはピン留めかメモを付けます。";
+"Reopened tabs resume the agent sessions that ran in them. The list, under the inbox bell, resumes any past session with a click; pin or rename the ones to come back to." = "再開したタブは、そこで動いていたエージェントセッションを再開します。受信トレイのベルの下の一覧から過去のセッションをクリックで再開でき、戻るべきものはピン留めするか名前を変更します。";
 "Folder: %@" = "フォルダ: %@";
 "Session: %@" = "セッション: %@";
 "Started: %@" = "開始: %@";

@@ -474,14 +474,14 @@ struct EditorCommands: Commands {
     }
 }
 
-extension DocumentView {
+extension WindowContent {
     /// Folds the sidebar when the window narrows past foldWidth, and unfolds it when there is room again.
     func fold(from old: CGFloat, to width: CGFloat) {
         guard settings.showSidebar else { return }
-        if !controller.sidebarFolded, width < Self.foldWidth, old >= Self.foldWidth || old == 0 || old == width {
-            controller.sidebarFolded = true
-        } else if controller.sidebarFolded, width >= Self.foldWidth + settings.sidebarWidth + 10 {
-            controller.sidebarFolded = false
+        if !sidebar.folded, width < Self.foldWidth, old >= Self.foldWidth || old == 0 || old == width {
+            sidebar.folded = true
+        } else if sidebar.folded, width >= Self.foldWidth + settings.sidebarWidth + 10 {
+            sidebar.folded = false
         }
     }
 
@@ -495,9 +495,9 @@ extension DocumentView {
         return ZStack(alignment: alignment) {
             if peeking {
                 // Pinning from here also brings back a sidebar this window had folded away for lack of room.
-                FileSidebar(documentURL: fileURL, tree: tree, pinned: false) {
+                FileSidebar(documentURL: group.selectedURL, tree: group.tree, pinned: false) {
                     peeking = false
-                    controller.toggleSidebar()
+                    group.selected?.controller.toggleSidebar()
                 }
                     .environment(\.underLights, side == .left)
                     .frame(width: settings.sidebarWidth)
@@ -536,26 +536,24 @@ extension DocumentView {
     }
 }
 
-/// The selected document of a tab group's window. Its state (controller, sidebar tree) lives on the document, so it
-/// survives switching tabs; the view itself is reused across switches, only the editor is replaced.
-struct DocumentView: View {
-    @ObservedObject var document: MarkdownDocument
-    @ObservedObject private var controller: EditorController
-    @ObservedObject private var settings = AppSettings.shared
+/// What a tab group's window shows: the tab bar, the selected document, the sidebar and the terminal. Only the parts that
+/// show the document are made anew on a switch (`.id`): reused, state kept in the SwiftUI graph held on to a closed
+/// document (12-21). The rest belongs to the window and stays. Rebuilding all of it (12-21 to 12-22) blanked the sidebar and
+/// the tabs for about 250 ms on every switch: the file list was built from nothing, hidden or not, and the commits view
+/// asked git again which repository it was in. So nothing here may keep the document itself, only its URL.
+struct WindowContent: View {
+    @ObservedObject var group: TabGroup
+    @ObservedObject var sidebar: WindowSidebar
+    @ObservedObject var settings = AppSettings.shared
 
-    init(document: MarkdownDocument) {
-        self.document = document
-        _controller = ObservedObject(wrappedValue: document.controller)
+    init(group: TabGroup) {
+        self.group = group
+        sidebar = group.sidebar
     }
 
-    var fileURL: URL? { document.fileURL }
-    var tree: FileTree { document.tree }
-
-    @State private var peeking = false
-    @State private var peekClose: DispatchWorkItem?
-    @State private var peekOpen: DispatchWorkItem?
-
-    @State private var window: NSWindow?
+    @State var peeking = false
+    @State var peekClose: DispatchWorkItem?
+    @State var peekOpen: DispatchWorkItem?
 
     /// Below this window width an open sidebar folds away; it comes back only once there is room for it plus a margin,
     /// so unfolding never makes the document narrower than the width that folded it.
@@ -563,42 +561,79 @@ struct DocumentView: View {
     static let foldWidth: CGFloat = 640
 
     var body: some View {
-        let shown = settings.showSidebar && !controller.sidebarFolded
-        TileArea(window: window, sidebarShown: shown, showSidebar: { controller.toggleSidebar() }) {
-            VStack(spacing: 0) {
-                if let window { DocumentBar(window: window, controller: controller) } else { Color.clear.frame(height: TileHeader.height) }
-                EditorView(text: Binding(get: { document.text }, set: { document.userEdited($0) }),
-                           baseDirectory: fileURL?.deletingLastPathComponent().path, controller: controller)
-                    .overlay(alignment: .bottom) { StatusBarLayer(controller: controller, fileURL: fileURL) }
-                    .overlay(alignment: .bottom) { StarPromptLayer(controller: controller) }
+        let shown = settings.showSidebar && !sidebar.folded
+        let toggle: @MainActor () -> Void = { [weak group] in group?.selected?.controller.toggleSidebar() }
+        TileArea(window: group.window, sidebarShown: shown, showSidebar: toggle) {
+            if let document = group.selected {
+                VStack(spacing: 0) {
+                    DocumentBar(window: group.window, controller: document.controller)
+                    DocumentView(document: document).id(ObjectIdentifier(document))
+                }
+            } else {
+                Color(nsColor: settings.chromeColor)
             }
         } sidebar: {
-            FileSidebar(documentURL: fileURL, tree: tree, pinned: true) { controller.toggleSidebar() }
-        }
-        .background(HostWindowReader(window: $window))
-        // A document opened from a file counts once toward the one-time star line; untitled ones do not.
-        .onAppear {
-            // On the document, not the view: the view is rebuilt on every tab switch (GroupContent).
-            guard fileURL != nil, !document.countedOpen else { return }
-            document.countedOpen = true
-            StarPromptCenter.shared.documentOpened()
+            FileSidebar(documentURL: group.selectedURL, tree: group.tree, pinned: true, togglePin: toggle)
         }
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { old, width in fold(from: old, to: width) }
-        .onChange(of: settings.showSidebar) { if !settings.showSidebar { controller.sidebarFolded = false } }
+        .onChange(of: settings.showSidebar) { if !settings.showSidebar { sidebar.folded = false } }
         .overlay(alignment: settings.sidebarSide == .left ? .leading : .trailing) { if !shown { peekLayer } }
-            .overlay(alignment: .top) {
-                if let kind = controller.finder {
-                    FinderPanel(kind: kind, current: fileURL) {
-                        controller.finder = nil
-                        if let webView = controller.webView { webView.window?.makeFirstResponder(webView) }
-                    }
-                    .id(kind)
-                    .padding(.top, 10 + TileHeader.height)
-                }
+        .overlay(alignment: .top) {
+            if let document = group.selected { FinderLayer(document: document).id(ObjectIdentifier(document)) }
+        }
+        .background(settings.backgroundColor)
+        .ignoresSafeArea()
+        .frame(minWidth: 480, minHeight: 320)
+    }
+}
+
+/// Quick Open or Search in Workspace, over the window whose document asked for it.
+private struct FinderLayer: View {
+    let document: MarkdownDocument
+    @ObservedObject private var controller: EditorController
+
+    init(document: MarkdownDocument) {
+        self.document = document
+        _controller = ObservedObject(wrappedValue: document.controller)
+    }
+
+    var body: some View {
+        if let kind = controller.finder {
+            FinderPanel(kind: kind, current: document.fileURL) {
+                controller.finder = nil
+                if let webView = controller.webView { webView.window?.makeFirstResponder(webView) }
             }
-            .background(settings.backgroundColor)
-            .ignoresSafeArea()
-            .frame(minWidth: 480, minHeight: 320)
+            .id(kind)
+            .padding(.top, 10 + TileHeader.height)
+        }
+    }
+}
+
+/// The selected document: its editor and what floats over it. Its state (controller) lives on the document, so it
+/// survives switching tabs.
+private struct DocumentView: View {
+    @ObservedObject var document: MarkdownDocument
+    @ObservedObject private var controller: EditorController
+
+    init(document: MarkdownDocument) {
+        self.document = document
+        _controller = ObservedObject(wrappedValue: document.controller)
+    }
+
+    private var fileURL: URL? { document.fileURL }
+
+    var body: some View {
+        EditorView(text: Binding(get: { document.text }, set: { document.userEdited($0) }),
+                   baseDirectory: fileURL?.deletingLastPathComponent().path, controller: controller)
+            .overlay(alignment: .bottom) { StatusBarLayer(controller: controller, fileURL: fileURL) }
+            .overlay(alignment: .bottom) { StarPromptLayer(controller: controller) }
+            // A document opened from a file counts once toward the one-time star line; untitled ones do not.
+            .onAppear {
+                // On the document, not the view: the view is rebuilt on every tab switch.
+                guard fileURL != nil, !document.countedOpen else { return }
+                document.countedOpen = true
+                StarPromptCenter.shared.documentOpened()
+            }
             .task(id: "\(controller.docID)\(fileURL?.path ?? "")") { controller.watch(fileURL) }
     }
 }

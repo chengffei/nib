@@ -42,6 +42,8 @@ struct AgentUsage: Equatable {
     var contextTokens: Int?
     var contextSize: Int?
     var costUSD: Double?
+    /// The session's model as the agent names it ("Opus 5.6").
+    var model: String?
 
     /// The limits as they stand now: one whose window has reset is back at 0%, with its next reset unknown until the
     /// agent reports again (12-13: dropping it hid the 5-hour limit until the next answer).
@@ -57,9 +59,23 @@ struct AgentUsage: Equatable {
         limit.resetsAt.map { $0 <= now } ?? false
     }
 
-    /// 201k, 1.2M.
+    /// The context's size, when the share used is a share of it. Claude Code 2.1.355 reports 1M for Opus 5.6 with a
+    /// percentage of about 400k: "132k / 1M · 33%" would contradict itself, so the size is left out then.
+    var shownContextSize: Int? {
+        guard let size = contextSize, size > 0, let tokens = contextTokens, let percent = contextPercent,
+              abs(Double(tokens) / Double(size) * 100 - percent) <= 1 else { return nil }
+        return size
+    }
+
+    /// How much of the limit's window has passed, 0–1; nil when its reset or its length is unknown.
+    static func elapsed(_ limit: Limit, now: Date = Date()) -> Double? {
+        guard let resets = limit.resetsAt, let minutes = limit.windowMinutes, minutes > 0, resets > now else { return nil }
+        return min(max(1 - resets.timeIntervalSince(now) / (Double(minutes) * 60), 0), 1)
+    }
+
+    /// 201k, 1.2M, 1M.
     static func compact(_ tokens: Int) -> String {
-        if tokens >= 1_000_000 { return String(format: "%.1fM", Double(tokens) / 1_000_000) }
+        if tokens >= 1_000_000 { return String(format: "%.1fM", Double(tokens) / 1_000_000).replacingOccurrences(of: ".0M", with: "M") }
         if tokens >= 1_000 { return "\(Int((Double(tokens) / 1_000).rounded()))k" }
         return "\(tokens)"
     }

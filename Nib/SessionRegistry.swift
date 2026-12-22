@@ -11,7 +11,8 @@ struct SessionEntry: Codable, Equatable, Identifiable {
     var directory: String
     /// The agent's own name for the session (Claude Code's ai-title, Codex's terminal title).
     var title: String?
-    /// The user's note, shown in place of the title.
+    /// The user's name for the session, shown in place of the title and on the tab it runs in (12-22; was a note of the
+    /// list's own, the stored key is kept).
     var note: String?
     /// Marked to follow up (12-21; was "pinned", the stored key is kept): listed in its own group above the rest.
     var pinned = false
@@ -27,12 +28,20 @@ struct SessionEntry: Codable, Equatable, Identifiable {
     /// The transcript file, as the agent reported it.
     var transcript: String?
 
-    /// What the row is called: the note, else the agent's title, else the folder.
+    /// What the row is called: the user's name, else the agent's title, else the folder.
     var label: String {
         if let note, !note.isEmpty { return note }
         if let title, !title.isEmpty { return title }
         return SessionRegistry.folderName(directory)
     }
+}
+
+/// The name the user gave a terminal tab, and the session it names. A session has one name, shown on its tab and in the
+/// list; the tab only remembers whose it is, so a session started later in the same tab (/clear) does not take it.
+struct TabName: Equatable {
+    var text: String?
+    /// Nil for a name given while no session ran: the next session in the tab takes it.
+    var session: String?
 }
 
 /// The sessions and what the popover makes of them. Saved as Application Support/Nib/sessions.json.
@@ -43,8 +52,8 @@ struct SessionRegistry: Codable, Equatable {
     var lastQuit: [String] = []
     var lastQuitAt: Date?
 
-    /// The popover shows at most this many; the rest are under "Show all".
-    static let shownLimit = 8
+    /// The popover shows at most this many ended sessions; the rest are under "Show all" (12-22: 8 made it scroll).
+    static let shownLimit = 3
     /// A session not pinned, running or noted is shown only this long after its last report, and only with enough turns.
     static let recentDays = 7
     /// "Show all" goes this far back; older sessions are found by its search. Pinned, noted and running ones are always listed.
@@ -83,6 +92,42 @@ struct SessionRegistry: Codable, Equatable {
         _ = update(id) { $0.note = trimmed.flatMap { $0.isEmpty ? nil : $0 } }
     }
 
+    // MARK: One name for a session and its tab
+
+    /// The tab was renamed, with `running` in it (nil: no session).
+    mutating func renameTab(_ tab: inout TabName, to name: String?, running: String?) {
+        let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines)
+        tab = TabName(text: trimmed.flatMap { $0.isEmpty ? nil : $0 }, session: running)
+        if let running { note(running, tab.text) }
+    }
+
+    /// The session was renamed in the list; `tab` is the one it runs in.
+    mutating func renameSession(_ id: String, to name: String?, tab: inout TabName) {
+        note(id, name)
+        if let name = entry(id)?.note { tab = TabName(text: name, session: id) }
+        else if tab.session == id { tab = TabName() }
+    }
+
+    /// A session started in a tab: its own name goes on the tab; an unnamed one takes the tab's name unless that names
+    /// another session. `resuming` is the session the tab was told to resume, which can come back under a new id.
+    mutating func began(_ id: String, in tab: inout TabName, resuming: String?) {
+        if let name = entry(id)?.note { tab = TabName(text: name, session: id); return }
+        guard let text = tab.text, tab.session == nil || tab.session == id || tab.session == resuming else { return }
+        tab.session = id
+        note(id, text)
+    }
+
+    /// A saved tab comes back with its session. Tabs saved before 12-22 do not say whose their name is: it is taken as
+    /// the session's, over a different one in the list.
+    mutating func restored(_ id: String, in tab: inout TabName) {
+        if let text = tab.text, tab.session == nil || tab.session == id {
+            tab.session = id
+            note(id, text)
+        } else if let name = entry(id)?.note {
+            tab = TabName(text: name, session: id)
+        }
+    }
+
     /// Mark to follow up, or unmark (which also drops its next step).
     mutating func pin(_ id: String, _ pinned: Bool, now: Date = Date()) {
         _ = update(id) { entry in
@@ -117,16 +162,17 @@ struct SessionRegistry: Codable, Equatable {
         lastQuit.removeAll { $0 == old }
     }
 
-    /// Below the follow-up group (which is not counted): running sessions, then the last week's that have a note or more
-    /// than a few turns; each group latest first, at most `limit` in all. Sessions whose transcript is gone are left out.
-    func shown(live: Set<String>, missing: Set<String> = [], now: Date = Date(), limit: Int = shownLimit) -> [SessionEntry] {
-        let usable = entries.filter { !missing.contains($0.id) && !$0.pinned }.sorted { $0.seen > $1.seen }
+    /// Below the follow-up group: the last week's ended sessions that have a name or more than a few turns, latest first,
+    /// at most `limit`. Running ones are `listed` with the open tabs above; one that is not (a restored tab not looked at
+    /// yet) comes first here, uncounted. Sessions whose transcript is gone are left out.
+    func shown(live: Set<String>, listed: Set<String> = [], missing: Set<String> = [], now: Date = Date(), limit: Int = shownLimit) -> [SessionEntry] {
+        let usable = entries.filter { !missing.contains($0.id) && !listed.contains($0.id) && !$0.pinned }.sorted { $0.seen > $1.seen }
         let running = usable.filter { live.contains($0.id) }
         let cutoff = now.addingTimeInterval(-Double(Self.recentDays) * 86_400)
         let recent = usable.filter { entry in
             !live.contains(entry.id) && entry.seen >= cutoff && (entry.note != nil || entry.turns >= Self.fewTurns)
         }
-        return Array((running + recent).prefix(limit))
+        return running + recent.prefix(limit)
     }
 
     /// Sessions that can be gone back to: the transcript is there, or the session still runs.

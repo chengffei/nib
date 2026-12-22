@@ -19,6 +19,7 @@ final class FileTree: ObservableObject {
 
     @Published private(set) var children: [URL: [Entry]] = [:]
     @Published var expanded = Set<URL>()
+    let current = CurrentFile()
     private var observer: NSObjectProtocol?
     private var changeObserver: NSObjectProtocol?
     private var reloadScheduled = false
@@ -251,9 +252,7 @@ final class FileTree: ObservableObject {
 /// File > Add Folder to Workspace…, or drag a folder from Finder into the sidebar.
 struct FileSidebar: View {
     let documentURL: URL?
-    @ObservedObject var tree: FileTree
-    /// Deleted files are listed from git's status: redraw the top level when it changes.
-    @ObservedObject private var git = GitStatus.shared
+    let tree: FileTree
     /// Whether this sidebar is the pinned tile (true) or the one sliding out over the document (false), and what the pin does.
     /// The setting alone is not enough: a window too narrow for the sidebar folds it away while the setting stays on.
     var pinned = false
@@ -261,11 +260,9 @@ struct FileSidebar: View {
     @ObservedObject private var settings = AppSettings.shared
     @State private var window: NSWindow?
     @State private var dropTargeted = false
-    /// The row just clicked. The list's own selection opens it (then clears): a tap gesture on the rows competed with
-    /// dragging them, so drags into the terminal often did not start and a click opened the file instead (12-09).
-    @State private var picked: FileTree.Entry?
     @State private var menuHover = false
     @State private var commitsShown = false
+    @State private var filesShown = false
     @State private var pinHover = false
     @Environment(\.underLights) private var underLights
 
@@ -281,9 +278,13 @@ struct FileSidebar: View {
             // Both views stay mounted once shown and cross-fade (12-10): switching rebuilt the commits view each time,
             // which showed empty while it looked for the repository, and the change of view was a hard cut.
             ZStack {
-                filesView
-                    .opacity(mode == "files" ? 1 : 0)
-                    .allowsHitTesting(mode == "files")
+                // Not before it is first asked for: the list of a large workspace takes a while to build (12-22).
+                if filesShown || mode == "files" {
+                    filesView
+                        .opacity(mode == "files" ? 1 : 0)
+                        .allowsHitTesting(mode == "files")
+                        .onAppear { filesShown = true }
+                }
                 if commitsShown || mode == "commits" {
                     GitHistoryView(documentURL: documentURL)
                         .opacity(mode == "commits" ? 1 : 0)
@@ -302,29 +303,7 @@ struct FileSidebar: View {
 
     @ViewBuilder private var filesView: some View {
             if !workspace.isEmpty {
-                List(selection: $picked) {
-                    ForEach(workspace, id: \.self) { root in
-                        Section(isExpanded: tree.isRootExpanded(root)) {
-                            ForEach(tree.entries(of: root)) { entry in
-                                FileRow(entry: entry, tree: tree, current: documentURL, window: window)
-                            }
-                        } header: {
-                            Text(root.lastPathComponent)
-                                .help(root.path)
-                                .contextMenu { rootMenu(root) }
-                        }
-                    }
-                }
-                .listStyle(.sidebar)
-                .onChange(of: picked) {
-                    guard let entry = picked else { return }
-                    tree.open(entry)
-                    DispatchQueue.main.async { picked = nil }
-                }
-                .scrollContentBackground(.hidden)
-                // A thin glass scrollbar that shows while scrolling, as the document has (FloatingScrollbar); the system's
-                // own drew a thick bar with a grey track on the card outline whenever a mouse is attached (12-09).
-                .floatingScrollbar()
+                FileList(workspace: workspace, tree: tree, window: window).equatable()
             } else {
                 VStack(spacing: 10) {
                     Text("No folder").foregroundStyle(.secondary)
@@ -400,25 +379,6 @@ struct FileSidebar: View {
         .accessibilityLabel(Text(pinned ? "Unpin Sidebar" : "Pin Sidebar"))
     }
 
-    @ViewBuilder
-    private func rootMenu(_ root: URL) -> some View {
-        folderMenu(root)
-        Divider()
-        Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([root]) }
-        Button("Copy Path") {
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(root.path, forType: .string)
-        }
-        Divider()
-        Button("Remove Folder from Workspace") { remove(root) }
-    }
-
-    @ViewBuilder
-    private func folderMenu(_ folder: URL) -> some View {
-        Button("New File") { tree.newFile(in: folder) }
-        Button("New Folder") { tree.newFolder(in: folder) }
-    }
-
     private func add(_ urls: [URL]) { Workspace.add(urls) }
 
     private func remove(_ root: URL) {
@@ -447,8 +407,11 @@ struct FileSidebar: View {
 
     /// Whichever root the current document is under, expand the folders between it and the root so the current document is visible.
     private func revealCurrent() {
+        if tree.current.url != documentURL { tree.current.url = documentURL }
         guard let documentURL else { return }
-        for root in workspace { tree.expanded.formUnion(Self.ancestors(of: documentURL, below: root)) }
+        let folders = workspace.flatMap { Self.ancestors(of: documentURL, below: $0) }
+        // Only a real change: assigning redraws the whole list.
+        if !tree.expanded.isSuperset(of: folders) { tree.expanded.formUnion(folders) }
     }
 
     /// The folders at each level between the current document and the root.
@@ -465,10 +428,91 @@ struct FileSidebar: View {
     }
 }
 
+/// The document shown, for the rows alone. Passed down through the list, every switch of tabs compared the whole list
+/// again, every open folder of it: about 100 ms with a few hundred files (12-22).
+@MainActor
+final class CurrentFile: ObservableObject {
+    @Published var url: URL?
+}
+
+/// The workspace's folders and files. Equatable, so that it is left alone unless the folders themselves change.
+private struct FileList: View, @MainActor Equatable {
+    let workspace: [URL]
+    @ObservedObject var tree: FileTree
+    let window: NSWindow?
+    /// Deleted files are listed from git's status: redraw the top level when it changes.
+    @ObservedObject private var git = GitStatus.shared
+    /// The row just clicked. The list's own selection opens it (then clears): a tap gesture on the rows competed with
+    /// dragging them, so drags into the terminal often did not start and a click opened the file instead (12-09).
+    @State private var picked: FileTree.Entry?
+
+    init(workspace: [URL], tree: FileTree, window: NSWindow?) {
+        self.workspace = workspace
+        self.tree = tree
+        self.window = window
+    }
+
+    static func == (a: Self, b: Self) -> Bool { a.workspace == b.workspace && a.tree === b.tree && a.window === b.window }
+
+    var body: some View {
+        List(selection: $picked) {
+            ForEach(workspace, id: \.self) { root in
+                Section(isExpanded: tree.isRootExpanded(root)) {
+                    ForEach(tree.entries(of: root)) { entry in
+                        FileRow(entry: entry, tree: tree, window: window)
+                    }
+                } header: {
+                    Text(root.lastPathComponent)
+                        .help(root.path)
+                        .contextMenu { rootMenu(root) }
+                }
+            }
+        }
+        .listStyle(.sidebar)
+        .onChange(of: picked) {
+            guard let entry = picked else { return }
+            tree.open(entry)
+            DispatchQueue.main.async { picked = nil }
+        }
+        .scrollContentBackground(.hidden)
+        // A thin glass scrollbar that shows while scrolling, as the document has (FloatingScrollbar); the system's
+        // own drew a thick bar with a grey track on the card outline whenever a mouse is attached (12-09).
+        .floatingScrollbar()
+    }
+
+    @ViewBuilder
+    private func rootMenu(_ root: URL) -> some View {
+        Button("New File") { tree.newFile(in: root) }
+        Button("New Folder") { tree.newFolder(in: root) }
+        Divider()
+        Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([root]) }
+        Button("Copy Path") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(root.path, forType: .string)
+        }
+        Divider()
+        Button("Remove Folder from Workspace") { AppSettings.shared.workspaceFolders.removeAll { $0 == root.path } }
+    }
+}
+
+/// What marks the current document's row: a semibold name on a fill.
+private struct CurrentMark: ViewModifier {
+    let url: URL
+    let hovering: Bool
+    @ObservedObject var current: CurrentFile
+
+    func body(content: Content) -> some View {
+        let on = current.url?.standardizedFileURL == url.standardizedFileURL
+        content
+            .fontWeight(on ? .semibold : .regular)
+            .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(on ? Color.primary.opacity(0.11) : Color.primary.opacity(hovering ? 0.07 : 0)))
+    }
+}
+
 private struct FileRow: View {
     let entry: FileTree.Entry
     @ObservedObject var tree: FileTree
-    let current: URL?
     let window: NSWindow?
 
     var body: some View {
@@ -478,7 +522,7 @@ private struct FileRow: View {
             DisclosureGroup(isExpanded: tree.isExpanded(entry.url)) {
                 if tree.expanded.contains(entry.url) {
                     ForEach(tree.entries(of: entry.url)) { child in
-                        FileRow(entry: child, tree: tree, current: current, window: window)
+                        FileRow(entry: child, tree: tree, window: window)
                     }
                 }
             } label: {
@@ -490,7 +534,6 @@ private struct FileRow: View {
         }
     }
 
-    private var isCurrent: Bool { current?.standardizedFileURL == entry.url.standardizedFileURL }
     @State private var hovering = false
     @ObservedObject private var git = GitStatus.shared
 
@@ -544,7 +587,7 @@ private struct FileRow: View {
                 .foregroundStyle(.secondary)
                 .frame(width: 16)
             Text(entry.isMarkdown ? (entry.name as NSString).deletingPathExtension : entry.name)
-                .font(.system(size: 13, weight: isCurrent ? .semibold : .regular))
+                .font(.system(size: 13))
                 .strikethrough(entry.isDeleted)
                 .foregroundStyle(nameStyle)
                 .lineLimit(1)
@@ -555,8 +598,7 @@ private struct FileRow: View {
         // A 26 pt row with the fill reaching its edges: at 1 pt of padding the hover band was a thin strip (12-10).
         .padding(.horizontal, 6)
         .frame(minHeight: 26)
-        .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
-            .fill(isCurrent ? Color.primary.opacity(0.11) : Color.primary.opacity(hovering ? 0.07 : 0)))
+        .modifier(CurrentMark(url: entry.url, hovering: hovering, current: tree.current))
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.1), value: hovering)

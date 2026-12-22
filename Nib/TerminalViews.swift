@@ -630,8 +630,9 @@ private struct TerminalTabBar: View {
             if overflowing { overflowMenu }
             BarButton(symbol: "plus", help: "New Terminal Tab") { store.newTab(in: window) }
             if let session = store.selected(in: window), let agent = session.agent, agent.alive {
-                UsageButton(terminal: session.id, kind: agent.kind) {
-                    session.view.sendText("/compact ")
+                UsageButton(terminal: session.id, kind: agent.kind,
+                            atPrompt: agent.phase != .working && agent.phase != .needsApproval) { command in
+                    session.view.sendText(command)
                     window?.makeFirstResponder(session.view)
                 }
             }
@@ -789,8 +790,10 @@ private struct CopyAnswerButton: View {
 private struct UsageButton: View {
     let terminal: UUID
     let kind: AgentKind
-    /// Types /compact at the agent's prompt, unsent.
-    let compact: () -> Void
+    /// The agent is at its prompt: not answering, not waiting for an approval (typing there could answer it).
+    let atPrompt: Bool
+    /// Types a command at the agent's prompt, unsent.
+    let type: (String) -> Void
     @ObservedObject private var usage = UsageStore.shared
     @State private var open = false
     @State private var hovering = false
@@ -810,9 +813,9 @@ private struct UsageButton: View {
                   ?? String(localized: "Usage"))
             .accessibilityLabel(Text("Usage"))
             .popover(isPresented: $open, arrowEdge: .bottom) {
-                UsageCard(kind: kind, limits: limits, session: session) {
+                UsageCard(kind: kind, limits: limits, session: session, atPrompt: atPrompt) { command in
                     open = false
-                    compact()
+                    type(command)
                 }
             }
             .onChange(of: open) {
@@ -855,17 +858,20 @@ private struct UsageCard: View {
     let kind: AgentKind
     let limits: [AgentUsage.Limit]
     let session: AgentUsage?
-    let compact: () -> Void
+    let atPrompt: Bool
+    let type: (String) -> Void
     @ObservedObject private var usage = UsageStore.shared
     @State private var hovering = false
+    @State private var hoveringModel = false
 
     /// From this much context used, the number turns orange and the compact button shows (12-13).
     static let compactFrom: Double = 70
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
+            HStack(spacing: 0) {
                 Text(verbatim: Agents.adapter(kind).name).font(.system(size: 13, weight: .semibold))
+                if let model = session?.model { modelButton(model) }
                 Spacer()
                 // Color.clear keeps the hover area alive while the button is hidden: an empty view gets no hover events.
                 // The button sits at the trailing edge, in line with the percentages below (12-15: centred in the hover
@@ -887,7 +893,7 @@ private struct UsageCard: View {
                         .foregroundStyle(high ? AnyShapeStyle(Color.orange) : AnyShapeStyle(.secondary))
                     // Typed, not sent: compacting drops detail for good, and /compact takes what to keep (12-13).
                     if high {
-                        Button(action: compact) {
+                        Button { type("/compact ") } label: {
                             Image(systemName: "arrow.down.right.and.arrow.up.left")
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(Color.orange)
@@ -898,10 +904,34 @@ private struct UsageCard: View {
                     }
                 }
                 .font(.system(size: 12))
+                if let percent = session.contextPercent {
+                    UsageBar(percent: percent, color: high ? .orange : .accentColor)
+                        .padding(.top, -6)
+                }
             }
         }
         .padding(14)
         .frame(width: 260)
+    }
+
+    /// The model beside the agent's name; a click types /model, unsent: a draft at the prompt would otherwise go out with
+    /// it, and the agent's own list knows which models the plan has.
+    private func modelButton(_ model: String) -> some View {
+        Button { if atPrompt { type("/model") } } label: {
+            HStack(spacing: 3) {
+                Text(verbatim: " · " + model).lineLimit(1).truncationMode(.middle)
+                Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
+                    .opacity(hoveringModel && atPrompt ? 1 : 0)
+            }
+            .font(.system(size: 13))
+            .foregroundStyle(hoveringModel && atPrompt ? .primary : .secondary)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .allowsHitTesting(atPrompt)
+        .onHover { hoveringModel = $0 }
+        .help("Type /model in the terminal. In its list, Return also changes the default for new sessions; S changes this session only.")
+        .accessibilityLabel(Text(verbatim: model))
     }
 
     /// Shown while the pointer is near the button (12-12: over the whole card it drew the eye away from the numbers),
@@ -934,9 +964,7 @@ private struct UsageCard: View {
                 Text(verbatim: "\(Int(limit.usedPercent.rounded()))%").monospacedDigit().foregroundStyle(.secondary)
             }
             .font(.system(size: 12))
-            ProgressView(value: min(limit.usedPercent, 100), total: 100)
-                .progressViewStyle(.linear)
-                .tint(UsageButton.color(limit.usedPercent))
+            UsageBar(percent: limit.usedPercent, color: UsageButton.color(limit.usedPercent), mark: AgentUsage.elapsed(limit))
             if let resets = limit.resetsAt {
                 Text(Self.resetText(resets))
                     .font(.system(size: 11)).foregroundStyle(.tertiary)
@@ -963,9 +991,38 @@ private struct UsageCard: View {
 
     private func contextText(_ usage: AgentUsage) -> String {
         var parts: [String] = []
-        if let tokens = usage.contextTokens { parts.append(AgentUsage.compact(tokens)) }
+        if let tokens = usage.contextTokens {
+            parts.append(AgentUsage.compact(tokens) + (usage.shownContextSize.map { " / " + AgentUsage.compact($0) } ?? ""))
+        }
         if let percent = usage.contextPercent { parts.append("\(Int(percent.rounded()))%") }
         return parts.joined(separator: " · ")
+    }
+}
+
+/// A usage bar, with a mark at the share of the limit's window that has passed: a fill short of the mark is use slower
+/// than the clock. Claude Code's own /usage draws the same mark.
+private struct UsageBar: View {
+    let percent: Double
+    let color: Color
+    var mark: Double?
+
+    var body: some View {
+        let bar = ProgressView(value: min(max(percent, 0), 100), total: 100)
+            .progressViewStyle(.linear)
+            .tint(color)
+        if let mark {
+            bar.overlay {
+                GeometryReader { box in
+                    RoundedRectangle(cornerRadius: 1)
+                        .fill(Color.primary.opacity(0.7))
+                        .frame(width: 2, height: 11)
+                        .position(x: min(max(box.size.width * mark, 1), box.size.width - 1), y: box.size.height / 2)
+                }
+            }
+            .help("The mark shows how much of the time has passed")
+        } else {
+            bar
+        }
     }
 }
 
@@ -1210,13 +1267,16 @@ final class TerminalWindow: NSWindow, NSWindowDelegate {
     private(set) static weak var claimant: TerminalWindow?
     /// The document group that took over this window's terminals; the window only stays until the document is on screen.
     var successor: ObjectIdentifier?
+    /// The sidebar's folders, handed on when a document group and a terminal window take each other's place.
+    private(set) var tree = FileTree()
 
-    static func make(frame: NSRect?) -> TerminalWindow {
+    static func make(frame: NSRect?, tree: FileTree? = nil) -> TerminalWindow {
         let rect = frame ?? NSRect(x: 0, y: 0, width: 1000, height: 680)
         let window = TerminalWindow(contentRect: rect,
                                     styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                                     backing: .buffered, defer: false)
         if let frame { window.setFrame(frame, display: false) } else { window.center() }
+        if let tree { window.tree = tree }
         window.isReleasedWhenClosed = false
         window.isRestorable = false
         window.title = String(localized: "Terminal")
@@ -1232,7 +1292,7 @@ final class TerminalWindow: NSWindow, NSWindowDelegate {
         window.animationBehavior = .none
         window.backgroundColor = AppSettings.shared.chromeColor
         window.delegate = window
-        window.contentView = NSHostingView(rootView: TerminalWindowContent(window: window))
+        window.contentView = NSHostingView(rootView: TerminalWindowContent(window: window, tree: window.tree))
         open.append(window)
         claimant = window
         AppDelegate.showInDock()
@@ -1272,9 +1332,9 @@ final class TerminalWindow: NSWindow, NSWindowDelegate {
 /// so ⌘N opened another terminal tab instead of a document. Opening a file brings a document back into this window's place.
 private struct TerminalWindowContent: View {
     let window: NSWindow
+    let tree: FileTree
     @ObservedObject private var store = TerminalStore.shared
     @ObservedObject private var settings = AppSettings.shared
-    @StateObject private var tree = FileTree()
 
     var body: some View {
         TileArea(window: window, sidebarShown: settings.showSidebar && !settings.workspaceFolders.isEmpty, ownCanvas: false,

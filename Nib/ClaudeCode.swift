@@ -96,6 +96,8 @@ struct ClaudeCode: AgentAdapter {
             }
         }
         usage.costUSD = number((report["cost"] as? [String: Any])?["total_cost_usd"])
+        let model = report["model"] as? [String: Any]
+        usage.model = ["display_name", "id"].lazy.compactMap { model?[$0] as? String }.first { !$0.isEmpty }
         return usage
     }
 

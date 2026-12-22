@@ -7,6 +7,13 @@ enum EditorMode: String, CaseIterable {
 }
 
 /// One per document window: the SwiftUI toolbar, the file watcher and the editor in the web view communicate through it.
+/// A window's sidebar, beyond the shared setting.
+@MainActor
+final class WindowSidebar: ObservableObject {
+    /// The sidebar is set to show but this window folded it away because it became too narrow (see WindowContent).
+    @Published var folded = false
+}
+
 @MainActor
 final class EditorController: ObservableObject {
     @Published var mode: EditorMode = .read
@@ -21,8 +28,16 @@ final class EditorController: ObservableObject {
     @Published var showWordCount = false
     /// Quick Open / Search in Workspace panel shown over this window (nil when closed).
     @Published var finder: FinderKind?
-    /// The sidebar is set to show but this window folded it away because it became too narrow (see DocumentView).
-    @Published var sidebarFolded = false
+    /// The sidebar of the window the document shows in, shared by its tabs.
+    var sidebar = WindowSidebar()
+    var sidebarFolded: Bool {
+        get { sidebar.folded }
+        set {
+            // The menus follow the controller (ActiveEditor).
+            objectWillChange.send()
+            sidebar.folded = newValue
+        }
+    }
     /// What this window actually shows: the shared setting, unless folded here.
     var sidebarVisible: Bool { AppSettings.shared.showSidebar && !sidebarFolded }
     /// The menu command and title-bar button: in a folded window they bring the sidebar back instead of turning the setting off.

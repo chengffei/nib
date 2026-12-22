@@ -38,7 +38,8 @@ final class TerminalSession: Identifiable {
     let view: GhosttyTerminalView
     let workingDirectory: String
     /// A name the user gave the tab; nil shows what runs in it.
-    var customName: String?
+    var tabName = TabName()
+    var customName: String? { tabName.text }
     /// Window title set by the shell or the program in it.
     var title: String?
     /// The program asked for attention (bell, or a desktop notification such as Claude Code finishing) while its tab was not being looked at.
@@ -201,7 +202,8 @@ final class TerminalStore: ObservableObject {
         NotificationCenter.default.addObserver(forName: WindowTabs.groupClosed, object: nil, queue: .main) { note in
             guard let id = note.object as? ObjectIdentifier else { return }
             let frame = note.userInfo?["frame"] as? NSRect
-            MainActor.assumeIsolated { TerminalStore.shared.groupClosed(id, frame: frame) }
+            let tree = note.userInfo?["tree"] as? FileTree
+            MainActor.assumeIsolated { TerminalStore.shared.groupClosed(id, frame: frame, tree: tree) }
         }
         // With the System theme, light/dark follows macOS: recolour the terminals when it flips.
         DistributedNotificationCenter.default().addObserver(forName: Notification.Name("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main) { _ in
@@ -440,8 +442,7 @@ final class TerminalStore: ObservableObject {
     }
 
     func rename(_ session: TerminalSession, to name: String) {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        session.customName = trimmed.isEmpty ? nil : trimmed
+        SessionList.shared.renameTab(session, to: name)
         changed()
     }
 
@@ -560,11 +561,11 @@ final class TerminalStore: ObservableObject {
     /// A document group closed its last tab. Live terminals are kept in a terminal window at the same place.
     /// With no terminal but a workspace, the window stays as the workspace window: the workspace is the user's folders and
     /// stays on screen whatever is open, as VS Code keeps its explorer when the last editor closes (12-10).
-    private func groupClosed(_ id: ObjectIdentifier, frame: NSRect?) {
+    private func groupClosed(_ id: ObjectIdentifier, frame: NSRect?, tree: FileTree?) {
         guard let tabs = owners[id], !tabs.sessions.isEmpty else {
             openOwners.remove(id)
             if !quitting, !WindowTabs.shared.quitting, !AppSettings.shared.workspaceFolders.isEmpty {
-                TerminalWindow.make(frame: frame).makeKeyAndOrderFront(nil)
+                TerminalWindow.make(frame: frame, tree: tree).makeKeyAndOrderFront(nil)
             }
             return
         }
@@ -574,7 +575,7 @@ final class TerminalStore: ObservableObject {
             tabs.sessions.forEach { $0.end() }
             return
         }
-        let window = TerminalWindow.make(frame: frame)
+        let window = TerminalWindow.make(frame: frame, tree: tree)
         transfer(from: id, to: ObjectIdentifier(window))
         openOwners.insert(ObjectIdentifier(window))
         window.makeKeyAndOrderFront(nil)
@@ -609,7 +610,7 @@ final class TerminalStore: ObservableObject {
                 open: openOwners.contains(id),
                 selected: tabs.selected,
                 tabs: tabs.sessions.map { session in
-                    TerminalRestore.Tab(id: session.id, name: session.customName,
+                    TerminalRestore.Tab(id: session.id, name: session.tabName.text, nameSession: session.tabName.session,
                                         directory: Self.currentDirectory(of: session) ?? session.workingDirectory,
                                         claudeSession: session.agentSession?.id,
                                         agent: session.agentSession?.kind)
@@ -631,8 +632,9 @@ final class TerminalStore: ObservableObject {
         for tab in owners.flatMap(\.tabs) {
             let directory = FileManager.default.fileExists(atPath: tab.directory) ? tab.directory : NSHomeDirectory()
             let session = addSession(to: id, workingDirectory: directory, sessionID: tab.id)
-            session.customName = tab.name
+            session.tabName = TabName(text: tab.name, session: tab.nameSession)
             if let resumed = tab.claudeSession { session.resuming = (resumed, tab.agent ?? .claude) }
+            SessionList.shared.restored(session)
             if let resumed = tab.claudeSession, let command = Agents.adapter(tab.agent ?? .claude).resumeCommand(sessionID: resumed) {
                 session.view.sendText(command)
                 session.view.pressReturn()

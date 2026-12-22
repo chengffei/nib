@@ -38,6 +38,9 @@ final class ScrollbarModel: ObservableObject {
     func attach(_ scrollView: NSScrollView) {
         guard self.scrollView !== scrollView else { return }
         self.scrollView = scrollView
+        // Selection in these lists only carries the click (FileList.picked): the system's blue flashed for two frames
+        // before it was cleared (12-22). Rows draw their own hover and current marks.
+        (scrollView.documentView as? NSTableView)?.selectionHighlightStyle = .none
         observers.forEach(NotificationCenter.default.removeObserver)
         let clip = scrollView.contentView
         clip.postsBoundsChangedNotifications = true

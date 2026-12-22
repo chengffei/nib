@@ -148,7 +148,21 @@ let usage = claude.usage(from: [
     "context_window": ["used_percentage": 12, "context_window_size": 200000,
                        "current_usage": ["input_tokens": 10, "cache_creation_input_tokens": 1000, "cache_read_input_tokens": 200000]],
     "cost": ["total_cost_usd": 1.5],
+    "model": ["id": "claude-opus-5-6", "display_name": "Opus 5.6"],
 ])
+check(usage.model == "Opus 5.6", "model name")
+do {
+    let now = Date(timeIntervalSince1970: 1_000_000)
+    func elapsed(_ left: Double?, _ minutes: Int?) -> Double? {
+        AgentUsage.elapsed(AgentUsage.Limit(usedPercent: 1, resetsAt: left.map { now.addingTimeInterval($0) }, windowMinutes: minutes), now: now)
+    }
+    check(abs((elapsed(12060, 300) ?? 0) - 0.33) < 1e-9 && elapsed(20000, 300) == 0, "share of the window passed")
+    check(elapsed(nil, 300) == nil && elapsed(60, nil) == nil && elapsed(-1, 300) == nil, "no mark without a reset, a length, or once reset")
+    check(AgentUsage(contextPercent: 10, contextTokens: 98043, contextSize: 1_000_000).shownContextSize == 1_000_000, "context size shown")
+    check(AgentUsage(contextPercent: 33, contextTokens: 132_368, contextSize: 1_000_000).shownContextSize == nil, "context size left out when the percentage is of another size")
+    check(AgentUsage.compact(1_000_000) == "1M", "whole millions")
+}
+check(claude.usage(from: ["model": ["id": "deepseek-chat"]]).model == "deepseek-chat" && claude.usage(from: [:]).model == nil, "model id without a name; no model")
 check(usage.limits == [AgentUsage.Limit(usedPercent: 23.5, resetsAt: Date(timeIntervalSince1970: 1738425600), windowMinutes: 300),
                        AgentUsage.Limit(usedPercent: 41.2, resetsAt: nil, windowMinutes: 10080)], "limits, shortest window first")
 check(usage.contextTokens == 201010 && usage.contextPercent == 12 && usage.costUSD == 1.5, "context and cost")
@@ -189,6 +203,8 @@ do {
     check(shown == ["b", "c", "a"], "running, then noted or many-turn recent sessions, latest first; marked ones apart: \(shown)")
     check(registry.shown(live: [], missing: ["a"], now: now).map(\.id) == ["c"], "few-turn and gone sessions left out")
     check(registry.shown(live: [], missing: [], now: now, limit: 1).map(\.id) == ["c"], "limit")
+    check(registry.shown(live: ["b"], listed: ["b"], now: now).map(\.id) == ["c", "a"], "a running session listed with the open tabs is not repeated")
+    check(registry.shown(live: ["b"], now: now, limit: 1).map(\.id) == ["b", "c"], "running sessions listed nowhere else do not count in the limit")
     do {
         var marks = registry
         marks.pin("a", true, now: t0 + 100)
@@ -235,6 +251,43 @@ do {
     check(SessionRegistry.daysLeft(registry.entry("d")!, keepDays: nil) == nil, "agents that keep transcripts have no expiry")
     let encoded = try! JSONEncoder().encode(registry)
     check((try? JSONDecoder().decode(SessionRegistry.self, from: encoded)) == registry, "round-trips through JSON")
+}
+
+// One name for a session and its tab
+do {
+    func make(_ notes: [String: String?]) -> SessionRegistry {
+        var r = SessionRegistry()
+        for (id, note) in notes { r.started(id, agent: .claude, directory: "/p", transcript: nil); r.note(id, note) }
+        return r
+    }
+    var r = make(["a": nil, "b": nil, "c": "C"]), tab = TabName()
+    r.began("a", in: &tab, resuming: nil)
+    check(tab == TabName() && r.entry("a")?.note == nil, "names: nothing named, automatic titles stay")
+    r.renameTab(&tab, to: "  Work ", running: "a")
+    check(tab == TabName(text: "Work", session: "a") && r.entry("a")?.note == "Work", "names: a tab's rename names its session")
+    r.renameSession("a", to: "Later", tab: &tab)
+    check(tab.text == "Later" && r.entry("a")?.note == "Later", "names: a rename in the list names the tab")
+    r.began("b", in: &tab, resuming: nil)
+    check(tab == TabName(text: "Later", session: "a") && r.entry("b")?.note == nil, "names: /clear keeps the tab's name, the new session does not take it")
+    r.renameSession("b", to: " ", tab: &tab)
+    check(tab.text == "Later", "names: clearing an unnamed session leaves another session's name on the tab")
+    var again = tab
+    r.restored("b", in: &again)
+    check(again.text == "Later" && r.entry("b")?.note == nil, "names: still so after a relaunch")
+    r.began("c", in: &tab, resuming: nil)
+    check(tab == TabName(text: "C", session: "c") && r.entry("a")?.note == "Later", "names: a named session resumed in a tab shows its name")
+    r.renameSession("c", to: "", tab: &tab)
+    check(tab == TabName() && r.entry("c")?.note == nil, "names: an empty name goes back to the automatic one on both")
+    r.renameTab(&tab, to: "Deploy", running: nil)
+    r.began("b", in: &tab, resuming: nil)
+    check(r.entry("b")?.note == "Deploy" && tab.session == "b", "names: named before the agent started, the first session takes it")
+    r.started("b2", agent: .claude, directory: "/p", transcript: nil)
+    r.began("b2", in: &tab, resuming: "b")
+    check(r.entry("b2")?.note == "Deploy", "names: resumed under a new id")
+    var old = make(["x": nil, "y": "Y", "z": "Z"])
+    var x = TabName(text: "X"), y = TabName(), z = TabName(text: "Tab")
+    old.restored("x", in: &x); old.restored("y", in: &y); old.restored("z", in: &z)
+    check(old.entry("x")?.note == "X" && y.text == "Y" && old.entry("z")?.note == "Tab" && z.text == "Tab", "names: tabs saved before, either name used, the tab's over the list's")
 }
 
 // ClaudeTranscript.markdown

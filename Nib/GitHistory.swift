@@ -14,6 +14,8 @@ final class GitHistory: ObservableObject {
     @Published private(set) var head = ""
     @Published private(set) var webURL: URL?
     @Published private(set) var loading = false
+    /// Git has answered at least once (also when there was nothing to list).
+    @Published private(set) var loaded = false
     @Published private(set) var reachedEnd = false
     @Published private(set) var details: [String: Detail] = [:]
 
@@ -61,7 +63,8 @@ final class GitHistory: ObservableObject {
     }
 
     private func load(count: Int) {
-        guard let git = Git.executable, !loading else { return }
+        guard let git = Git.executable else { loaded = true; return }
+        guard !loading else { return }
         loading = true
         let path = repo.path
         let file = self.file
@@ -70,7 +73,6 @@ final class GitHistory: ObservableObject {
             let arguments = file.map { ["log", "--follow", "-n\(count)", "--format=\(GitLog.format)", "--", $0] }
                 ?? ["log", "--all", "--topo-order", "-n\(count)", "--format=\(GitLog.format)"]
             let log = Git.run(git, ["-C", path] + arguments) ?? ""
-""
             let head = Git.run(git, ["-C", path, "rev-parse", "HEAD"])?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let branch = Git.run(git, ["-C", path, "branch", "--show-current"])?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let remote = Git.run(git, ["-C", path, "remote", "get-url", "origin"]) ?? ""
@@ -90,6 +92,7 @@ final class GitHistory: ObservableObject {
                 self.reachedEnd = commits.count < count
                 self.signature = signature
                 self.loading = false
+                self.loaded = true
             }
         }
     }

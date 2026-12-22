@@ -9,6 +9,31 @@ struct GitHistoryView: View {
     @State private var repositories: [URL] = []
     @State private var chosen: URL?
     @State private var documentRepo: URL?
+    /// Git has been asked at least once: before that, "no repository" is not known.
+    @State private var located = false
+    /// The history on screen. A repository's or a document's list not loaded yet leaves the one before it in place until it
+    /// is: the first look at each document's commits blanked the view (12-22).
+    @State private var shown: GitHistory?
+
+    /// What git answered last, for a view made anew (the sidebar shown again or sliding out, another window): it starts
+    /// from this and git's own answer follows. Starting empty blanked the commits for about 100 ms each time (12-22).
+    private struct Located {
+        var workspace: [String] = []
+        var repositories: [URL] = []
+        var latest: URL?
+        /// By the document's folder; an empty path stands for no saved document.
+        var byFolder: [String: URL] = [:]
+    }
+    private static var last: Located?
+    private static func folder(of document: URL?) -> String { document?.deletingLastPathComponent().path ?? "" }
+
+    init(documentURL: URL?) {
+        self.documentURL = documentURL
+        guard let last = Self.last, last.workspace == AppSettings.shared.workspaceFolders else { return }
+        _repositories = State(initialValue: last.repositories)
+        _documentRepo = State(initialValue: last.byFolder[Self.folder(of: documentURL)] ?? last.latest)
+        _located = State(initialValue: true)
+    }
     /// The header's document button: only the commits that touched the document shown (12-21). Shared by all windows.
     @AppStorage("commitsOfDocument") private var ofDocument = false
 
@@ -25,10 +50,18 @@ struct GitHistoryView: View {
     var body: some View {
         Group {
             if let repo {
-                let file = ofDocument ? documentPath : nil
-                GitHistoryList(history: GitHistory.of(repo, file: file), repositories: repositories,
+                let wanted = GitHistory.of(repo, file: ofDocument ? documentPath : nil)
+                let history = wanted.loaded ? wanted : shown ?? wanted
+                GitHistoryList(history: history, repositories: repositories,
                                documentPath: documentPath, ofDocument: $ofDocument) { chosen = $0 }
-                    .id("\(repo.path)\n\(file ?? "")")
+                    .id(ObjectIdentifier(history))
+                    .task(id: ObjectIdentifier(wanted)) {
+                        wanted.activate()
+                        for await loaded in wanted.$loaded.values where loaded { break }
+                        if !Task.isCancelled { shown = wanted }
+                    }
+            } else if !located {
+                Color.clear
             } else {
                 VStack(spacing: 8) {
                     Image(systemName: "clock.arrow.circlepath").font(.system(size: 22, weight: .light)).foregroundStyle(.tertiary)
@@ -46,8 +79,17 @@ struct GitHistoryView: View {
         let (found, all) = await Task.detached {
             (GitHistory.repository(for: document, workspace: workspace), GitHistory.repositories(in: workspace))
         }.value
+        // Switched to another document meanwhile: its own look-up answers.
+        guard !Task.isCancelled else { return }
+        var last = Self.last ?? Located()
+        if last.workspace != workspace { last = Located(workspace: workspace) }
+        last.repositories = all
+        last.latest = found
+        last.byFolder[Self.folder(of: document)] = found
+        Self.last = last
         documentRepo = found
         repositories = all
+        located = true
         // A repository picked by hand gives way when the document moves to another repository.
         if let chosen, chosen != found, documentURL != nil { self.chosen = nil }
     }

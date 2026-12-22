@@ -9,7 +9,10 @@
 "Usage" = "Usage";
 "5-hour limit" = "5-hour limit";
 "Weekly limit" = "Weekly limit";
+"Type /model in the terminal. In its list, Return also changes the default for new sessions; S changes this session only." = "Type /model in the terminal. In its list, Return also changes the default for new sessions; S changes this session only.";
+"The mark shows how much of the time has passed" = "The mark shows how much of the time has passed";
 "Context" = "Context";
+"Open Tabs" = "Open Tabs";
 "Resets %@" = "Resets %@";
 "Resets in %@" = "Resets in %@";
 "Claude Code already runs a status line (%@). Nib leaves it as it is." = "Claude Code already runs a status line (%@). Nib leaves it as it is.";

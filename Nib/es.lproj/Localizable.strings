@@ -192,8 +192,6 @@
 "Inbox — what each terminal tab is doing" = "Bandeja de entrada: qué hace cada pestaña de terminal";
 "Nothing needs you right now." = "Ahora no hay nada que requiera tu atención.";
 "Today" = "Hoy";
-"Yesterday" = "Ayer";
-"Earlier" = "Antes";
 "Session ended" = "Sesión terminada";
 "Waiting for your approval: %@" = "Espera tu aprobación: %@";
 "Waiting for your approval" = "Espera tu aprobación";
@@ -222,7 +220,10 @@
 "Usage" = "Uso";
 "5-hour limit" = "Límite de 5 horas";
 "Weekly limit" = "Límite semanal";
+"Type /model in the terminal. In its list, Return also changes the default for new sessions; S changes this session only." = "Escribir /model en el terminal. En la lista, Retorno también cambia el modelo por omisión de las sesiones nuevas; S cambia solo esta sesión.";
+"The mark shows how much of the time has passed" = "La marca indica cuánto tiempo ha pasado";
 "Context" = "Contexto";
+"Open Tabs" = "Pestañas abiertas";
 "Couldn’t refresh the usage" = "No se pudo actualizar el uso";
 "Claude Code already runs a status line (%@). Nib leaves it as it is." = "Claude Code ya usa una línea de estado (%@). Nib no la toca.";
 "%@: %lld%% used" = "%@: %lld %% usado";
@@ -250,7 +251,6 @@
 "Dismiss" = "Cerrar";
 "Go to tab" = "Ir a la pestaña";
 "Remove from list" = "Quitar de la lista";
-"Edit note…" = "Editar nota…";
 "Pin" = "Fijar";
 "Unpin" = "Desfijar";
 "Copy resume command" = "Copiar comando de reanudación";
@@ -272,7 +272,7 @@
 "Connected, the inbox and tabs follow Claude Code and its sessions resume after a restart. Adds hooks to ~/.claude/settings.json (a backup is kept); they do nothing outside Nib." = "Conectado, la bandeja y las pestañas siguen a Claude Code y sus sesiones se reanudan tras reiniciar. Añade hooks a ~/.claude/settings.json (se conserva una copia); fuera de Nib no hacen nada.";
 "Usage shows limits and context beside the inbox bell. Sets Nib as Claude Code’s status line, using no tokens; an existing status line is never replaced." = "Uso muestra límites y contexto junto a la campana. Establece Nib como línea de estado de Claude Code, sin gastar tokens; una línea de estado existente nunca se reemplaza.";
 "Connected, the same for Codex. Adds hooks to ~/.codex/hooks.json and turns them on in ~/.codex/config.toml (backups are kept); Codex asks you to trust them at its next start." = "Conectado, lo mismo para Codex. Añade hooks a ~/.codex/hooks.json y los activa en ~/.codex/config.toml (se conservan copias); Codex pedirá confiar en ellos al arrancar.";
-"Reopened tabs resume the agent sessions that ran in them. The list, under the inbox bell, resumes any past session with a click; pin or note the ones to come back to." = "Las pestañas reabiertas reanudan las sesiones de agente que corrían en ellas. La lista, bajo la campana de la bandeja, reanuda cualquier sesión pasada con un clic; fija o anota las que quieras retomar.";
+"Reopened tabs resume the agent sessions that ran in them. The list, under the inbox bell, resumes any past session with a click; pin or rename the ones to come back to." = "Las pestañas reabiertas reanudan las sesiones de agente que corrían en ellas. La lista, bajo la campana de la bandeja, reanuda cualquier sesión pasada con un clic; fija o renombra las que quieras retomar.";
 "Folder: %@" = "Carpeta: %@";
 "Session: %@" = "Sesión: %@";
 "Started: %@" = "Iniciada: %@";

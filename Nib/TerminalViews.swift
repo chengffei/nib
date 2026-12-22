@@ -302,15 +302,18 @@ private struct TileOutline: NSViewRepresentable {
 
     func updateNSView(_ view: OutlineView, context: Context) {
         let colors: [(NSColor, CGFloat)]
+        // The card with the keyboard, while the document and the terminal are both in view: a clear accent edge (12-22:
+        // at 1 pt and half strength it was missed). The others have none in the light theme: two hairlines either side of
+        // a gap made it read wider than the margin round the window, which has only one.
         if focused {
-            colors = [(NSColor.controlAccentColor.withAlphaComponent(0.5), 0), (NSColor.controlAccentColor.withAlphaComponent(0.5), 1)]
+            colors = [(NSColor.controlAccentColor.withAlphaComponent(0.8), 0), (NSColor.controlAccentColor.withAlphaComponent(0.8), 1)]
         } else if settings.theme == .dark {
             // Quieter than it was (0.85 at 1.5 pt, 12-16): a hint of where the keyboard is, not a frame round the page.
             colors = [(.white.withAlphaComponent(0.22), 0), (.white.withAlphaComponent(0.09), 0.12), (.white.withAlphaComponent(0.06), 1)]
         } else {
-            colors = [(.black.withAlphaComponent(0.05), 0), (.black.withAlphaComponent(0.07), 0.88), (.black.withAlphaComponent(0.16), 1)]
+            colors = [(.clear, 0), (.clear, 1)]
         }
-        view.apply(colors)
+        view.apply(colors, width: focused ? 1.5 : 1)
     }
 
     final class OutlineView: NSView {
@@ -344,7 +347,8 @@ private struct TileOutline: NSViewRepresentable {
             CATransaction.commit()
         }
 
-        func apply(_ stops: [(NSColor, CGFloat)]) {
+        func apply(_ stops: [(NSColor, CGFloat)], width: CGFloat) {
+            edge.borderWidth = width
             effectiveAppearance.performAsCurrentDrawingAppearance {
                 gradient.colors = stops.map { $0.0.cgColor }
             }

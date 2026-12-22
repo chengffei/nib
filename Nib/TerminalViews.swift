@@ -27,17 +27,19 @@ struct TileLayout: Layout {
     /// A gap is being dragged: the terminal follows the pointer exactly, with no snapping and no minimum for the document.
     /// Snapping and the minimum are settled when the drag ends (TileGap.commit).
     var live = false
+    /// Only the terminal is in view (it covers the document, no sidebar): one card, so it fills the window with no margin
+    /// and no gap (12-21: the margin read as a thick frame with nothing beside it to set apart).
+    var single = false
 
-    // Native layout (12-21, as Finder and Xcode on macOS 26): the document and the terminal run to the window's edges,
-    // split by a hairline; only the sidebar floats, as a panel inset from the window's edges. Before, every pane was a card
-    // on a blurred canvas, and the gaps, the margin and three different corner curves never read as one.
-    /// The floating sidebar's margin from the window's edges and from the document beside it (the resize handle).
-    static let inset: CGFloat = 6
-    /// The hairline between the document and the terminal; the grab area reaches 4 pt past it on each side (TileGap).
-    static let gap: CGFloat = 1
-    /// The sidebar panel's corners: concentric with the window's (about 16 pt on macOS 26) less the 6 pt margin.
-    static let cardRadius: CGFloat = 10
-    /// Above a bar along the window's top (the document's, or the terminal's when it reaches the top), level with the traffic lights.
+    /// Margin round the cards when there are several: 4 pt (8 until 12-09, 6 until 12-21). The gap between cards stays 6,
+    /// wide enough to grab and resize.
+    static let inset: CGFloat = 4
+    /// Between cards: 4 pt (6 until 12-21, read too wide). The grab area reaches 4 pt past it on each side (TileGap).
+    static let gap: CGFloat = 4
+    /// Cards' corners, concentric with the window's (about 16 pt on macOS 26) less the 4 pt margin (12-21: 10 read as a
+    /// different curve from the window's).
+    static let cardRadius: CGFloat = 12
+    /// Above the document's bar when it is alone in the window (not a margin: it lines the bar up with the traffic lights).
     static let barTop: CGFloat = 6
     /// The document keeps at least this much room.
     static let minMain: CGFloat = 160
@@ -60,25 +62,37 @@ struct TileLayout: Layout {
             subviews[index].place(at: rect.origin, proposal: ProposedViewSize(width: max(rect.width, 0), height: max(rect.height, 0)))
         }
         let hidden = CGRect(origin: bounds.origin, size: .zero)
+        if tiled, single {
+            for index in [0, 3, 4] { place(index, hidden) }
+            place(2, bounds)
+            // Still a handle to drag the terminal back: at the bottom it is the overlay on the terminal's top; at the sides here.
+            switch position {
+            case .bottom: place(1, hidden)
+            case .left: place(1, CGRect(x: bounds.maxX - Self.gap - 4, y: bounds.minY, width: Self.gap, height: bounds.height))
+            case .right: place(1, CGRect(x: bounds.minX + 4, y: bounds.minY, width: Self.gap, height: bounds.height))
+            }
+            return
+        }
         guard tiled else {
             place(0, bounds)
             for index in 1...4 { place(index, hidden) }
             return
         }
         let gap = Self.gap
-        var area = bounds
+        // 4 pt at the sides and bottom; 6 at the top, where the cards' bars hold the traffic lights and must sit level with
+        // them (12-21: a 4 pt top put the bars 2 pt above the lights).
+        var area = CGRect(x: bounds.minX + Self.inset, y: bounds.minY + Self.barTop,
+                          width: bounds.width - Self.inset * 2, height: bounds.height - Self.barTop - Self.inset)
         if sidebarShown {
-            let margin = Self.inset
-            let width = max(0, min(sidebarWidth, bounds.width - margin * 2 - Self.minMain))
-            let panelHeight = bounds.height - margin * 2
+            let width = max(0, min(sidebarWidth, area.width - gap - Self.minMain))
             if sidebarSide == .left {
-                place(4, CGRect(x: bounds.minX + margin, y: bounds.minY + margin, width: width, height: panelHeight))
-                place(3, CGRect(x: bounds.minX + margin + width, y: bounds.minY, width: margin, height: bounds.height))
-                area = CGRect(x: bounds.minX + margin * 2 + width, y: bounds.minY, width: bounds.width - margin * 2 - width, height: bounds.height)
+                place(4, CGRect(x: area.minX, y: area.minY, width: width, height: area.height))
+                place(3, CGRect(x: area.minX + width, y: area.minY, width: gap, height: area.height))
+                area = CGRect(x: area.minX + width + gap, y: area.minY, width: area.width - width - gap, height: area.height)
             } else {
-                place(4, CGRect(x: bounds.maxX - margin - width, y: bounds.minY + margin, width: width, height: panelHeight))
-                place(3, CGRect(x: bounds.maxX - margin * 2 - width, y: bounds.minY, width: margin, height: bounds.height))
-                area = CGRect(x: bounds.minX, y: bounds.minY, width: bounds.width - margin * 2 - width, height: bounds.height)
+                place(4, CGRect(x: area.maxX - width, y: area.minY, width: width, height: area.height))
+                place(3, CGRect(x: area.maxX - width - gap, y: area.minY, width: gap, height: area.height))
+                area = CGRect(x: area.minX, y: area.minY, width: area.width - width - gap, height: area.height)
             }
         } else {
             place(3, hidden)
@@ -90,9 +104,10 @@ struct TileLayout: Layout {
             place(2, hidden)
             return
         }
-        // The terminal can take the whole area: dragged to within `snap` of the far edge (or maximized from its tab bar), the
-        // document folds away. At the sides the hairline stays at the far edge, to drag it back; at the bottom the handle is
-        // the strip on the terminal's top edge (TileArea). Short of that the document keeps minMain.
+        // The terminal can take the whole area: dragged to within `snap` of the far edge (or maximized from its tab bar),
+        // the document folds away and only the gap stays at that edge, to drag it back. At the bottom the gap moves into
+        // the window's top margin instead, so the terminal's top lines up with the sidebar (12-09: it sat 6 pt lower);
+        // at the sides the margin may hold the sidebar's own gap, so it stays in the area. Short of that the document keeps minMain.
         let snap = Self.snap
         func size(available: CGFloat) -> CGFloat? {
             if live { return max(0, min(terminalSize, available)) }
@@ -154,22 +169,28 @@ struct TileArea<Main: View, Sidebar: View>: View {
     var body: some View {
         let open = store.isOpen(window)
         let tiled = open || sidebarShown
+        let key = activeState == .key
+        let terminalFocused = store.isFocused(window)
+        // With the terminal maximized it is the only place to type: nothing to tell apart (12-16).
+        let outlined = open && key && !TerminalSize.isMaximized(settings)
         let position = settings.terminalPosition
         let card = RoundedRectangle(cornerRadius: TileLayout.cardRadius, style: .continuous)
         // On the left its bar also holds the traffic lights.
         let sidebarWidth = max(liveSidebar ?? settings.sidebarWidth, settings.sidebarSide == .left ? TileLayout.minSidebar : 0)
         let corner = corner(open: open, sidebarWidth: sidebarWidth)
-        // The terminal's bar is along the window's top when it is beside the document or has the whole area.
-        let terminalAtTop = position != .bottom || covers(sidebarWidth: sidebarWidth)
+        // The terminal alone in view fills the window, square-cornered (the window's own corners round it).
+        let single = open && !sidebarShown && covers(sidebarWidth: sidebarWidth)
         TileLayout(tiled: tiled, terminalOpen: open, position: position,
                    terminalSize: liveTerminal ?? (position == .bottom ? settings.terminalHeight : settings.terminalWidth),
                    sidebarShown: sidebarShown, sidebarSide: settings.sidebarSide, sidebarWidth: sidebarWidth,
-                   live: liveTerminal != nil) {
+                   live: liveTerminal != nil, single: single) {
             main
                 .environment(\.underLights, corner == .main)
                 .environment(\.showSidebar, corner == .main && !sidebarShown ? showSidebar : nil)
-                .padding(.top, TileLayout.barTop)
+                .padding(.top, tiled ? 0 : TileLayout.barTop)
                 .background(Color(nsColor: settings.chromeColor))
+                .clipShape(RoundedRectangle(cornerRadius: tiled ? TileLayout.cardRadius : 0, style: .continuous))
+                .overlay { if tiled { TileOutline(focused: outlined && !terminalFocused) } }
             // Hidden tiles are empty placeholders: a Layout cannot shrink a view below its ideal size,
             // so a hidden tab bar placed at zero size still drew in the window's corner (12-09).
             if open {
@@ -179,17 +200,19 @@ struct TileArea<Main: View, Sidebar: View>: View {
                 TerminalTile(window: window, inWindow: window is TerminalWindow)
                     .environment(\.underLights, corner == .terminal)
                     .environment(\.showSidebar, corner == .terminal && !sidebarShown ? showSidebar : nil)
-                    // Along the window's top its bar sits as the document's does, level with the traffic lights.
-                    .padding(.top, terminalAtTop ? TileLayout.barTop : 0)
-                    .background(Color(nsColor: settings.chromeColor))
+                    // Alone, its bar sits as the document's does, level with the traffic lights.
+                    .padding(.top, single ? TileLayout.barTop : 0)
+                    .background { if single { Color(nsColor: settings.chromeColor) } }
+                    .clipShape(RoundedRectangle(cornerRadius: single ? 0 : TileLayout.cardRadius, style: .continuous))
+                    .overlay { if !single { TileOutline(focused: outlined && terminalFocused) } }
                     // Maximized at the bottom: its top edge is the handle to drag it back down, over the tab bar's window drag.
                     .overlay(alignment: .top) {
                         // By the setting, not the live size: dragging it out of maximized must not take the strip away mid-drag.
                         if position == .bottom, covers(sidebarWidth: sidebarWidth, live: false) {
                             TileGap(kind: .terminal(.bottom), available: terminalRoom(.bottom, sidebarWidth: sidebarWidth), live: $liveTerminal,
                                     inTitleBar: true)
-                                .frame(height: 4)
-                                .padding(.top, 2)
+                                .frame(height: TileLayout.gap)
+                                .padding(.top, single ? 2 : 0)
                         }
                     }
             } else {
@@ -197,17 +220,19 @@ struct TileArea<Main: View, Sidebar: View>: View {
             }
             if sidebarShown { TileGap(kind: .sidebar(settings.sidebarSide), available: 0, live: $liveSidebar) } else { Color.clear }
             if sidebarShown {
-                // A panel floating over the page, a shade darker than it, as macOS 26 sidebars are.
+                // Glass, as macOS sidebars are: names to pick from, not text to read.
                 sidebar
                     .environment(\.underLights, corner == .sidebar)
-                    .background(Color.primary.opacity(0.045))
+                    .background(Color(nsColor: settings.chromeColor).opacity(0.7))
                     .clipShape(card)
                     .overlay { TileOutline(focused: false) }
             } else {
                 Color.clear
             }
         }
-        .background(Color(nsColor: settings.chromeColor))
+        .background {
+            if tiled, ownCanvas { CanvasBackground() }
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willEnterFullScreenNotification)) { if $0.object as? NSWindow === window { setFullScreen(true) } }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willExitFullScreenNotification)) { if $0.object as? NSWindow === window { setFullScreen(false) } }
         // Asked for on the way out, the toolbar did not come back; the traffic lights stayed too high without it.
@@ -257,10 +282,10 @@ struct TileArea<Main: View, Sidebar: View>: View {
     }
 
     private func terminalRoom(_ position: TerminalPosition, sidebarWidth: Double) -> Double {
-        let gap = TileLayout.gap, margin = TileLayout.inset
-        if position == .bottom { return area.height - gap }
-        let sidebar = sidebarShown ? min(sidebarWidth, area.width - margin * 2 - TileLayout.minMain) + margin * 2 : 0
-        return area.width - gap - sidebar
+        let gap = TileLayout.gap, inset = TileLayout.inset
+        if position == .bottom { return area.height - TileLayout.barTop - inset - gap }
+        let sidebar = sidebarShown ? min(sidebarWidth, area.width - inset * 2 - gap - TileLayout.minMain) + gap : 0
+        return area.width - inset * 2 - gap - sidebar
     }
 }
 
@@ -422,8 +447,7 @@ private struct TileGap: View {
     }
 
     private func gesturedBody(_ cursor: NSCursor) -> some View {
-        // Between the document and the terminal a hairline; beside the sidebar the page's own colour (the panel floats).
-        Rectangle().fill(isTerminal ? Color.primary.opacity(0.12) : Color.clear)
+        Color.clear
             // 4 pt more on each side to grab; the gap is drawn on top of the tiles beside it (zIndex) so this reaches them.
             .contentShape(Rectangle().inset(by: -4))
             .zIndex(1)
@@ -439,8 +463,6 @@ private struct TileGap: View {
                 }
                 .onEnded { _ in commit() })
     }
-
-    private var isTerminal: Bool { if case .terminal = kind { return true }; return false }
 
     /// The pointer moved this far from where the drag began (SwiftUI's axes: y grows downwards).
     private func changed(_ translation: CGSize) {
@@ -1244,7 +1266,7 @@ private struct TerminalWindowContent: View {
         } sidebar: {
             FileSidebar(documentURL: nil, tree: tree, pinned: true) { settings.showSidebar = false }
         }
-        .background(Color(nsColor: settings.chromeColor))
+        .background { CanvasBackground() }
         .ignoresSafeArea()
         .frame(minWidth: 480, minHeight: 320)
         .onChange(of: store.revision, initial: true) {

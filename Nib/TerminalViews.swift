@@ -41,6 +41,9 @@ struct TileLayout: Layout {
     static let cardRadius: CGFloat = 12
     /// Above the document's bar when it is alone in the window (not a margin: it lines the bar up with the traffic lights).
     static let barTop: CGFloat = 6
+    /// Inside a card whose bar runs along the window's top: the margin is 4 pt like the sides (12-22: 6 at the top read
+    /// uneven), and the bar moves down the other 2 to stay level with the traffic lights.
+    static let barNudge: CGFloat = barTop - inset
     /// The document keeps at least this much room.
     static let minMain: CGFloat = 160
     /// A terminal leaving the document less than this takes the whole area.
@@ -79,10 +82,8 @@ struct TileLayout: Layout {
             return
         }
         let gap = Self.gap
-        // 4 pt at the sides and bottom; 6 at the top, where the cards' bars hold the traffic lights and must sit level with
-        // them (12-21: a 4 pt top put the bars 2 pt above the lights).
-        var area = CGRect(x: bounds.minX + Self.inset, y: bounds.minY + Self.barTop,
-                          width: bounds.width - Self.inset * 2, height: bounds.height - Self.barTop - Self.inset)
+        // 4 pt on every side; cards along the top move their bars down inside them instead (barNudge).
+        var area = bounds.insetBy(dx: Self.inset, dy: Self.inset)
         if sidebarShown {
             let width = max(0, min(sidebarWidth, area.width - gap - Self.minMain))
             if sidebarSide == .left {
@@ -187,7 +188,7 @@ struct TileArea<Main: View, Sidebar: View>: View {
             main
                 .environment(\.underLights, corner == .main)
                 .environment(\.showSidebar, corner == .main && !sidebarShown ? showSidebar : nil)
-                .padding(.top, tiled ? 0 : TileLayout.barTop)
+                .padding(.top, tiled ? TileLayout.barNudge : TileLayout.barTop)
                 .background(Color(nsColor: settings.chromeColor))
                 .clipShape(RoundedRectangle(cornerRadius: tiled ? TileLayout.cardRadius : 0, style: .continuous))
                 .overlay { if tiled { TileOutline(focused: outlined && !terminalFocused) } }
@@ -200,9 +201,9 @@ struct TileArea<Main: View, Sidebar: View>: View {
                 TerminalTile(window: window, inWindow: window is TerminalWindow)
                     .environment(\.underLights, corner == .terminal)
                     .environment(\.showSidebar, corner == .terminal && !sidebarShown ? showSidebar : nil)
-                    // Alone, its bar sits as the document's does, level with the traffic lights.
-                    .padding(.top, single ? TileLayout.barTop : 0)
-                    .background { if single { Color(nsColor: settings.chromeColor) } }
+                    // Along the window's top its bar sits as the document's does, level with the traffic lights.
+                    .padding(.top, single ? TileLayout.barTop : (position != .bottom || covers(sidebarWidth: sidebarWidth) ? TileLayout.barNudge : 0))
+                    .background(Color(nsColor: settings.chromeColor))
                     .clipShape(RoundedRectangle(cornerRadius: single ? 0 : TileLayout.cardRadius, style: .continuous))
                     .overlay { if !single { TileOutline(focused: outlined && terminalFocused) } }
                     // Maximized at the bottom: its top edge is the handle to drag it back down, over the tab bar's window drag.
@@ -223,6 +224,7 @@ struct TileArea<Main: View, Sidebar: View>: View {
                 // Glass, as macOS sidebars are: names to pick from, not text to read.
                 sidebar
                     .environment(\.underLights, corner == .sidebar)
+                    .padding(.top, TileLayout.barNudge)
                     .background(Color(nsColor: settings.chromeColor).opacity(0.7))
                     .clipShape(card)
                     .overlay { TileOutline(focused: false) }
@@ -236,7 +238,7 @@ struct TileArea<Main: View, Sidebar: View>: View {
         // The band above the cards is title bar too: a double-click there zooms as on the bars (12-22: it did nothing,
         // though a drag moved the window). The side and bottom margins stay the window's own resize edges.
         .overlay(alignment: .top) {
-            if tiled { WindowHandle(window: window).frame(height: TileLayout.barTop) }
+            if tiled { WindowHandle(window: window).frame(height: TileLayout.inset) }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willEnterFullScreenNotification)) { if $0.object as? NSWindow === window { setFullScreen(true) } }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willExitFullScreenNotification)) { if $0.object as? NSWindow === window { setFullScreen(false) } }
@@ -288,7 +290,7 @@ struct TileArea<Main: View, Sidebar: View>: View {
 
     private func terminalRoom(_ position: TerminalPosition, sidebarWidth: Double) -> Double {
         let gap = TileLayout.gap, inset = TileLayout.inset
-        if position == .bottom { return area.height - TileLayout.barTop - inset - gap }
+        if position == .bottom { return area.height - inset * 2 - gap }
         let sidebar = sidebarShown ? min(sidebarWidth, area.width - inset * 2 - gap - TileLayout.minMain) + gap : 0
         return area.width - inset * 2 - gap - sidebar
     }

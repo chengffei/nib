@@ -870,9 +870,12 @@ struct TabStrip: View {
         } else {
             GeometryReader { geometry in
                 let width = model.tabWidth(available: geometry.size.width)
+                // Only as wide as the tabs (each at most 180): the rest of the bar drags the window (12-22).
+                let content = width * CGFloat(model.tabs.count) + CGFloat(max(model.tabs.count - 1, 0))
                 ScrollViewReader { proxy in
                     ScrollView(.horizontal, showsIndicators: false) { strip(width) }
                         .scrollDisabled(width > TabStripModel.minTabWidth)
+                        .frame(width: min(geometry.size.width, content), alignment: .leading)
                         // The selected tab stays in view, also as tabs come and go beside it and the room changes.
                         .onChange(of: model.tabs.map { "\($0.id.hashValue)\($0.selected)" } + ["\(geometry.size.width)"], initial: true) {
                             guard let id = model.tabs.first(where: \.selected)?.id else { return }

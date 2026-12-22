@@ -233,6 +233,11 @@ struct TileArea<Main: View, Sidebar: View>: View {
         .background {
             if tiled, ownCanvas { CanvasBackground() }
         }
+        // The band above the cards is title bar too: a double-click there zooms as on the bars (12-22: it did nothing,
+        // though a drag moved the window). The side and bottom margins stay the window's own resize edges.
+        .overlay(alignment: .top) {
+            if tiled { WindowHandle(window: window).frame(height: TileLayout.barTop) }
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willEnterFullScreenNotification)) { if $0.object as? NSWindow === window { setFullScreen(true) } }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willExitFullScreenNotification)) { if $0.object as? NSWindow === window { setFullScreen(false) } }
         // Asked for on the way out, the toolbar did not come back; the traffic lights stayed too high without it.
@@ -558,6 +563,7 @@ private struct TerminalTabBar: View {
     @Environment(\.showSidebar) private var showSidebar
 
     static let minTabWidth: CGFloat = 110
+    static let maxTabWidth: CGFloat = 200
     /// Tab and bar heights: at 24/32 the tabs looked thin once the terminal became a tile of its own (12-10).
     static let tabHeight: CGFloat = TileHeader.itemHeight
 
@@ -572,7 +578,10 @@ private struct TerminalTabBar: View {
                     let selected = store.selected(in: window)
                     let spacing: CGFloat = 2
                     let fitted = (geometry.size.width - spacing * CGFloat(max(tabs.count - 1, 0))) / CGFloat(max(tabs.count, 1))
-                    let width = max(Self.minTabWidth, fitted)
+                    // At most maxTabWidth: a tab or two no longer stretch across the bar, and the room left over is the
+                    // bar's own, to drag the window by and double-click (12-22).
+                    let width = min(Self.maxTabWidth, max(Self.minTabWidth, fitted))
+                    let content = width * CGFloat(tabs.count) + spacing * CGFloat(max(tabs.count - 1, 0))
                     ScrollViewReader { proxy in
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: spacing) {
@@ -604,6 +613,8 @@ private struct TerminalTabBar: View {
                         .coordinateSpace(name: "terminalTabs")
                     }
                     .scrollDisabled(fitted >= Self.minTabWidth)
+                    // Only as wide as the tabs: a scroll view takes every drag in its frame, the empty part included.
+                    .frame(width: min(geometry.size.width, content), alignment: .leading)
                     // The selected tab stays in view, also when picked from the overflow menu or by ⌘1…⌘9.
                     .onChange(of: "\(selected?.id.uuidString ?? "")\(tabs.count)\(geometry.size.width)", initial: true) {
                         guard let id = selected?.id, dragging == nil else { return }

@@ -65,8 +65,13 @@ struct TileLayout: Layout {
             subviews[index].place(at: rect.origin, proposal: ProposedViewSize(width: max(rect.width, 0), height: max(rect.height, 0)))
         }
         let hidden = CGRect(origin: bounds.origin, size: .zero)
+        /// A document the terminal covers keeps the size it will come back to, past the window's edge. At zero size its web
+        /// view dropped what it had drawn, and hiding the terminal showed a blank page for up to 100 ms (12-23). Not under
+        /// the terminal: the web view would still follow the pointer there and set its own cursor.
+        func aside(_ rect: CGRect) -> CGRect { CGRect(x: bounds.maxX + 100, y: rect.minY, width: rect.width, height: rect.height) }
         if tiled, single {
-            for index in [0, 3, 4] { place(index, hidden) }
+            place(0, aside(bounds))
+            for index in [3, 4] { place(index, hidden) }
             place(2, bounds)
             // Still a handle to drag the terminal back: at the bottom it is the overlay on the terminal's top; at the sides here.
             switch position {
@@ -123,7 +128,7 @@ struct TileLayout: Layout {
             } else {
                 // No gap of its own: the handle to drag it back lies on the terminal's top edge (TileArea's overlay). In the
                 // window's top margin the window's own resize edge took the pointer (12-21).
-                place(0, CGRect(origin: area.origin, size: .zero))
+                place(0, aside(area))
                 place(1, hidden)
                 place(2, area)
             }
@@ -135,7 +140,7 @@ struct TileLayout: Layout {
             } else {
                 place(2, CGRect(x: area.minX, y: area.minY, width: area.width - gap, height: area.height))
                 place(1, CGRect(x: area.maxX - gap, y: area.minY, width: gap, height: area.height))
-                place(0, CGRect(origin: CGPoint(x: area.maxX, y: area.minY), size: .zero))
+                place(0, aside(area))
             }
         case .right:
             if let width = size(available: area.width - gap) {
@@ -143,7 +148,7 @@ struct TileLayout: Layout {
                 place(1, CGRect(x: area.maxX - width - gap, y: area.minY, width: gap, height: area.height))
                 place(2, CGRect(x: area.maxX - width, y: area.minY, width: width, height: area.height))
             } else {
-                place(0, CGRect(origin: area.origin, size: .zero))
+                place(0, aside(area))
                 place(1, CGRect(x: area.minX, y: area.minY, width: gap, height: area.height))
                 place(2, CGRect(x: area.minX + gap, y: area.minY, width: area.width - gap, height: area.height))
             }
@@ -565,7 +570,6 @@ private struct TerminalTabBar: View {
     @Environment(\.showSidebar) private var showSidebar
 
     static let minTabWidth: CGFloat = 110
-    static let maxTabWidth: CGFloat = 200
     /// Tab and bar heights: at 24/32 the tabs looked thin once the terminal became a tile of its own (12-10).
     static let tabHeight: CGFloat = TileHeader.itemHeight
 
@@ -580,10 +584,8 @@ private struct TerminalTabBar: View {
                     let selected = store.selected(in: window)
                     let spacing: CGFloat = 2
                     let fitted = (geometry.size.width - spacing * CGFloat(max(tabs.count - 1, 0))) / CGFloat(max(tabs.count, 1))
-                    // At most maxTabWidth: a tab or two no longer stretch across the bar, and the room left over is the
-                    // bar's own, to drag the window by and double-click (12-22).
-                    let width = min(Self.maxTabWidth, max(Self.minTabWidth, fitted))
-                    let content = width * CGFloat(tabs.count) + spacing * CGFloat(max(tabs.count - 1, 0))
+                    // The tabs fill the bar, as the document's do (12-23; capped at 200 pt for a day).
+                    let width = max(Self.minTabWidth, fitted)
                     ScrollViewReader { proxy in
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: spacing) {
@@ -615,8 +617,6 @@ private struct TerminalTabBar: View {
                         .coordinateSpace(name: "terminalTabs")
                     }
                     .scrollDisabled(fitted >= Self.minTabWidth)
-                    // Only as wide as the tabs: a scroll view takes every drag in its frame, the empty part included.
-                    .frame(width: min(geometry.size.width, content), alignment: .leading)
                     // The selected tab stays in view, also when picked from the overflow menu or by ⌘1…⌘9.
                     .onChange(of: "\(selected?.id.uuidString ?? "")\(tabs.count)\(geometry.size.width)", initial: true) {
                         guard let id = selected?.id, dragging == nil else { return }
@@ -1317,6 +1317,8 @@ final class TerminalWindow: NSWindow, NSWindowDelegate {
         TerminalStore.shared.windowClosed(self)
         Self.open.removeAll { $0 === self }
         if Self.claimant === self { Self.claimant = nil }
+        // The content holds the window: let go of it once closed, or every closed terminal window would stay (12-23).
+        DispatchQueue.main.async { self.contentView = nil }
         AppDelegate.hideFromDockIfIdle()
     }
 
@@ -1397,9 +1399,9 @@ enum TerminalSize {
     }
 
     /// A document was asked for while the terminal covers it: the terminal gives back half the window (12-16).
-    static func makeRoomForDocument() {
+    static func makeRoomForDocument(in shown: NSWindow? = nil) {
         let settings = AppSettings.shared
-        guard let window = NSApp.keyWindow ?? NSApp.mainWindow, TerminalStore.shared.isOpen(window) else { return }
+        guard let window = shown ?? NSApp.keyWindow ?? NSApp.mainWindow, TerminalStore.shared.isOpen(window) else { return }
         let bottom = settings.terminalPosition == .bottom
         let side = bottom ? window.frame.height : window.frame.width - (settings.showSidebar ? settings.sidebarWidth : 0)
         guard (bottom ? settings.terminalHeight : settings.terminalWidth) > side - TileLayout.minMain else { return }

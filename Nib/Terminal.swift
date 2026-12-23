@@ -743,8 +743,10 @@ final class TerminalStore: ObservableObject {
     /// Go to a tab from the inbox: its window and document tab to the front, the terminal shown, the tab selected and typed in.
     func reveal(_ session: TerminalSession) {
         guard let id = owner(of: session) else { return }
+        // Not through NSApp.windows and owner(of:): a terminal window whose place a document group took answers with that
+        // group's id, and brought back it covered the document with a blank terminal (12-23).
         let window = TerminalWindow.all.first { ObjectIdentifier($0) == id }
-            ?? NSApp.windows.first { Self.owner(of: $0) == id }
+            ?? WindowTabs.shared.groups.first { ObjectIdentifier($0) == id }?.window
         guard let window else { return }
         window.makeKeyAndOrderFront(nil)
         openOwners.insert(id)

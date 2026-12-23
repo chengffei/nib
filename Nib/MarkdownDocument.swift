@@ -57,6 +57,8 @@ final class MarkdownDocument: NSDocument, ObservableObject {
                 return
             }
             WindowTabs.shared.select(self)
+            // However it was opened (⌘O, Finder, a link in a terminal): not behind a maximized terminal (12-23).
+            TerminalSize.makeRoomForDocument(in: windowControllers.first?.window)
         }
     }
 

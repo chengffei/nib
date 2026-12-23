@@ -581,10 +581,11 @@ final class TabStripModel: ObservableObject {
 
     static let minTabWidth: CGFloat = 96
 
-    /// At most 180 a tab, split evenly; at the minimum the row scrolls.
+    /// The tabs share the strip evenly and fill it (12-23: capped at 180 pt, two tabs left most of the bar empty); at the
+    /// minimum the row scrolls. The tools' place at the right end still drags the window.
     func tabWidth(available: CGFloat) -> CGFloat {
         let count = CGFloat(max(tabs.count, 1))
-        return max(Self.minTabWidth, min(180, (available - (count - 1)) / count))
+        return max(Self.minTabWidth, (available - (count - 1)) / count)
     }
 
     func select(_ id: ObjectIdentifier) {
@@ -872,12 +873,9 @@ struct TabStrip: View {
         } else {
             GeometryReader { geometry in
                 let width = model.tabWidth(available: geometry.size.width)
-                // Only as wide as the tabs (each at most 180): the rest of the bar drags the window (12-22).
-                let content = width * CGFloat(model.tabs.count) + CGFloat(max(model.tabs.count - 1, 0))
                 ScrollViewReader { proxy in
                     ScrollView(.horizontal, showsIndicators: false) { strip(width) }
                         .scrollDisabled(width > TabStripModel.minTabWidth)
-                        .frame(width: min(geometry.size.width, content), alignment: .leading)
                         // The selected tab stays in view, also as tabs come and go beside it and the room changes.
                         .onChange(of: model.tabs.map { "\($0.id.hashValue)\($0.selected)" } + ["\(geometry.size.width)"], initial: true) {
                             guard let id = model.tabs.first(where: \.selected)?.id else { return }

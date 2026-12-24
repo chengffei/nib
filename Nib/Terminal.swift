@@ -205,10 +205,6 @@ final class TerminalStore: ObservableObject {
             let tree = note.userInfo?["tree"] as? FileTree
             MainActor.assumeIsolated { TerminalStore.shared.groupClosed(id, frame: frame, tree: tree) }
         }
-        // With the System theme, light/dark follows macOS: recolour the terminals when it flips.
-        DistributedNotificationCenter.default().addObserver(forName: Notification.Name("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main) { _ in
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { MainActor.assumeIsolated { TerminalStore.shared.refreshTheme() } }
-        }
     }
 
     /// The owner for a window: its tab group, or the terminal window itself.
@@ -375,19 +371,23 @@ final class TerminalStore: ObservableObject {
         changed()
     }
 
-    /// Copies Claude Code's last answer in this tab to the clipboard as plain text (what /copy does); done(false) when there is none.
-    /// The transcript is read off the main thread: a long session's file runs to tens of megabytes.
-    func copyLastAnswer(of session: TerminalSession, done: @escaping @MainActor (Bool) -> Void) {
+    /// A block was copied from the keyboard: the copy button shows its check mark. Object: the session.
+    static let blockCopied = Notification.Name("NibAnswerBlockCopied")
+
+    /// Copies the last quote or code block of the last answer in the window's selected tab. Beeps when there is none, rather
+    /// than copying something else.
+    func copyLastBlock(in window: NSWindow?) {
+        guard let session = selected(in: window) else { NSSound.beep(); return }
         lastAnswer(of: session) { text in
-            if let text {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(text, forType: .string)
-            }
-            done(text != nil)
+            guard let block = text.flatMap({ AnswerBlock.blocks(in: $0).last }) else { NSSound.beep(); return }
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(block.text, forType: .string)
+            NotificationCenter.default.post(name: Self.blockCopied, object: session)
         }
     }
 
-    /// Claude Code's last answer in this tab, read from its transcript off the main thread (also for the copy button's preview).
+    /// Claude Code's last answer in this tab, read from its transcript off the main thread: a long session's file runs to
+    /// tens of megabytes.
     func lastAnswer(of session: TerminalSession, done: @escaping @MainActor (String?) -> Void) {
         guard let agent = session.agent else { done(nil); return }
         let adapter = Agents.adapter(agent.kind)
@@ -950,6 +950,11 @@ enum TerminalKeys {
             return true
         }
         if pressed == Shortcut("@b"), toggleSidebar(in: window) { return true }
+        // ⌃⇥ and ⌃⇧⇥ switch document tabs too, as in browsers; left to the web view they moved nothing (12-23).
+        if !TerminalStore.terminalHasKeyboard(window), window is GroupWindow, let pressed {
+            if pressed == Shortcut("^\t") { WindowTabs.shared.selectAdjacent(1); return true }
+            if pressed == Shortcut("$^\t") { WindowTabs.shared.selectAdjacent(-1); return true }
+        }
         guard TerminalStore.terminalHasKeyboard(window), let pressed else { return false }
         // ⌘T and ⌘N follow the keyboard (12-09): in the terminal both open a terminal tab, as both open a document tab in a document.
         if pressed == store.current("New Tab") || pressed == Shortcut("@n") { terminals.newTab(in: window); return true }

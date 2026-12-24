@@ -326,3 +326,5 @@
 "Uncommitted Changes" = "未提交的變更";
 "Only this document’s commits" = "只看這份文件的提交";
 "Showing this document’s commits; click for all" = "正在顯示這份文件的提交，按一下顯示全部";
+"Copy Last Quote or Code Block" = "拷貝最後一個引用或程式碼區塊";
+"Whole Answer" = "全文";

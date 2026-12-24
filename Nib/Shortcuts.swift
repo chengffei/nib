@@ -1,3 +1,4 @@
+import Carbon
 import SwiftUI
 
 /// Shortcuts for common commands can be changed in Settings and take effect immediately.
@@ -55,6 +56,7 @@ final class ShortcutStore: ObservableObject {
             Action(title: "New Terminal Tab", defaultShortcut: Shortcut("$^`")),
             Action(title: "New Terminal Window", defaultShortcut: nil),
             Action(title: "Resume Session…", defaultShortcut: Shortcut("$@r")),
+            Action(title: "Copy Last Quote or Code Block", defaultShortcut: Shortcut("~@c")),
             Action(title: "Send Selection to Claude", defaultShortcut: Shortcut("~@k")),
         ]),
         Group(title: "Window", id: "window", actions: [
@@ -176,12 +178,32 @@ struct Shortcut: Equatable {
 
     init?(event: NSEvent) {
         let mods = event.modifierFlags.intersection([.command, .shift, .option, .control])
-        guard let key = event.characters(byApplyingModifiers: [])?.lowercased(), !key.isEmpty else { return nil }
+        guard var key = event.characters(byApplyingModifiers: [])?.lowercased(), !key.isEmpty else { return nil }
+        // A Chinese input method types 【 】 where the key says [ ], and a Cyrillic layout has no Latin letters at all: take
+        // the key's character in the Latin layout, as menus do. Arrows and function keys (0xF700…) stay as they are.
+        if let scalar = key.unicodeScalars.first, !scalar.isASCII, !(0xF700...0xF8FF).contains(scalar.value),
+           let latin = Self.latinCharacter(event.keyCode) { key = latin }
         let isFunctionKey = key.unicodeScalars.first.map { (0xF704...0xF70F).contains($0.value) } ?? false
         // Keys without ⌘ or ⌃ would steal ordinary typing in the body, so only function keys may do this.
         guard mods.contains(.command) || mods.contains(.control) || isFunctionKey else { return nil }
         self.key = key
         self.modifiers = mods
+    }
+
+    /// What a key types, unmodified, in the ASCII-capable layout that goes with the current input source.
+    private static func latinCharacter(_ keyCode: UInt16) -> String? {
+        guard let source = TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue(),
+              let property = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else { return nil }
+        let data = Unmanaged<CFData>.fromOpaque(property).takeUnretainedValue() as Data
+        var dead: UInt32 = 0
+        var length = 0
+        var typed = [UniChar](repeating: 0, count: 4)
+        let status = data.withUnsafeBytes { bytes in
+            UCKeyTranslate(bytes.bindMemory(to: UCKeyboardLayout.self).baseAddress, keyCode, UInt16(kUCKeyActionDown), 0,
+                           UInt32(LMGetKbdType()), OptionBits(kUCKeyTranslateNoDeadKeysMask), &dead, typed.count, &length, &typed)
+        }
+        guard status == noErr, length > 0 else { return nil }
+        return String(utf16CodeUnits: typed, count: length).lowercased()
     }
 
     var equivalent: String {
@@ -195,7 +217,7 @@ struct Shortcut: Equatable {
 
     var keyboardShortcut: KeyboardShortcut? {
         guard let character = key.first else { return nil }
-        var mods: EventModifiers = []
+        var mods: SwiftUI.EventModifiers = []
         if modifiers.contains(.control) { mods.insert(.control) }
         if modifiers.contains(.option) { mods.insert(.option) }
         if modifiers.contains(.shift) { mods.insert(.shift) }

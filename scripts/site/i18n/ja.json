@@ -68,7 +68,7 @@
  "Make it yours": "自分好みに",
  "Themes, type, shortcuts and interface language.": "テーマ、フォント、ショートカット、表示言語。",
  "Themes": "テーマ",
- "Light or dark, for the whole window: document, sidebar and terminal alike.": "ライトかダーク。書類、サイドバー、ターミナルまでウインドウ全体がそろって切り替わります。",
+ "Light, dark, or following macOS, for the whole window: document, sidebar and terminal alike.": "ライト、ダーク、またはシステムに合わせて。書類、サイドバー、ターミナルまでウインドウ全体がそろって切り替わります。",
  "Type": "フォント",
  "Text font, size and paragraph spacing for documents. The terminal has its own font and size.": "書類の本文フォント、サイズ、段落の間隔。ターミナルのフォントとサイズは別に設定します。",
  "Shortcuts": "ショートカット",

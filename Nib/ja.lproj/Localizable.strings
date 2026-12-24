@@ -326,3 +326,5 @@
 "Uncommitted Changes" = "未コミットの変更";
 "Only this document’s commits" = "この書類のコミットだけ";
 "Showing this document’s commits; click for all" = "この書類のコミットを表示中。クリックですべて表示";
+"Copy Last Quote or Code Block" = "最後の引用またはコードブロックをコピー";
+"Whole Answer" = "回答全体";

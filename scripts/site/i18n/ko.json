@@ -68,7 +68,7 @@
  "Make it yours": "내 방식대로",
  "Themes, type, shortcuts and interface language.": "테마, 서체, 단축키, 인터페이스 언어.",
  "Themes": "테마",
- "Light or dark, for the whole window: document, sidebar and terminal alike.": "라이트 또는 다크. 문서, 사이드바, 터미널까지 창 전체가 함께 바뀝니다.",
+ "Light, dark, or following macOS, for the whole window: document, sidebar and terminal alike.": "라이트, 다크 또는 시스템 설정에 맞춰. 문서, 사이드바, 터미널까지 창 전체가 함께 바뀝니다.",
  "Type": "서체",
  "Text font, size and paragraph spacing for documents. The terminal has its own font and size.": "문서의 본문 서체, 크기, 문단 간격. 터미널의 서체와 크기는 따로 설정합니다.",
  "Shortcuts": "단축키",

@@ -365,6 +365,11 @@ struct EditorCommands: Commands {
             }
             .keyboardShortcut(shortcuts.shortcut("Send Selection to Claude"))
             .disabled(controller?.fileURL == nil)
+            // The window is looked up when chosen, and never disabled: a menu not refreshed yet would pass the keys to the terminal.
+            Button { terminal.copyLastBlock(in: NSApp.keyWindow) } label: {
+                Label("Copy Last Quote or Code Block", systemImage: "text.quote")
+            }
+            .keyboardShortcut(shortcuts.shortcut("Copy Last Quote or Code Block"))
             Divider()
             // The sessions list (SessionList): the bell's popover, opened from the keyboard; and every session of the last quit.
             Button { terminal.show(window); DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { NotificationCenter.default.post(name: SessionList.openRequested, object: window) } } label: {

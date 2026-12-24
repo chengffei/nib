@@ -68,7 +68,7 @@
  "Make it yours": "照你的習慣",
  "Themes, type, shortcuts and interface language.": "主題、字體、快速鍵和介面語言。",
  "Themes": "主題",
- "Light or dark, for the whole window: document, sidebar and terminal alike.": "淺色或深色，整個視窗一起變：文件、側欄和終端機都跟著走。",
+ "Light, dark, or following macOS, for the whole window: document, sidebar and terminal alike.": "淺色、深色或跟隨系統，整個視窗一起變：文件、側欄和終端機都跟著走。",
  "Type": "字體",
  "Text font, size and paragraph spacing for documents. The terminal has its own font and size.": "文件的內文字體、字級和段落間距。終端機的字體和字級另外設定。",
  "Shortcuts": "快速鍵",

@@ -319,7 +319,7 @@ private struct TileOutline: NSViewRepresentable {
         // a gap made it read wider than the margin round the window, which has only one.
         if focused {
             colors = [(NSColor.controlAccentColor.withAlphaComponent(0.8), 0), (NSColor.controlAccentColor.withAlphaComponent(0.8), 1)]
-        } else if settings.theme == .dark {
+        } else if settings.isDark {
             // Quieter than it was (0.85 at 1.5 pt, 12-16): a hint of where the keyboard is, not a frame round the page.
             colors = [(.white.withAlphaComponent(0.22), 0), (.white.withAlphaComponent(0.09), 0.12), (.white.withAlphaComponent(0.06), 1)]
         } else {
@@ -730,56 +730,126 @@ private struct TerminalTabBar: View {
 
 /// Copies Claude Code's last answer as plain text, as /copy does. It sits where the answer ends: at the terminal's lower
 /// right, just above Claude Code's input box, while the answer is finished and nothing has been typed since (12-10; it was
-/// a button in the tab bar, away from the text). Hover shows the answer's first lines; a check mark shows it was copied.
+/// a button in the tab bar, away from the text). Hover shows the answer's first lines or, when it has quotes or code blocks,
+/// a list to copy one of them alone (12-23: a drafted reply without the words around it); a check mark shows what was copied.
 private struct CopyAnswerButton: View {
     let session: TerminalSession
     /// Clears Claude Code's input box, its rule and the status line below it (about four rows of the 14 pt font).
     static let bottomOffset: CGFloat = 78
-    @State private var copied = false
+    private static let rowHeight: CGFloat = 28
+    /// NIB_COPYLIST=1: the list starts open, for a screenshot without moving the pointer.
+    private static let startsOpen = ProcessInfo.processInfo.environment["NIB_COPYLIST"] != nil
+
+    private enum Part: Equatable { case whole, block(Int) }
+    @State private var copied: Part?
+    @State private var copies = 0
+    /// Over the button or the list: keeps the list open on the way from one to the other.
+    @State private var open = CopyAnswerButton.startsOpen
     @State private var hovering = false
-    @State private var preview: String?
-    /// Whether the session has an answer to copy: a resumed or new session waits at its prompt too, with or without one.
-    @State private var available = false
+    @State private var hoveredRow: Part?
+    /// nil until read, and when the session has no answer: a resumed or new session waits at its prompt too.
+    @State private var answer: String?
+    @State private var blocks: [AnswerBlock] = []
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 6) {
-          if available {
-            if hovering, let preview {
-                Text(verbatim: preview)
-                    .font(.system(size: 12))
-                    .lineLimit(2)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 10).padding(.vertical, 7)
-                    .frame(maxWidth: 320, alignment: .leading)
+        VStack(alignment: .trailing, spacing: 0) {
+          if let answer {
+            if open {
+                Group { if blocks.isEmpty { preview(answer) } else { list(answer) } }
                     .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color(nsColor: .windowBackgroundColor)))
                     .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.primary.opacity(0.12)))
                     .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+                    // Part of the hover area, so the pointer can cross the gap.
+                    .padding(.bottom, 6)
+                    .contentShape(Rectangle())
                     .transition(.opacity)
             }
-            Button {
-                TerminalStore.shared.copyLastAnswer(of: session) { ok in
-                    guard ok else { NSSound.beep(); return }
-                    copied = true
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { copied = false }
-                }
-            } label: {
-                Image(systemName: copied ? "checkmark" : "doc.on.doc").font(.system(size: 12, weight: .medium))
+            Button { copy(answer, .whole) } label: {
+                Image(systemName: copied != nil ? "checkmark" : "doc.on.doc").font(.system(size: 12, weight: .medium))
             }
-            .buttonStyle(HoverFillStyle(hovering: hovering, size: 28, tint: copied ? .green : nil))
+            .buttonStyle(HoverFillStyle(hovering: hovering, size: 28, tint: copied != nil ? .green : nil))
             .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(nsColor: .windowBackgroundColor)))
             .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Color.primary.opacity(0.12)))
             .shadow(color: .black.opacity(0.1), radius: 4, y: 1)
-            .onHover { inside in withAnimation(.easeOut(duration: 0.12)) { hovering = inside } }
+            .onHover { hovering = $0 }
             .help("Copy the Last Answer")
             .accessibilityLabel(Text("Copy the Last Answer"))
           }
         }
+        .onHover { inside in withAnimation(.easeOut(duration: 0.12)) { open = inside } }
         .onAppear {
             TerminalStore.shared.lastAnswer(of: session) { text in
-                preview = text.map { $0.split(separator: "\n", omittingEmptySubsequences: true).prefix(2).joined(separator: "\n") }
-                withAnimation(.easeOut(duration: 0.15)) { available = text != nil }
+                blocks = text.map(AnswerBlock.blocks) ?? []
+                withAnimation(.easeOut(duration: 0.15)) { answer = text }
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: TerminalStore.blockCopied, object: session)) { _ in
+            if !blocks.isEmpty { showCopied(.block(blocks.count - 1)) }
+        }
+    }
+
+    private func preview(_ answer: String) -> some View {
+        Text(verbatim: answer.split(separator: "\n", omittingEmptySubsequences: true).prefix(2).joined(separator: "\n"))
+            .font(.system(size: 12))
+            .lineLimit(2)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 10).padding(.vertical, 7)
+            .frame(maxWidth: 320, alignment: .leading)
+    }
+
+    /// The blocks in the answer's order, six at a time, then the whole answer.
+    private func list(_ answer: String) -> some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(blocks.indices, id: \.self) { index in
+                        let block = blocks[index]
+                        row(.block(index), icon: block.kind == .quote ? "text.quote" : "chevron.left.forwardslash.chevron.right",
+                            label: Text(verbatim: block.firstLine)) { copy(block.text, .block(index)) }
+                    }
+                }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(height: CGFloat(min(blocks.count, 6)) * Self.rowHeight)
+            Divider().padding(.vertical, 4)
+            row(.whole, icon: "doc.on.doc", label: Text("Whole Answer")) { copy(answer, .whole) }
+        }
+        .padding(4)
+        .frame(width: 320)
+    }
+
+    private func row(_ part: Part, icon: String, label: Text, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: copied == part ? "checkmark" : icon)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(copied == part ? Color.green : Color.secondary)
+                    .frame(width: 16)
+                label.font(.system(size: 12)).lineLimit(1).truncationMode(.tail)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 6)
+            .frame(height: Self.rowHeight)
+            .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color.primary.opacity(hoveredRow == part ? 0.08 : 0)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { inside in
+            if inside { hoveredRow = part } else if hoveredRow == part { hoveredRow = nil }
+        }
+    }
+
+    private func copy(_ text: String, _ part: Part) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        showCopied(part)
+    }
+
+    private func showCopied(_ part: Part) {
+        copied = part
+        copies += 1
+        let this = copies
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { if copies == this { copied = nil } }
     }
 }
 

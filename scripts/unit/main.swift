@@ -70,6 +70,36 @@ let transcript = [
 check(ClaudeTranscript.lastAnswer(transcript) == "Part one\n\nPart two", "last assistant message, all its text blocks, sub-agents skipped")
 check(ClaudeTranscript.lastAnswer(#"{"type":"assistant","message":{"id":"a","content":[{"type":"tool_use"}]}}"#) == nil, "no text, no answer")
 
+// AnswerBlocks
+let reply = """
+Draft:
+
+> @Ann ready?  
+> second line
+>
+> last paragraph
+
+Text between.
+> another
+
+1. Run
+   ```sh
+   # > not a quote
+     indented
+   ```
+```inline``` stays text
+>
+"""
+check(AnswerBlock.blocks(in: reply) == [
+    AnswerBlock(kind: .quote, text: "@Ann ready?\nsecond line\n\nlast paragraph"),
+    AnswerBlock(kind: .quote, text: "another"),
+    AnswerBlock(kind: .code, text: "# > not a quote\n  indented"),
+], "quotes and fences, marks and list indent left out, empty quote skipped")
+check(AnswerBlock.blocks(in: "> a\n\n> b").count == 2, "a blank line parts two quotes")
+check(AnswerBlock.blocks(in: "````\n```\nx\n```\n````").map(\.text) == ["```\nx\n```"], "a longer fence holds a shorter one")
+check(AnswerBlock.blocks(in: "Plain\n\n- list").isEmpty, "no blocks in plain text")
+check(AnswerBlock.blocks(in: "```\n\n  first\n```").first?.firstLine == "first", "first line with text")
+
 let titled = #"{"type":"ai-title","aiTitle":"Old","sessionId":"s"}"# + "\n" + #"{"type":"user"}"# + "\n" + #"{"type":"ai-title","aiTitle":"C app 规划文档","sessionId":"s"}"# + "\n" + #"{"type":"assistant"}"#
 check(ClaudeTranscript.lastTitle(Data(titled.utf8)) == "C app 规划文档", "latest ai-title")
 check(ClaudeTranscript.lastTitle(Data(#"{"type":"user"}"#.utf8)) == nil, "no title")

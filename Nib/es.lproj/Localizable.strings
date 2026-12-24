@@ -326,3 +326,5 @@
 "Uncommitted Changes" = "Cambios sin confirmar";
 "Only this document’s commits" = "Solo los commits de este documento";
 "Showing this document’s commits; click for all" = "Mostrando los commits de este documento; haz clic para ver todos";
+"Copy Last Quote or Code Block" = "Copiar la última cita o el último bloque de código";
+"Whole Answer" = "Respuesta completa";

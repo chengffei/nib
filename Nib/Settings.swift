@@ -5,25 +5,27 @@ import SwiftUI
 final class AppSettings: ObservableObject {
     static let shared = AppSettings()
 
-    /// Light or dark, for every part of the window: document, sidebar, terminal, title bar (12-10). Custom CSS themes,
-    /// the warm paper theme and following the system were removed: they styled the document alone and the rest of the
-    /// window could not follow, which read as two apps in one window.
+    /// Light, dark or whichever macOS shows, for every part of the window: document, sidebar, terminal, title bar (12-10).
+    /// Custom CSS themes and the warm paper theme were removed: they styled the document alone and the rest of the window
+    /// could not follow, which read as two apps in one window. Following the system went with them, and is back (12-23)
+    /// now that everything takes its colours from the app's appearance.
     enum Theme: String, CaseIterable, Identifiable {
-        case light, dark
+        case system, light, dark
         var id: String { rawValue }
         var label: LocalizedStringKey {
             switch self {
+            case .system: "Follow System"
             case .light: "Light"
             case .dark: "Dark"
             }
         }
 
-        /// A value saved by an earlier version: paper was a light theme; "system" (or nothing) takes what macOS shows now.
+        /// The saved value. Paper was a light theme of an earlier version; nothing saved follows the system.
         static func migrated(_ stored: String?) -> Theme {
             switch stored {
             case "dark": .dark
             case "light", "paper": .light
-            default: UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark" ? .dark : .light
+            default: .system
             }
         }
     }
@@ -33,6 +35,9 @@ final class AppSettings: ObservableObject {
     static let fontSizeRange = 11.0...28.0
 
     @Published var theme: Theme { didSet { changed("theme", theme.rawValue) } }
+    /// What the app shows now, whichever way it was chosen.
+    var isDark: Bool { NSApp?.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
+    private var appearanceWatch: NSKeyValueObservation?
     /// "system", "serif", or an installed font family name.
     @Published var bodyFont: String { didSet { changed("bodyFont", bodyFont) } }
     @Published var monoFont: String { didSet { changed("monoFont", monoFont) } }
@@ -256,7 +261,25 @@ final class AppSettings: ObservableObject {
 
     /// The whole app takes the theme's appearance, so every window, panel and the terminal follow it.
     private func applyAppearance() {
-        NSApp?.appearance = NSAppearance(named: theme == .dark ? .darkAqua : .aqua)
+        guard let app = NSApp else { return }
+        app.appearance = switch theme {
+        case .system: nil
+        case .light: NSAppearance(named: .aqua)
+        case .dark: NSAppearance(named: .darkAqua)
+        }
+        // macOS switched while following it. Views and pages change by themselves; the terminals' colours and what is
+        // drawn from isDark have to be told.
+        if appearanceWatch == nil {
+            appearanceWatch = app.observe(\.effectiveAppearance) { _, _ in
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated {
+                        guard AppSettings.shared.theme == .system else { return }
+                        AppSettings.shared.objectWillChange.send()
+                        TerminalStore.shared.refreshTheme()
+                    }
+                }
+            }
+        }
     }
 
     /// Background colour behind the editing area.
@@ -284,6 +307,89 @@ final class AppSettings: ObservableObject {
         if choice == serifFont, let serif { return serif }
         let name = choice.replacingOccurrences(of: "\\", with: "").replacingOccurrences(of: "\"", with: "")
         return "\"\(name)\", \(fallback)"
+    }
+}
+
+/// The theme as three small Nib windows to pick from, as System Settings › Appearance shows its own (12-23).
+private struct ThemePicker: View {
+    @Binding var theme: AppSettings.Theme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Theme")
+            HStack(alignment: .top, spacing: 14) {
+                ForEach(AppSettings.Theme.allCases) { choice in
+                    let selected = theme == choice
+                    Button { theme = choice } label: {
+                        VStack(spacing: 7) {
+                            thumbnail(choice)
+                                .aspectRatio(1.6, contentMode: .fit)
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.primary.opacity(0.15)))
+                                .padding(3)
+                                .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                    .strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 2.5))
+                            Text(choice.label)
+                                .font(.system(size: 12, weight: selected ? .semibold : .regular))
+                                .foregroundStyle(selected ? .primary : .secondary)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(choice.label))
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    @ViewBuilder private func thumbnail(_ choice: AppSettings.Theme) -> some View {
+        switch choice {
+        case .light: MiniWindow(dark: false)
+        case .dark: MiniWindow(dark: true)
+        case .system:
+            MiniWindow(dark: false).overlay {
+                GeometryReader { area in
+                    MiniWindow(dark: true)
+                        .mask(alignment: .trailing) { Rectangle().frame(width: area.size.width / 2) }
+                }
+            }
+        }
+    }
+
+    /// The sidebar, a document and the terminal under it, in fixed colours: a thumbnail does not change with the app.
+    private struct MiniWindow: View {
+        let dark: Bool
+
+        var body: some View {
+            let canvas = dark ? Color(white: 0.04) : Color(white: 0.86)
+            let card = dark ? Color(white: 0.16) : .white
+            HStack(spacing: 4) {
+                lines([0.7, 0.5, 0.6], in: card).frame(width: 32)
+                VStack(spacing: 4) {
+                    lines([0.45, 0.9, 0.75], heading: true, in: card)
+                    lines([0.35], in: card).frame(height: 20)
+                }
+            }
+            .padding(5)
+            .background(canvas)
+        }
+
+        private func lines(_ widths: [CGFloat], heading: Bool = false, in card: Color) -> some View {
+            let ink = dark ? Color.white : Color.black
+            return GeometryReader { area in
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(widths.indices, id: \.self) { index in
+                        Capsule().fill(ink.opacity(heading && index == 0 ? 0.6 : 0.22))
+                            .frame(width: (area.size.width - 12) * widths[index], height: heading && index == 0 ? 4 : 3)
+                    }
+                }
+                .padding(6)
+            }
+            .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(card))
+        }
     }
 }
 
@@ -403,10 +509,7 @@ struct SettingsView: View {
     private var appearance: some View {
         page {
             Section {
-                Picker("Theme", selection: $settings.theme) {
-                    ForEach(AppSettings.Theme.allCases) { Text($0.label).tag($0) }
-                }
-                .pickerStyle(.segmented)
+                ThemePicker(theme: $settings.theme)
             }
             Section {
                 Picker("Text font", selection: $settings.bodyFont) {

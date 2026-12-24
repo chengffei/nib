@@ -326,3 +326,5 @@
 "Uncommitted Changes" = "커밋하지 않은 변경 사항";
 "Only this document’s commits" = "이 문서의 커밋만";
 "Showing this document’s commits; click for all" = "이 문서의 커밋을 보는 중. 클릭하면 전체";
+"Copy Last Quote or Code Block" = "마지막 인용 또는 코드 블록 복사";
+"Whole Answer" = "답변 전체";

@@ -77,7 +77,7 @@ Status and session restore use Claude Code hooks, which Nib adds to `~/.claude/s
 
 ## Make it yours
 
-- **Light or dark.** One switch for the whole window: document, sidebar and terminal alike.
+- **Light, dark, or following macOS.** One choice for the whole window: document, sidebar and terminal alike.
 - **Type.** Body and code fonts, size and paragraph spacing. The terminal uses your code font.
 - **Shortcuts.** Change the keys for the commands in Settings › Shortcuts.
 - **Eight languages.** English, Simplified Chinese, Traditional Chinese, Japanese, Korean, French, German and Spanish.

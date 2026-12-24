@@ -68,7 +68,7 @@
  "Make it yours": "A tu manera",
  "Themes, type, shortcuts and interface language.": "Temas, tipografía, atajos e idioma de la interfaz.",
  "Themes": "Temas",
- "Light or dark, for the whole window: document, sidebar and terminal alike.": "Claro u oscuro, para toda la ventana: documento, barra lateral y terminal por igual.",
+ "Light, dark, or following macOS, for the whole window: document, sidebar and terminal alike.": "Claro, oscuro o igual que el sistema, para toda la ventana: documento, barra lateral y terminal por igual.",
  "Type": "Tipografía",
  "Text font, size and paragraph spacing for documents. The terminal has its own font and size.": "Fuente, tamaño y espacio entre párrafos para los documentos. El terminal tiene su propia fuente y tamaño.",
  "Shortcuts": "Atajos",

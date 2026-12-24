@@ -18,7 +18,10 @@ final class FileTree: ObservableObject {
     }
 
     @Published private(set) var children: [URL: [Entry]] = [:]
-    @Published var expanded = Set<URL>()
+    @Published var expanded = Set<URL>() { didSet { loaded.formUnion(expanded) } }
+    /// Folders opened at least once. Their rows stay in the list when they close: collapsing makes AppKit walk the folders
+    /// still open inside, and SwiftUI stops the app when a row it asks for is already gone (crash of 12-24).
+    private(set) var loaded = Set<URL>()
     let current = CurrentFile()
     private var observer: NSObjectProtocol?
     private var changeObserver: NSObjectProtocol?
@@ -520,7 +523,7 @@ private struct FileRow: View {
             label
         } else if entry.isFolder {
             DisclosureGroup(isExpanded: tree.isExpanded(entry.url)) {
-                if tree.expanded.contains(entry.url) {
+                if tree.loaded.contains(entry.url) {
                     ForEach(tree.entries(of: entry.url)) { child in
                         FileRow(entry: child, tree: tree, window: window)
                     }

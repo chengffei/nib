@@ -37,7 +37,7 @@ Editor, terminal, Finder. Now it’s one window: read what AI wrote, fix a line,
 
 - **A terminal beside the document.** ``⌃` `` opens it on the left, right or bottom. It's [Ghostty](https://ghostty.org)'s engine drawing natively with Metal, so long agent sessions stay smooth.
 - **Tabs, many of them.** `⌘T` opens another terminal tab while you're typing in one; click the selected tab’s name to rename it, as in Finder. Drag the gap to resize, or maximize the terminal to the top.
-- **Quick view.** Click a Markdown path in Claude Code’s output and it opens rendered over the window. Esc or a click elsewhere puts it away; `⌘↩` opens it in a tab.
+- **Quick view.** Click a Markdown or image path in Claude Code’s output, or a pasted `[Image #1]`, and it opens over the window. Esc or a click elsewhere puts it away; `⌘↩` opens a document in a tab, an image in its default app.
 - **Today’s to-dos.** A short list for the day beside the inbox bell, kept in a plain `today.md` that agents can read and change too. Off until you turn it on in Settings.
 - **Terminals outlive documents.** Close the last document and the terminal stays, in a window of its own. Open a document there and it moves back beside it.
 - **Back where you left off.** Quit and reopen Nib: terminal tabs come back with their names and folders, and Claude Code sessions resume.

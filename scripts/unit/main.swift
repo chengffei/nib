@@ -67,8 +67,21 @@ let transcript = [
     #"{"type":"assistant","isSidechain":true,"message":{"id":"s1","content":[{"type":"text","text":"sub-agent"}]}}"#,
     #"{"type":"system","subtype":"x"}"#,
 ].joined(separator: "\n")
-check(ClaudeTranscript.lastAnswer(transcript) == "Part one\n\nPart two", "last assistant message, all its text blocks, sub-agents skipped")
-check(ClaudeTranscript.lastAnswer(#"{"type":"assistant","message":{"id":"a","content":[{"type":"tool_use"}]}}"#) == nil, "no text, no answer")
+check(ClaudeTranscript.lastAnswer(Data(transcript.utf8)) == "Part one\n\nPart two", "last assistant message, all its text blocks, sub-agents skipped")
+check(ClaudeTranscript.lastAnswer(Data(#"{"type":"assistant","message":{"id":"a","content":[{"type":"tool_use"}]}}"#.utf8)) == nil, "no text, no answer")
+do {
+    func sent(_ ids: String, _ images: [String]) -> String {
+        #"{"type":"user","imagePasteIds":[\#(ids)],"message":{"content":[{"type":"text","text":"x"},"# + images.map {
+            #"{"type":"image","source":{"type":"base64","media_type":"image/jpeg","data":"\#(Data($0.utf8).base64EncodedString())"}}"#
+        }.joined(separator: ",") + "]}}\n"
+    }
+    let log = Data((sent("1,2", ["one", "two"]) + sent("1", ["again"]) + #"{"type":"user","message":{"content":"[Image #7]"}}"#).utf8)
+    let image = { (n: Int) in ClaudeTranscript.image(n, in: log).map { String(decoding: $0.data, as: UTF8.self) + "." + $0.type } }
+    check(image(2) == "two.jpeg" && image(1) == "again.jpeg" && image(7) == nil, "pasted images by number, the latest of each")
+}
+check(LinesFromEnd(Data("\na\n\nbc\n".utf8)).map { String(decoding: $0, as: UTF8.self) } == ["bc", "a"], "lines from the end, empty ones left out")
+check(LinesFromEnd(Data("xa\nb".utf8).dropFirst()).map { String(decoding: $0, as: UTF8.self) } == ["b", "a"], "lines from the end of a slice, no newline at its end")
+check(Array(LinesFromEnd(Data())).isEmpty && Array(LinesFromEnd(Data("\n".utf8))).isEmpty, "no lines")
 
 // AnswerBlocks
 let reply = """
@@ -362,6 +375,15 @@ do {
     check(at(["见 需求说明.md。"], 0, "说") == .init(path: "/r/需求说明.md", line: nil), "Chinese file name")
     check(at(["@todo.md"], 0, "todo") == todo, "mention")
     check(at(["gone.md todo.mdx"], 0, "gone") == nil && at(["gone.md todo.mdx"], 0, "todo") == nil, "missing files and other extensions")
+    let pictures = { (p: String) -> String? in ["/r/shots/a.png", "/r/图.JPG"].first { $0 == p || $0 == "/r/" + p } }
+    func picture(_ row: String, _ offset: Int) -> String? { TerminalPaths.match(rows: [row], row: 0, offset: offset, resolve: pictures)?.path }
+    check(picture("⏺ Read(shots/a.png)", 9) == "/r/shots/a.png" && picture("见 图.JPG。", 2) == "/r/图.JPG", "image paths")
+    func number(_ rows: [String], _ row: Int, _ offset: Int) -> Int? { TerminalPaths.imageNumber(rows: rows, row: row, offset: offset) }
+    let two = ["❯ 看[Image #1]和 [Image #12] 吗"]
+    check(number(two, 0, 3) == 1 && number(two, 0, 12) == 1 && number(two, 0, 15) == 12, "image numbers, first and last character")
+    check(number(two, 0, 2) == nil && number(two, 0, 13) == nil, "beside an image number")
+    check(number(["❯ see [Image", "  #3] here"], 0, 8) == 3 && number(["❯ see [Image", "  #3] here"], 1, 2) == 3, "image number wrapped")
+    check(number(["❯ see [Image", "  #3] here"], 1, 0) == nil, "the indent is no image")
     check(TerminalPaths.bases(from: "/a/b/c") { $0 == "/a/b" } == ["/a/b/c", "/a/b"], "folders up to the repository")
     check(TerminalPaths.bases(from: "/a/b") { _ in false } == ["/a/b"], "no repository: the folder alone")
 }
@@ -437,6 +459,23 @@ do {
     due = false
     for n in 1...12 { due = early.noteDocumentOpened(on: day(n), calendar: calendar) || due }
     check(!due && early.documentCount == 0, "star: starring from the menu first prevents the prompt")
+}
+
+// UpdateCheck: GitHub's release JSON and version order.
+do {
+    func release(_ tag: String, asset: String = "Nib.dmg") -> Release? {
+        Release(json: Data("""
+        {"tag_name":"\(tag)","html_url":"https://example.com/page","assets":[
+          {"name":"Nib-1.dmg","browser_download_url":"https://example.com/other"},
+          {"name":"\(asset)","browser_download_url":"https://example.com/dmg"}]}
+        """.utf8))
+    }
+    let latest = release("v0.18.0")
+    check(latest?.version == "0.18.0" && latest?.download.path == "/dmg", "update: version and Nib.dmg from the release")
+    check(release("v0.18.0", asset: "x.zip")?.download.path == "/page", "update: no Nib.dmg falls back to the page")
+    check(latest?.isNewer(than: "0.9.0") == true && latest?.isNewer(than: "0.17.1") == true, "update: newer, compared by number")
+    check(latest?.isNewer(than: "0.18.0") == false && latest?.isNewer(than: "0.18.1") == false, "update: same or older is not newer")
+    check(Release(json: Data(#"{"message":"API rate limit exceeded"}"#.utf8)) == nil, "update: an error message is not a release")
 }
 
 print(failures == 0 ? "unit checks passed" : "\(failures) failed")

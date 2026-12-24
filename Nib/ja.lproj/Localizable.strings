@@ -328,3 +328,14 @@
 "Showing this document’s commits; click for all" = "この書類のコミットを表示中。クリックですべて表示";
 "Copy Last Quote or Code Block" = "最後の引用またはコードブロックをコピー";
 "Whole Answer" = "回答全体";
+"Check for Updates…" = "アップデートを確認…";
+"Nib %@ is available" = "Nib %@ が利用できます";
+"You have %@. After downloading, quit Nib and drag the new version to Applications." = "現在のバージョンは %@ です。ダウンロード後、Nib を終了し、新しいバージョンを「アプリケーション」にドラッグしてください。";
+"Download" = "ダウンロード";
+"Release Notes" = "リリースノート";
+"Later" = "あとで";
+"Nib is up to date" = "Nib は最新です";
+"Version %@ is the latest." = "バージョン %@ が最新です。";
+"Could not check for updates" = "アップデートを確認できませんでした";
+"Open Downloads Page" = "ダウンロードページを開く";
+"Open in %@" = "%@で開く";

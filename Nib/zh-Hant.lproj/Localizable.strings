@@ -328,3 +328,14 @@
 "Showing this document’s commits; click for all" = "正在顯示這份文件的提交，按一下顯示全部";
 "Copy Last Quote or Code Block" = "拷貝最後一個引用或程式碼區塊";
 "Whole Answer" = "全文";
+"Check for Updates…" = "檢查更新…";
+"Nib %@ is available" = "Nib %@ 可供下載";
+"You have %@. After downloading, quit Nib and drag the new version to Applications." = "目前版本是 %@。下載後結束 Nib，把新版本拖到「應用程式」。";
+"Download" = "下載";
+"Release Notes" = "更新內容";
+"Later" = "稍後再說";
+"Nib is up to date" = "Nib 已是最新版本";
+"Version %@ is the latest." = "目前版本 %@ 就是最新版本。";
+"Could not check for updates" = "無法檢查更新";
+"Open Downloads Page" = "打開下載頁面";
+"Open in %@" = "使用 %@ 打開";

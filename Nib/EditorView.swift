@@ -290,9 +290,9 @@ struct EditorView: NSViewRepresentable {
                                     }
                                 }
                             }
-                            // NIB_CLICK=column,row: a plain click on that terminal cell three seconds later (QuickView).
-                            if let cell = ProcessInfo.processInfo.environment["NIB_CLICK"]?.split(separator: ",").compactMap({ Double($0) }), cell.count == 2 {
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                            // NIB_CLICK=column,row[,seconds]: a plain click on that terminal cell, three seconds later if not given (QuickView).
+                            if let cell = ProcessInfo.processInfo.environment["NIB_CLICK"]?.split(separator: ",").compactMap({ Double($0) }), cell.count >= 2 {
+                                DispatchQueue.main.asyncAfter(deadline: .now() + (cell.count > 2 ? cell[2] : 3)) {
                                     let view = session.view
                                     let point = view.convert(NSPoint(x: (cell[0] + 0.5) * view.cellSize.width,
                                                                      y: view.bounds.height - (cell[1] + 0.5) * view.cellSize.height), to: nil)

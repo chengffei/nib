@@ -1,6 +1,6 @@
 import Foundation
 
-/// Finds the Markdown file named at a clicked place in a terminal, from the text of the rows around it (QuickView).
+/// Finds the Markdown file or image named at a clicked place in a terminal, from the text of the rows around it (QuickView).
 /// No UI and no terminal here, so it can be checked by scripts/unit/run.sh.
 enum TerminalPaths {
     struct Match: Equatable {
@@ -58,6 +58,27 @@ enum TerminalPaths {
         return nil
     }
 
+    /// The N of the "[Image #N]" at the clicked place: how Claude Code shows an image pasted into it. The rows are read as
+    /// one line, as it wraps between the two words.
+    static func imageNumber(rows: [String], row: Int, offset: Int) -> Int? {
+        guard rows.indices.contains(row) else { return nil }
+        var text: [Character] = [], clicked: Int?
+        for (index, line) in rows.enumerated() {
+            let line = trimmedEnd(Array(line)), indent = line.prefix { $0.isWhitespace }.count
+            if index == row, offset >= indent, offset < line.count { clicked = text.count + offset - indent }
+            text += line[indent...] + [" "]
+        }
+        guard let clicked else { return nil }
+        let joined = String(text)
+        for found in joined.matches(of: #/\[Image #(\d+)\]/#) {
+            let start = joined.distance(from: joined.startIndex, to: found.range.lowerBound)
+            if (start..<start + found.output.0.count).contains(clicked) { return Int(found.output.1) }
+        }
+        return nil
+    }
+
+    static let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "gif", "webp", "heic", "tiff", "bmp", "svg"]
+
     private static func trimmedEnd(_ line: [Character]) -> [Character] {
         var line = line
         while line.last?.isWhitespace == true { line.removeLast() }
@@ -65,7 +86,7 @@ enum TerminalPaths {
     }
 
     private static func file(in token: String, resolve: (String) -> String?) -> Match? {
-        let pattern = #/(.+\.(?:md|markdown|mdown))(?![A-Za-z0-9_\-])(?::(\d+))?/#.ignoresCase()
+        let pattern = #/(.+\.(?:md|markdown|mdown|png|jpe?g|gif|webp|heic|tiff|bmp|svg))(?![A-Za-z0-9_\-])(?::(\d+))?/#.ignoresCase()
         guard let found = token.firstMatch(of: pattern) else { return nil }
         let line = found.output.2.flatMap { Int($0) }
         let text = Array(found.output.1)

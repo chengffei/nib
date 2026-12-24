@@ -233,8 +233,13 @@ struct EditorCommands: Commands {
     @ObservedObject private var shortcuts = ShortcutStore.shared
     @ObservedObject private var terminal = TerminalStore.shared
     @ObservedObject private var settings = AppSettings.shared
+    @ObservedObject private var updates = UpdateChecker.shared
 
     var body: some Commands {
+        CommandGroup(after: .appInfo) {
+            Button("Check for Updates…") { updates.check() }
+                .disabled(updates.checking)
+        }
         // ⌘T opens a new tab like a browser: the new document window is merged into the current group by WindowTabs. ⌘N is unchanged.
         // DocumentGroup used to supply New, Open, Open Recent, Save and the rest; they are written out here (12-21).
         CommandGroup(replacing: .newItem) {

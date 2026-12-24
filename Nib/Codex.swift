@@ -37,8 +37,9 @@ struct Codex: AgentAdapter {
 
     /// The last finished turn's answer: task_complete carries it as last_agent_message.
     func lastAnswer(_ transcript: Data) -> String? {
-        for line in Self.lines(transcript).reversed() where line.contains("\"task_complete\"") {
-            guard let payload = Self.json(line)?["payload"] as? [String: Any], payload["type"] as? String == "task_complete" else { continue }
+        let marker = Data("\"task_complete\"".utf8)
+        for line in LinesFromEnd(transcript) where line.range(of: marker) != nil {
+            guard let payload = Self.json(Substring(decoding: line, as: UTF8.self))?["payload"] as? [String: Any], payload["type"] as? String == "task_complete" else { continue }
             if let text = payload["last_agent_message"] as? String, !text.isEmpty { return text }
         }
         return nil

@@ -328,3 +328,14 @@
 "Showing this document’s commits; click for all" = "이 문서의 커밋을 보는 중. 클릭하면 전체";
 "Copy Last Quote or Code Block" = "마지막 인용 또는 코드 블록 복사";
 "Whole Answer" = "답변 전체";
+"Check for Updates…" = "업데이트 확인…";
+"Nib %@ is available" = "Nib %@ 버전을 사용할 수 있습니다";
+"You have %@. After downloading, quit Nib and drag the new version to Applications." = "현재 버전은 %@입니다. 다운로드한 후 Nib을 종료하고 새 버전을 응용 프로그램으로 드래그하세요.";
+"Download" = "다운로드";
+"Release Notes" = "릴리스 노트";
+"Later" = "나중에";
+"Nib is up to date" = "Nib이 최신 버전입니다";
+"Version %@ is the latest." = "%@ 버전이 최신입니다.";
+"Could not check for updates" = "업데이트를 확인할 수 없습니다";
+"Open Downloads Page" = "다운로드 페이지 열기";
+"Open in %@" = "%@에서 열기";

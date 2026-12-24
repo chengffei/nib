@@ -328,3 +328,14 @@
 "Showing this document’s commits; click for all" = "正在显示这篇文档的提交，点按显示全部";
 "Copy Last Quote or Code Block" = "拷贝最后一个引用或代码块";
 "Whole Answer" = "全文";
+"Check for Updates…" = "检查更新…";
+"Nib %@ is available" = "Nib %@ 可以下载了";
+"You have %@. After downloading, quit Nib and drag the new version to Applications." = "当前版本是 %@。下载后退出 Nib，把新版本拖到「应用程序」。";
+"Download" = "下载";
+"Release Notes" = "更新内容";
+"Later" = "以后再说";
+"Nib is up to date" = "Nib 已是最新版本";
+"Version %@ is the latest." = "当前版本 %@ 就是最新版本。";
+"Could not check for updates" = "无法检查更新";
+"Open Downloads Page" = "打开下载页面";
+"Open in %@" = "用 %@ 打开";

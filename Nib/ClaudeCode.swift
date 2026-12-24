@@ -66,7 +66,7 @@ struct ClaudeCode: AgentAdapter {
     }
 
     func lastAnswer(_ transcript: Data) -> String? {
-        ClaudeTranscript.lastAnswer(String(decoding: transcript, as: UTF8.self))
+        ClaudeTranscript.lastAnswer(transcript)
     }
 
     func lastTitle(_ transcript: Data) -> String? {

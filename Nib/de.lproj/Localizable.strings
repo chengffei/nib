@@ -328,3 +328,14 @@
 "Showing this document’s commits; click for all" = "Zeigt die Commits dieses Dokuments; klicken für alle";
 "Copy Last Quote or Code Block" = "Letztes Zitat oder letzten Codeblock kopieren";
 "Whole Answer" = "Ganze Antwort";
+"Check for Updates…" = "Nach Updates suchen …";
+"Nib %@ is available" = "Nib %@ ist verfügbar";
+"You have %@. After downloading, quit Nib and drag the new version to Applications." = "Du hast Version %@. Beende Nib nach dem Laden und ziehe die neue Version in den Ordner „Programme“.";
+"Download" = "Laden";
+"Release Notes" = "Versionshinweise";
+"Later" = "Später";
+"Nib is up to date" = "Nib ist aktuell";
+"Version %@ is the latest." = "Version %@ ist die neueste.";
+"Could not check for updates" = "Suche nach Updates fehlgeschlagen";
+"Open Downloads Page" = "Download-Seite öffnen";
+"Open in %@" = "In %@ öffnen";

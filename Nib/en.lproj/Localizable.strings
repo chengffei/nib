@@ -26,3 +26,14 @@
 "Star Nib on GitHub…" = "Star Nib on GitHub…";
 "Copy Last Quote or Code Block" = "Copy Last Quote or Code Block";
 "Whole Answer" = "Whole Answer";
+"Check for Updates…" = "Check for Updates…";
+"Nib %@ is available" = "Nib %@ is available";
+"You have %@. After downloading, quit Nib and drag the new version to Applications." = "You have %@. After downloading, quit Nib and drag the new version to Applications.";
+"Download" = "Download";
+"Release Notes" = "Release Notes";
+"Later" = "Later";
+"Nib is up to date" = "Nib is up to date";
+"Version %@ is the latest." = "Version %@ is the latest.";
+"Could not check for updates" = "Could not check for updates";
+"Open Downloads Page" = "Open Downloads Page";
+"Open in %@" = "Open in %@";

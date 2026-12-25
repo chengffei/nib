@@ -47,8 +47,8 @@ public final class GhosttyTerminalView: NSView, NSTextInputClient {
     /// Nib: ⌘V with no text on the clipboard (a screenshot, an image copied from a browser). The host decides what to type
     /// (Claude Code reads the image itself on ⌃V; a shell gets the path of a saved copy). Return true when handled.
     public var onPasteWithoutText: ((NSPasteboard) -> Bool)?
-    /// Nib: a plain click while the program takes the mouse. The host looks at the text there and may return an action to
-    /// run instead of passing the click on; nil leaves the click to the program.
+    /// Nib: a plain click, whether or not the program takes the mouse (Claude Code does only in its fullscreen mode). The
+    /// host looks at the text there and may return an action to run instead; nil leaves the click to the terminal.
     public var onPlainClick: ((ClickedText) -> (() -> Void)?)?
     /// Nib: a press the host wants, kept back until it proves to be a click (not the start of a drag).
     private var heldClick: (event: NSEvent, action: () -> Void)?
@@ -599,7 +599,7 @@ public final class GhosttyTerminalView: NSView, NSTextInputClient {
     public override func mouseDown(with event: NSEvent) {
         if !isFocused { window?.makeFirstResponder(self) }
         heldClick = nil
-        if let onPlainClick, let surface, ghostty_surface_mouse_captured(surface),
+        if let onPlainClick,
            event.clickCount == 1, event.modifierFlags.isDisjoint(with: [.command, .shift, .option, .control]),
            let clicked = clickedText(event), let action = onPlainClick(clicked) {
             heldClick = (event, action)

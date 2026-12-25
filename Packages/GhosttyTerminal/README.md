@@ -12,7 +12,7 @@ Changes from upstream:
 - `GhosttyLinkOpener.openFile`: the host opens clicked local files first; a path cut by a line break is completed when one file matches.
 - Files dropped or pasted into a terminal are remembered: ⌘-click on their escaped path (cut at the first backslash by the link finder) opens them.
 - ⌘V: copied files paste as their escaped paths; with no text on the clipboard (an image) the host's `onPasteWithoutText` decides.
-- `onPlainClick`: while the program takes the mouse, the host sees the text around a plain click first and may act on it; a drag still reaches the program.
+- `onPlainClick`: the host sees the text around a plain click first and may act on it, whether or not the program takes the mouse; a drag still selects or reaches the program.
 - `hasStarted`: whether the program was launched yet (with `startWhenSized`, not before the view is first shown).
 - Block cursor by default.
 - A new surface starts in the host's theme: the app config is set to it before the surface is created, so the first frame never shows the fallback colours.

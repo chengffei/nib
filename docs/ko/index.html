@@ -49,8 +49,8 @@
   "applicationCategory": "DeveloperApplication",
   "applicationSubCategory": "Markdown editor and terminal",
   "operatingSystem": "macOS 15 or later (Apple silicon)",
-  "softwareVersion": "0.19.0",
-  "dateModified": "2026-12-24",
+  "softwareVersion": "0.20.0",
+  "dateModified": "2026-12-25",
   "inLanguage": "ko",
   "url": "https://chengffei.github.io/nib/ko/",
   "downloadUrl": "https://github.com/chengffei/nib/releases/latest/download/Nib.dmg",
@@ -550,7 +550,7 @@ kbd { background: rgba(255, 255, 255, .7) !important; }
       <div class="card">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>
         <h3>모든 탭을 위한 받은 편지함</h3>
-        <p>터미널 탭 막대의 종 아이콘에 모든 창의 탭 중 승인을 기다리는 탭, 끝난 탭, 아직 작업 중인 탭이 표시됩니다. 하나를 클릭하면 그 탭으로 갑니다.</p>
+        <p>터미널 탭 막대의 종 아이콘에 모든 창의 탭 중 승인을 기다리는 탭, 끝난 탭, 아직 작업 중인 탭이 표시됩니다. 각 줄에 마지막 단계나 답변도 표시됩니다. 하나를 클릭하면 그 탭으로 갑니다.</p>
       </div>
       <div class="card">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 1 1-8.5 8.5"/></svg>
@@ -564,8 +564,8 @@ kbd { background: rgba(255, 255, 255, .7) !important; }
       </div>
       <div class="card">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 20 4l-6 16-3-7z"/><path d="m11 13 9-9"/></svg>
-        <h3>선택 영역 보내기</h3>
-        <p>줄을 선택하고 <kbd>⌥⌘K</kbd>를 누르면 Claude 입력란에 <code>@file#L12-20</code>으로 들어갑니다.</p>
+        <h3>선택 영역이나 메모 보내기</h3>
+        <p>줄을 선택하고 <kbd>⌥⌘K</kbd>를 누르면 Claude에 보냅니다. 읽으면서 메모를 달고(<kbd>⇧⌘M</kbd>) 줄 번호와 함께 한 번에 보낼 수도 있습니다. 파일에는 아무것도 쓰지 않습니다.</p>
       </div>
       <div class="card">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>
@@ -590,7 +590,7 @@ kbd { background: rgba(255, 255, 255, .7) !important; }
         파일, 변경 사항, 커밋 기록을 사이드바에서.
       </p>
       <ul class="points">
-        <li><b>고정할 수 있는 사이드바.</b> 왼쪽이나 오른쪽에 타일로 고정하거나, 필요할 때 가장자리에서 밀려 나오게 합니다.</li>
+        <li><b>필요할 때 보는 사이드바.</b> 왼쪽이나 오른쪽에 타일로 표시하거나, 숨겨 두었다가 필요할 때 가장자리에서 밀려 나오게 합니다.</li>
         <li><b>git 상태가 표시된 파일.</b> 파일 보기에 작업 공간 폴더가 VS Code처럼 표시됩니다. M은 수정, U는 새 파일, D는 삭제이며, 삭제된 파일은 원래 자리에 취소선으로 남습니다.</li>
         <li><b>그래프로 보는 커밋.</b> 커밋 보기는 기록을 그래프로 그립니다. 커밋을 열어 바뀐 파일을 보고, 파일을 열거나 diff를 볼 수 있습니다.</li>
         <li><b>무엇이든 찾기.</b> <kbd>⇧⌘O</kbd>는 이름으로 파일을 엽니다(병음 포함). <kbd>⇧⌘F</kbd>는 작업 공간의 모든 마크다운 파일을 검색하고 해당 줄로 이동합니다.</li>
@@ -623,7 +623,7 @@ kbd { background: rgba(255, 255, 255, .7) !important; }
       <div class="card">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14.5h18M10 4v16"/></svg>
         <h3>표, 할 일, 다이어그램</h3>
-        <p>GitHub Flavored Markdown의 표, 작업 목록, 코드 블록, 그리고 렌더링되는 Mermaid 다이어그램.</p>
+        <p>GitHub Flavored Markdown의 표, 작업 목록, 코드 블록, 각주, 알림 블록, 그리고 렌더링되는 Mermaid 다이어그램.</p>
       </div>
       <div class="card">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M8 12h12M8 18h12"/><circle cx="4.5" cy="12" r=".6"/><circle cx="4.5" cy="18" r=".6"/></svg>
@@ -761,6 +761,7 @@ kbd { background: rgba(255, 255, 255, .7) !important; }
     <tr><td>새 터미널 탭 (터미널에서는 ⌘T)</td><td><kbd>⇧⌃`</kbd></td></tr>
     <tr><td>터미널 탭 닫기 (터미널에서)</td><td><kbd>⌘W</kbd></td></tr>
     <tr><td>선택 영역을 Claude에 보내기</td><td><kbd>⌥⌘K</kbd></td></tr>
+    <tr><td>선택 영역에 메모</td><td><kbd>⇧⌘M</kbd></td></tr>
     <tr><td>빠르게 열기</td><td><kbd>⇧⌘O</kbd></td></tr>
     <tr><td>작업 공간에서 검색</td><td><kbd>⇧⌘F</kbd></td></tr>
     <tr><td>문서에서 찾기</td><td><kbd>⌘F</kbd></td></tr>
@@ -798,7 +799,7 @@ kbd { background: rgba(255, 255, 255, .7) !important; }
     </p>
     <p><a href="https://github.com/chengffei/nib">github.com/chengffei/nib</a></p>
     <p>
-      만든 사람 <a href="https://github.com/chengffei">Felix Atelier</a> · 버전 0.19.0 · 최종 업데이트 <time datetime="2026-12-24">2026년 12월 24일</time>
+      만든 사람 <a href="https://github.com/chengffei">Felix Atelier</a> · 버전 0.20.0 · 최종 업데이트 <time datetime="2026-12-25">2026년 12월 25일</time>
       
     </p>
   </div>

@@ -49,8 +49,8 @@
   "applicationCategory": "DeveloperApplication",
   "applicationSubCategory": "Markdown editor and terminal",
   "operatingSystem": "macOS 15 or later (Apple silicon)",
-  "softwareVersion": "0.19.0",
-  "dateModified": "2026-12-24",
+  "softwareVersion": "0.20.0",
+  "dateModified": "2026-12-25",
   "inLanguage": "es",
   "url": "https://chengffei.github.io/nib/es/",
   "downloadUrl": "https://github.com/chengffei/nib/releases/latest/download/Nib.dmg",
@@ -550,7 +550,7 @@ kbd { background: rgba(255, 255, 255, .7) !important; }
       <div class="card">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>
         <h3>Una bandeja de entrada para cada pestaña</h3>
-        <p>La campana de la barra de pestañas del terminal muestra qué pestañas esperan tu aprobación, cuáles han terminado y cuáles siguen trabajando, en todas las ventanas. Haz clic en una para ir allí.</p>
+        <p>La campana de la barra de pestañas del terminal muestra qué pestañas esperan tu aprobación, cuáles han terminado y cuáles siguen trabajando, en todas las ventanas. Cada fila muestra el último paso o la última respuesta. Haz clic en una para ir allí.</p>
       </div>
       <div class="card">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 1 1-8.5 8.5"/></svg>
@@ -564,8 +564,8 @@ kbd { background: rgba(255, 255, 255, .7) !important; }
       </div>
       <div class="card">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 20 4l-6 16-3-7z"/><path d="m11 13 9-9"/></svg>
-        <h3>Envía una selección</h3>
-        <p>Selecciona líneas y pulsa <kbd>⌥⌘K</kbd>. Llegan a la entrada de Claude como <code>@file#L12-20</code>.</p>
+        <h3>Enviar una selección o tus comentarios</h3>
+        <p>Selecciona líneas y pulsa <kbd>⌥⌘K</kbd>. O comenta pasajes mientras lees (<kbd>⇧⌘M</kbd>) y envía todos los comentarios a la vez, con números de línea. No se escribe nada en el archivo.</p>
       </div>
       <div class="card">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>
@@ -590,7 +590,7 @@ kbd { background: rgba(255, 255, 255, .7) !important; }
         Archivos, cambios e historial de commits, en la barra lateral.
       </p>
       <ul class="points">
-        <li><b>Una barra lateral que puedes fijar.</b> Fíjala como un mosaico a la izquierda o a la derecha, o deja que se deslice desde el borde cuando la necesites.</li>
+        <li><b>Una barra lateral cuando la quieras.</b> Muéstrala como un mosaico a la izquierda o a la derecha, u ocúltala y deja que se deslice desde el borde cuando la necesites.</li>
         <li><b>Archivos con estado de git.</b> La vista Archivos muestra las carpetas de tu espacio de trabajo, marcadas como en VS Code: M modificado, U nuevo, D eliminado; los archivos eliminados aparecen tachados donde estaban.</li>
         <li><b>Commits como un grafo.</b> La vista Commits dibuja el historial como un grafo. Abre un commit para ver sus archivos, abrir uno o ver su diff.</li>
         <li><b>Encuéntralo todo.</b> <kbd>⇧⌘O</kbd> abre archivos por nombre, también con pinyin. <kbd>⇧⌘F</kbd> busca en todos los archivos Markdown del espacio de trabajo y salta a la línea.</li>
@@ -623,7 +623,7 @@ kbd { background: rgba(255, 255, 255, .7) !important; }
       <div class="card">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14.5h18M10 4v16"/></svg>
         <h3>Tablas, tareas y diagramas</h3>
-        <p>Tablas, listas de tareas y bloques de código de GitHub Flavored Markdown, con diagramas Mermaid renderizados.</p>
+        <p>Tablas, listas de tareas, bloques de código, notas al pie y alertas de GitHub Flavored Markdown, con diagramas Mermaid renderizados.</p>
       </div>
       <div class="card">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M8 12h12M8 18h12"/><circle cx="4.5" cy="12" r=".6"/><circle cx="4.5" cy="18" r=".6"/></svg>
@@ -761,6 +761,7 @@ kbd { background: rgba(255, 255, 255, .7) !important; }
     <tr><td>Nueva pestaña de terminal (o ⌘T en el terminal)</td><td><kbd>⇧⌃`</kbd></td></tr>
     <tr><td>Cerrar pestaña de terminal (en el terminal)</td><td><kbd>⌘W</kbd></td></tr>
     <tr><td>Enviar la selección a Claude</td><td><kbd>⌥⌘K</kbd></td></tr>
+    <tr><td>Comentar la selección</td><td><kbd>⇧⌘M</kbd></td></tr>
     <tr><td>Apertura rápida</td><td><kbd>⇧⌘O</kbd></td></tr>
     <tr><td>Buscar en el espacio de trabajo</td><td><kbd>⇧⌘F</kbd></td></tr>
     <tr><td>Buscar en el documento</td><td><kbd>⌘F</kbd></td></tr>
@@ -798,7 +799,7 @@ kbd { background: rgba(255, 255, 255, .7) !important; }
     </p>
     <p><a href="https://github.com/chengffei/nib">github.com/chengffei/nib</a></p>
     <p>
-      Hecho por <a href="https://github.com/chengffei">Felix Atelier</a> · Versión 0.19.0 · Última actualización <time datetime="2026-12-24">24 de diciembre de 2026</time>
+      Hecho por <a href="https://github.com/chengffei">Felix Atelier</a> · Versión 0.20.0 · Última actualización <time datetime="2026-12-25">25 de diciembre de 2026</time>
       
     </p>
   </div>

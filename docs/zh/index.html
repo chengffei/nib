@@ -49,8 +49,8 @@
   "applicationCategory": "DeveloperApplication",
   "applicationSubCategory": "Markdown editor and terminal",
   "operatingSystem": "macOS 15 or later (Apple silicon)",
-  "softwareVersion": "0.19.0",
-  "dateModified": "2026-12-24",
+  "softwareVersion": "0.20.0",
+  "dateModified": "2026-12-25",
   "inLanguage": "zh-Hans",
   "url": "https://chengffei.github.io/nib/zh/",
   "downloadUrl": "https://github.com/chengffei/nib/releases/latest/download/Nib.dmg",
@@ -550,7 +550,7 @@ kbd { background: rgba(255, 255, 255, .7) !important; }
       <div class="card">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>
         <h3>每个标签都进收件箱</h3>
-        <p>终端标签条上的铃铛列出所有窗口里的终端标签：哪个在等你批准、哪个已完成、哪个还在工作。点一条直接跳过去。</p>
+        <p>终端标签条上的铃铛列出所有窗口里的终端标签：哪个在等你批准、哪个已完成、哪个还在工作，每行写着最后一步或最后一条回复。点一条直接跳过去。</p>
       </div>
       <div class="card">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 1 1-8.5 8.5"/></svg>
@@ -564,8 +564,8 @@ kbd { background: rgba(255, 255, 255, .7) !important; }
       </div>
       <div class="card">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 20 4l-6 16-3-7z"/><path d="m11 13 9-9"/></svg>
-        <h3>把选区发给它</h3>
-        <p>选中几行按 <kbd>⌥⌘K</kbd>，Claude 的输入框里会出现 <code>@文件#L12-20</code>。</p>
+        <h3>把选区或批注发给它</h3>
+        <p>选中几行按 <kbd>⌥⌘K</kbd> 发给 Claude。也可以边读边批注（<kbd>⇧⌘M</kbd>），读完带着行号一次发出去，原文件里不会写入任何东西。</p>
       </div>
       <div class="card">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>
@@ -590,7 +590,7 @@ kbd { background: rgba(255, 255, 255, .7) !important; }
         
       </p>
       <ul class="points">
-        <li><b>可固定的侧边栏。</b>固定成左侧或右侧的一张卡片，或者需要时从窗口边缘滑出。</li>
+        <li><b>随用随显的侧边栏。</b>显示时是左侧或右侧的一张卡片，隐藏后需要时从窗口边缘滑出。</li>
         <li><b>带 git 状态的文件。</b>「文件」视图列出工作区文件夹，标记照 VS Code：M 修改、U 新增、D 删除，删掉的文件在原处划线显示。</li>
         <li><b>画成图的提交。</b>「提交」视图把历史画成分支图；展开一个提交可以看改动的文件、打开文件、查看差异。</li>
         <li><b>什么都找得到。</b><kbd>⇧⌘O</kbd> 按名字打开文件，支持拼音。<kbd>⇧⌘F</kbd> 搜索工作区里所有 Markdown，直接跳到那一行。</li>
@@ -623,7 +623,7 @@ kbd { background: rgba(255, 255, 255, .7) !important; }
       <div class="card">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14.5h18M10 4v16"/></svg>
         <h3>表格、待办和图</h3>
-        <p>支持 GitHub Flavored Markdown 的表格、任务列表和代码块，Mermaid 图直接渲染。</p>
+        <p>支持 GitHub Flavored Markdown 的表格、任务列表、代码块、脚注和提示块，Mermaid 图直接渲染。</p>
       </div>
       <div class="card">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M8 12h12M8 18h12"/><circle cx="4.5" cy="12" r=".6"/><circle cx="4.5" cy="18" r=".6"/></svg>
@@ -761,6 +761,7 @@ kbd { background: rgba(255, 255, 255, .7) !important; }
     <tr><td>新建终端标签（在终端里也可按 ⌘T）</td><td><kbd>⇧⌃`</kbd></td></tr>
     <tr><td>关闭终端标签（在终端里）</td><td><kbd>⌘W</kbd></td></tr>
     <tr><td>把选区发给 Claude</td><td><kbd>⌥⌘K</kbd></td></tr>
+    <tr><td>批注选中内容</td><td><kbd>⇧⌘M</kbd></td></tr>
     <tr><td>快速打开</td><td><kbd>⇧⌘O</kbd></td></tr>
     <tr><td>搜索工作区</td><td><kbd>⇧⌘F</kbd></td></tr>
     <tr><td>文档内查找</td><td><kbd>⌘F</kbd></td></tr>
@@ -799,7 +800,7 @@ kbd { background: rgba(255, 255, 255, .7) !important; }
     <p><a href="https://github.com/chengffei/nib">github.com/chengffei/nib</a></p>
     <p>
       
-      作者 <a href="https://github.com/chengffei">Felix Atelier</a> · 版本 0.19.0 · 最后更新 <time datetime="2026-12-24">2026 年 12 月 24 日</time>
+      作者 <a href="https://github.com/chengffei">Felix Atelier</a> · 版本 0.20.0 · 最后更新 <time datetime="2026-12-25">2026 年 12 月 25 日</time>
     </p>
   </div>
 </footer>

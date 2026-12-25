@@ -30,8 +30,8 @@ targets:
         CFBundleName: Nib
         CFBundleDisplayName: Nib
         CFBundleIconFile: AppIcon
-        CFBundleShortVersionString: "0.19.0"
-        CFBundleVersion: "23"
+        CFBundleShortVersionString: "0.20.0"
+        CFBundleVersion: "24"
         LSMinimumSystemVersion: "15.0"
         NSHumanReadableCopyright: "© 2026 Felix Atelier"
         CFBundleDocumentTypes:

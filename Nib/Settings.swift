@@ -102,7 +102,7 @@ final class AppSettings: ObservableObject {
     /// File tree sidebar: whether it is open, and its width.
     @Published var showSidebar: Bool { didSet { UserDefaults.standard.set(showSidebar, forKey: "showSidebar") } }
     @Published var sidebarWidth: Double { didSet { UserDefaults.standard.set(sidebarWidth, forKey: "sidebarWidth") } }
-    /// Which side the sidebar sits on, pinned or peeking.
+    /// Which side the sidebar sits on, shown or sliding out.
     @Published var sidebarSide: SidebarSide { didSet { UserDefaults.standard.set(sidebarSide.rawValue, forKey: "sidebarSide") } }
     /// Workspace: folders pinned in the sidebar (like VS Code multi-root workspaces), shared by all windows. Empty shows an empty state in the sidebar.
     @Published var workspaceFolders: [String] {

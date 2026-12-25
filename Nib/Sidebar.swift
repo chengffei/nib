@@ -256,17 +256,18 @@ final class FileTree: ObservableObject {
 struct FileSidebar: View {
     let documentURL: URL?
     let tree: FileTree
-    /// Whether this sidebar is the pinned tile (true) or the one sliding out over the document (false), and what the pin does.
+    /// Whether this sidebar is the tile beside the document (true) or the one sliding out over it for a look (false), and
+    /// what its button does: hide the tile, or keep the one sliding out.
     /// The setting alone is not enough: a window too narrow for the sidebar folds it away while the setting stays on.
-    var pinned = false
-    var togglePin: () -> Void = {}
+    var docked = false
+    var toggle: () -> Void = {}
     @ObservedObject private var settings = AppSettings.shared
     @State private var window: NSWindow?
     @State private var dropTargeted = false
     @State private var menuHover = false
     @State private var commitsShown = false
     @State private var filesShown = false
-    @State private var pinHover = false
+    @State private var toggleHover = false
     @Environment(\.underLights) private var underLights
 
     private var workspace: [URL] { settings.workspaceFolders.map { URL(fileURLWithPath: $0, isDirectory: true) } }
@@ -347,17 +348,17 @@ struct FileSidebar: View {
 
     /// The sidebar's views as equal icons, as Xcode's navigator bar has them (12-21): the selected one in the accent colour,
     /// the others grey, names in the tooltips, nothing moving when the view changes. Before, the selected one grew a named
-    /// capsule and the row shifted. ⌃⌘1 and ⌃⌘2 (View menu) switch too. The pin sits at the end.
+    /// capsule and the row shifted. ⌃⌘1 and ⌃⌘2 (View menu) switch too. The show and hide button sits at the end.
     private var viewBar: some View {
         HStack(spacing: 2) {
-            ViewTab(symbol: "folder", title: "Files", selected: mode == "files") { select("files") }
-            ViewTab(symbol: "arrow.triangle.branch", title: "Commits", selected: mode == "commits") { select("commits") }
+            ViewTab(icon: { Image(systemName: "folder").font(.system(size: 13, weight: $0 ? .semibold : .regular)) }, title: "Files", selected: mode == "files") { select("files") }
+            ViewTab(icon: { BranchIcon.image(weight: $0 ? 1.4 : 1.15) }, title: "Commits", selected: mode == "commits") { select("commits") }
             Spacer(minLength: 4)
-            // Keeps its place in Commits, hidden: the pin no longer jumps sideways when the view changes.
+            // Keeps its place in Commits, hidden: the button at the end no longer jumps sideways when the view changes.
             workspaceMenu
                 .opacity(mode == "files" ? 1 : 0)
                 .allowsHitTesting(mode == "files")
-            pinButton
+            toggleButton
         }
         .padding(.leading, underLights ? TrafficLights.inset : 0)
         .padding(.horizontal, TileHeader.inset)
@@ -371,15 +372,16 @@ struct FileSidebar: View {
         mode = next
     }
 
-    /// Pinned, the sidebar is a tile beside the document; unpinned, it slides out over it from the window edge.
-    private var pinButton: some View {
-        return Button(action: togglePin) {
-            Image(systemName: pinned ? "pin.fill" : "pin").font(.system(size: 11))
+    /// The same switch as Show Sidebar (⌃⌘S): hides the sidebar, or keeps the one that slid out from the window's edge.
+    /// It was a pin until 12-24, a second word for what the shortcut called showing.
+    private var toggleButton: some View {
+        Button(action: toggle) {
+            Image(systemName: "sidebar.left").font(.system(size: 13))
         }
-        .buttonStyle(HoverFillStyle(hovering: pinHover, tint: nil))
-        .onHover { pinHover = $0 }
-        .help(pinned ? "Unpin Sidebar" : "Pin Sidebar")
-        .accessibilityLabel(Text(pinned ? "Unpin Sidebar" : "Pin Sidebar"))
+        .buttonStyle(HoverFillStyle(hovering: toggleHover))
+        .onHover { toggleHover = $0 }
+        .help(docked ? "Hide Sidebar" : "Keep Sidebar Open")
+        .accessibilityLabel(Text(docked ? "Hide Sidebar" : "Keep Sidebar Open"))
     }
 
     private func add(_ urls: [URL]) { Workspace.add(urls) }
@@ -666,8 +668,9 @@ enum Workspace {
 
 
 /// One icon of the sidebar's view bar.
-private struct ViewTab: View {
-    let symbol: String
+private struct ViewTab<Icon: View>: View {
+    /// The icon, heavier when selected.
+    let icon: (_ selected: Bool) -> Icon
     let title: LocalizedStringKey
     let selected: Bool
     let action: () -> Void
@@ -675,7 +678,7 @@ private struct ViewTab: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 13, weight: selected ? .semibold : .regular))
+            icon(selected)
                 .foregroundStyle(selected ? Color.accentColor : (hovering ? Color.primary : Color.secondary))
                 .frame(width: 28, height: TileHeader.itemHeight)
                 .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(hovering && !selected ? 0.06 : 0)))

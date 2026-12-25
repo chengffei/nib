@@ -28,9 +28,11 @@ import { createReadView } from './readView.js'
 import { phrases } from './i18n.js'
 import { createWordCounter } from './wordCount.js'
 import { createOutline } from './outline.js'
+import { createComments } from './comments.js'
 import { changeCount, changesField, dismissChanges, markChanges, revertAll, showNextChange } from './changes.js'
 import { t as phrase } from './i18n.js'
 import { tables } from './table.js'
+import { findNotes, findReference, footnotes, notesField } from './footnotes.js'
 import { htmlToMarkdown, inCode } from './htmlPaste.js'
 import { EXPORT_CSS } from './exportStyle.js'
 import { refitAll } from './tableColumns.js'
@@ -269,10 +271,32 @@ function scrollToHeading(anchor) {
   if (pos >= 0) view.dispatch({ effects: EditorView.scrollIntoView(pos, { y: 'start', yMargin: 24 }) })
 }
 
+/** href: "[^1]", a reference, goes to its note; "[^1]:", the note, back to where it is first referred to. */
+function scrollToNote(href) {
+  const text = view.state.doc.toString()
+  const back = href.endsWith(':')
+  const label = href.slice(2, back ? -2 : -1)
+  const pos = back ? findReference(text, label) : (findNotes(text).get(label)?.from ?? -1)
+  if (pos >= 0) view.dispatch({ effects: EditorView.scrollIntoView(pos, { y: 'center' }) })
+}
+
 links.open = (href) => {
+  if (href.startsWith('[^')) return scrollToNote(href)
   if (href.startsWith('#')) scrollToHeading(href.slice(1))
   else post({ type: 'open', url: href })
 }
+
+// ---- Comments for the agent ----
+
+const comments = createComments({
+  post,
+  phrase,
+  getView: () => view,
+  getMode: () => mode,
+  // Not in a quick view, which shows a file without being its document. The checks (webcheck.swift) load without the shell.
+  enabled: () => currentDoc != null || typeof window.__nibInitialText === 'string',
+  external,
+})
 
 // ---- Startup ----
 
@@ -284,9 +308,11 @@ function makeState(doc, saved) {
       EditorState.phrases.of(phrases),
       history(),
       changesField,
+      comments.field,
+      notesField,
       EditorView.lineWrapping,
       EditorState.tabSize.of(4),
-      markdown({ base: markdownLanguage, codeLanguages, extensions: [frontmatter] }),
+      markdown({ base: markdownLanguage, codeLanguages, extensions: [frontmatter, footnotes] }),
       syntaxHighlighting(highlight),
       syntaxHighlighting(sourceTokens),
       search({ top: true, createPanel: createFindPanel }),
@@ -344,6 +370,7 @@ function makeState(doc, saved) {
           scheduleSelection()
         }
         if (changeCount(update.state) !== changeCount(update.startState)) changesBar.update()
+        comments.updated(update)
         // The outline also changes when the cursor enters or leaves a lone "-" line under a paragraph (typingListUnder).
         const onDash = (st) => isLoneDash(st.doc.lineAt(st.selection.main.head).text)
         if (update.docChanged || (update.selectionSet && (onDash(update.startState) || onDash(update.state)))) outline.schedule()
@@ -441,6 +468,7 @@ attachScrollbar(view.scrollDOM)
  *  top is the scroll position to restore when waking from hibernation, and saved what hibernate() returned then:
  *  a tab unloaded while being edited comes back in the same mode, with its undo history and selection. */
 function load(text, baseDir, top, saved) {
+  comments.leave()
   window.__nibBaseDir = baseDir || null
   lineBreak = text.includes('\r\n') ? '\r\n' : '\n'
   const restoring = saved && ['edit', 'source'].includes(saved.mode)
@@ -459,6 +487,7 @@ function shown(top) {
   wordCounter.reset()
   outline.reset()
   changesBar.update()
+  comments.shown()
   if (!(top > 0)) {
     post({ type: 'ready', mode })
     return
@@ -486,6 +515,7 @@ let currentDoc = null
 
 function park() {
   if (currentDoc == null) return
+  comments.leave()
   if (pending) flush()
   parked.set(currentDoc, { state: view.state, mode, top: activeScroller().scrollTop, lineBreak, base: window.__nibBaseDir })
 }
@@ -557,6 +587,7 @@ window.addEventListener('keydown', (event) => {
 const changesBar = (() => {
   const bar = document.createElement('div')
   bar.id = 'nib-changes'
+  bar.className = 'nib-bar'
   bar.hidden = true
   const label = document.createElement('span')
   const button = (text, action) => {
@@ -617,6 +648,7 @@ window.nib = {
     })
     // What changed is marked (changes.js), so an agent's edits can be seen and taken back.
     markChanges(view, prev, next)
+    comments.reanchor()
     const restore = () => {
       scroller.scrollTop = atBottom ? scroller.scrollHeight : top
     }
@@ -689,8 +721,12 @@ window.nib = {
     ensureSyntaxTree(view.state, Math.min(doc.length, pos + 10000), 300)
     view.dispatch({ effects: EditorView.scrollIntoView(pos, { y: 'start', yMargin: 24 }) })
   },
-  undo: () => undo(view),
-  redo: () => redo(view),
+  undo: () => (comments.typing() ? document.execCommand('undo') : undo(view)),
+  redo: () => (comments.typing() ? document.execCommand('redo') : redo(view)),
+  /** Comment on the selection; false when nothing is selected. */
+  comment: comments.start,
+  restoreComments: comments.restore,
+  clearComments: comments.clear,
   setMode,
   toggleEdit,
   toggleSource,

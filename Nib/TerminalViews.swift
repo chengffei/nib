@@ -40,15 +40,16 @@ struct TileLayout: Layout {
     /// different curve from the window's).
     static let cardRadius: CGFloat = 12
     /// Above the document's bar when it is alone in the window (not a margin: it lines the bar up with the traffic lights).
-    static let barTop: CGFloat = 6
+    /// Measured on macOS 27: 6 left the icons 1 pt above the lights' centre (12-24).
+    static let barTop: CGFloat = 7
     /// Inside a card whose bar runs along the window's top: the margin is 4 pt like the sides (12-22: 6 at the top read
-    /// uneven), and the bar moves down the other 2 to stay level with the traffic lights.
+    /// uneven), and the bar moves down the rest to stay level with the traffic lights.
     static let barNudge: CGFloat = barTop - inset
     /// The document keeps at least this much room.
     static let minMain: CGFloat = 160
     /// A terminal leaving the document less than this takes the whole area.
     static let snap: CGFloat = 80
-    /// On the left the sidebar's bar holds the traffic lights, its views (the longer name in full), the menu and the pin.
+    /// On the left the sidebar's bar holds the traffic lights, its views (the longer name in full), the menu and the hide button.
     static let minSidebar: CGFloat = {
         let font = NSFont.systemFont(ofSize: 12, weight: .medium)
         let names = [String(localized: "Files"), String(localized: "Commits")]
@@ -156,7 +157,7 @@ struct TileLayout: Layout {
     }
 }
 
-/// The content of a document window as tiles: the document, the terminal when open, the sidebar when pinned. With neither,
+/// The content of a document window as tiles: the document, the terminal when open, the sidebar when shown. With neither,
 /// the document fills the window as before. The focus outline (accent) only shows while the document and the
 /// terminal are both in view: with one place to type there is nothing to tell apart.
 struct TileArea<Main: View, Sidebar: View>: View {
@@ -285,7 +286,7 @@ struct TileArea<Main: View, Sidebar: View>: View {
     @State private var liveTerminal: Double?
     @State private var liveSidebar: Double?
 
-    /// Room the terminal can take: the tiled area less the margins, the gap, and the pinned sidebar beside it.
+    /// Room the terminal can take: the tiled area less the margins, the gap, and the sidebar beside it.
     /// The terminal takes the whole area (maximized, or dragged to the far edge), as `corner` decides it.
     private func covers(sidebarWidth: Double, live: Bool = true) -> Bool {
         let position = settings.terminalPosition
@@ -1413,7 +1414,7 @@ private struct TerminalWindowContent: View {
                  showSidebar: { settings.showSidebar = true }) {
             EmptyDocument(window: window, hasTerminal: store.isOpen(window))
         } sidebar: {
-            FileSidebar(documentURL: nil, tree: tree, pinned: true) { settings.showSidebar = false }
+            FileSidebar(documentURL: nil, tree: tree, docked: true) { settings.showSidebar = false }
         }
         .background { CanvasBackground() }
         .ignoresSafeArea()

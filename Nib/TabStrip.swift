@@ -638,8 +638,9 @@ extension EnvironmentValues {
 }
 
 enum TrafficLights {
-    /// From the card's left edge to clear of the green light.
-    static let inset: CGFloat = 78
+    /// From the card's left edge to clear of the green light, with room to tell the window's buttons from the bar's
+    /// (78 until 12-24, read as one row of icons).
+    static let inset: CGFloat = 86
 
     /// Double-clicking a bar at the top does what System Settings › Desktop & Dock asks of a title bar.
     @MainActor static func doubleClick(_ window: NSWindow?) {

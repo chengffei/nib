@@ -37,3 +37,14 @@
 "Could not check for updates" = "Could not check for updates";
 "Open Downloads Page" = "Open Downloads Page";
 "Open in %@" = "Open in %@";
+"Comment on Selection" = "Comment on Selection";
+"Please revise %@ following these comments:" = "Please revise %@ following these comments:";
+"Line %@" = "Line %@";
+"Lines %@–%@" = "Lines %1$@–%2$@";
+"Save the document first" = "Save the document first";
+"Claude reads the file on disk." = "Claude reads the file on disk.";
+"Save and Send" = "Save and Send";
+"Claude is not running" = "Claude is not running";
+"Start claude in the terminal, then send again. Your comments are kept." = "Start claude in the terminal, then send again. Your comments are kept.";
+"Claude is waiting for your answer" = "Claude is waiting for your answer";
+"Answer it in the terminal, then send again. Your comments are kept." = "Answer it in the terminal, then send again. Your comments are kept.";

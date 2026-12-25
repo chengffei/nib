@@ -7,6 +7,7 @@ import { Prec, StateField } from '@codemirror/state'
 import { syntaxTree } from '@codemirror/language'
 import { redo, undo } from '@codemirror/commands'
 import { imageSize, links, reading, resolveImage } from './livePreview.js'
+import { notesOf } from './footnotes.js'
 import { autoFit, keepShortColumns } from './tableColumns.js'
 
 export function splitRow(line) {
@@ -36,9 +37,11 @@ export const joinRow = (cells) => '| ' + cells.map((cell) => cell.replace(/\|/g,
 const escapeHTML = (s) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
-function inline(source) {
+/** notes: the document's footnotes (footnotes.js). Code is set aside first: nothing inside it is markup. */
+function inline(source, notes) {
+  const code = []
   return escapeHTML(source)
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/`([^`]+)`/g, (_, text) => `\u0000${code.push(text) - 1}\u0000`)
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
     .replace(/~~([^~]+)~~/g, '<del>$1</del>')
@@ -49,7 +52,9 @@ function inline(source) {
       return url ? `<img class="nib-img" alt="${alt}"${dims} src="${escapeHTML(url)}">` : source
     })
     .replace(/(^|[^!])\[([^\]]+)\]\(([^)\s]+)\)/g, '$1<span class="nib-link" data-href="$3">$2</span>')
+    .replace(/\[\^([^\s\]]+)\]/g, (source, label) => (notes.has(label) ? `<span class="nib-fnref" data-href="${source}">${label}</span>` : source))
     .replace(/&lt;br\s*\/?&gt;/g, '<br>')
+    .replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${code[i]}</code>`)
 }
 
 /** The source's lines, the column alignments, and the cells of each row (the delimiter row left out, line index kept). */
@@ -61,10 +66,10 @@ function parse(source) {
 }
 
 /** What a cell shows: its rendering, or while it is being edited (or has nothing to render) its source. */
-function fill(cell, raw, editing) {
+function fill(cell, raw, editing, view) {
   cell.dataset.raw = raw
   if (editing) cell.textContent = raw
-  else cell.innerHTML = inline(raw)
+  else cell.innerHTML = inline(raw, notesOf(view.state))
 }
 
 const cellOf = (node) => node?.closest?.('td, th') ?? null
@@ -125,7 +130,7 @@ class TableWidget extends WidgetType {
         el.dataset.row = String(row.index)
         el.dataset.col = String(column)
         if (editable) el.contentEditable = 'true'
-        fill(el, raw, false)
+        fill(el, raw, false, view)
         tr.appendChild(el)
       })
       ;(row.index === 0 ? thead : tbody).appendChild(tr)
@@ -159,7 +164,7 @@ class TableWidget extends WidgetType {
         const cell = trs[i].children[column]
         if (cell === active && !wrap.__refreshActive) return
         if (cell.dataset.raw === raw) return
-        fill(cell, raw, cell === active)
+        fill(cell, raw, cell === active, view)
         if (cell === active) caretToEnd(cell)
       })
     })
@@ -248,8 +253,8 @@ function attachEditing(view, wrap) {
     if (!cell) return
     // The source shows while the cell is edited, so markup can be changed; plain text stays put and keeps the caret.
     const raw = cell.dataset.raw ?? ''
-    if (inline(raw) !== escapeHTML(raw)) {
-      fill(cell, raw, true)
+    if (inline(raw, notesOf(view.state)) !== escapeHTML(raw)) {
+      fill(cell, raw, true, view)
       caretToEnd(cell)
     }
   })
@@ -257,7 +262,7 @@ function attachEditing(view, wrap) {
     const cell = cellOf(event.target)
     if (!cell) return
     commit(cell)
-    fill(cell, cell.dataset.raw ?? '', false)
+    fill(cell, cell.dataset.raw ?? '', false, view)
   })
   wrap.addEventListener('compositionstart', () => (composing = true))
   wrap.addEventListener('compositionend', (event) => {

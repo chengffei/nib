@@ -27,6 +27,7 @@ struct Codex: AgentAdapter {
         }
         state?.kind = .codex
         state?.transcript = event["transcript_path"] as? String
+        state?.detail = AgentDetail.of(event)
         return state
     }
 

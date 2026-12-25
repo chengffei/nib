@@ -61,7 +61,7 @@ private struct StatusCapsule: View {
             if let git {
                 segment {
                     HStack(spacing: 4) {
-                        Image(systemName: "arrow.triangle.branch").font(.system(size: 10))
+                        BranchIcon.image(size: 10, weight: 1.3)
                         Text(verbatim: git.branch)
                         if let state = git.state { Text(verbatim: "·"); Text(state) }
                     }

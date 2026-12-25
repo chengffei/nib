@@ -25,6 +25,18 @@ li::marker { color: #0071e3; }
 .task-list-item > input { float: left; margin: 0.5em 0 0 -1.5em; }
 .task-done { color: #6e6e73; text-decoration: line-through; }
 blockquote { margin: 0 0 0.9em; padding: 0 1em; border-left: 3px solid #d2d2d7; color: #424245; }
+.md-alert { color: inherit; border-left-color: var(--alert); }
+.md-alert > :last-child { margin-bottom: 0; }
+.md-alert-title { margin: 0 0 0.2em; color: var(--alert); font-weight: 600; break-after: avoid; }
+.md-alert-note { --alert: #0969da; }
+.md-alert-tip { --alert: #1a7f37; }
+.md-alert-important { --alert: #8250df; }
+.md-alert-warning { --alert: #9a6700; }
+.md-alert-caution { --alert: #cf222e; }
+.md-footnote { font-size: 0.75em; line-height: 0; }
+.footnote-line { display: flex; gap: 0.6em; margin: 0 0 0.4em; font-size: 0.9em; color: #6e6e73; }
+.footnote-line p { margin: 0 0 0.3em; }
+.footnote-label { color: #0071e3; }
 hr { border: 0; border-top: 1px solid #d2d2d7; margin: 2em 0; }
 img { max-width: 100%; }
 code { font: 0.88em ui-monospace, "SF Mono", Menlo, monospace; background: rgba(0,0,0,0.045); padding: 0.1em 0.35em; border-radius: 5px; }

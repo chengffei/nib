@@ -58,6 +58,7 @@ final class ShortcutStore: ObservableObject {
             Action(title: "Resume Session…", defaultShortcut: Shortcut("$@r")),
             Action(title: "Copy Last Quote or Code Block", defaultShortcut: Shortcut("~@c")),
             Action(title: "Send Selection to Claude", defaultShortcut: Shortcut("~@k")),
+            Action(title: "Comment on Selection", defaultShortcut: Shortcut("$@m")),
         ]),
         Group(title: "Window", id: "window", actions: [
             Action(title: "Show Previous Tab", defaultShortcut: Shortcut("$@[")),

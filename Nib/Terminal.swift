@@ -330,6 +330,8 @@ final class TerminalStore: ObservableObject {
         owners.values.lazy.flatMap(\.sessions).first { $0.agentSession?.id == sessionID }
     }
 
+    var allSessions: [TerminalSession] { owners.values.flatMap(\.sessions) }
+
     /// The agent sessions alive in some tab, or about to be resumed in one.
     var liveSessionIDs: [String] {
         owners.values.flatMap(\.sessions).compactMap { $0.agentSession?.id }
@@ -659,6 +661,7 @@ final class TerminalStore: ObservableObject {
         if state.phase == .waiting, before.0?.sessionID != state.sessionID { session.typedSinceAnswer = false }
         session.agent = state
         session.resuming = nil
+        AgentDetails.shared.set(session.id, state.detail)
         // Claude Code writes and rewrites the title as the conversation goes: look again when a turn starts or ends.
         if state.alive, before.0?.sessionID != state.sessionID || before.0?.phase != state.phase { refreshTitle(of: session) }
         defer {
@@ -683,6 +686,7 @@ final class TerminalStore: ObservableObject {
             state.phase = .waiting
             state.updated = Date()
             session.agent = state
+            AgentDetails.shared.set(session.id, nil)
             self.changed()
         }
     }
@@ -692,16 +696,22 @@ final class TerminalStore: ObservableObject {
         return Agents.adapter(agent.kind).isIdleTitle(title)
     }
 
-    /// Reads the session's latest title off the main thread and relabels the tab if it changed.
+    /// Reads the session's latest title off the main thread and relabels the tab if it changed; and its last answer, for
+    /// the inbox, when the agent reported none (a session resumed at launch).
     private func refreshTitle(of session: TerminalSession) {
         guard let agent = session.agent else { return }
-        let id = agent.sessionID, reported = agent.transcript, adapter = Agents.adapter(agent.kind)
+        let id = agent.sessionID, reported = agent.transcript, adapter = Agents.adapter(agent.kind), phase = agent.phase
+        let wantsAnswer = agent.detail == nil && (phase == .waiting || phase == .finished)
         DispatchQueue.global(qos: .utility).async {
-            let title = adapter.transcriptFile(sessionID: id, reported: reported)
+            let transcript = adapter.transcriptFile(sessionID: id, reported: reported)
                 .flatMap { try? Data(contentsOf: $0, options: .mappedIfSafe) }
-                .flatMap(adapter.lastTitle)
+            let title = transcript.flatMap(adapter.lastTitle)
+            let answer = wantsAnswer ? transcript.flatMap(adapter.lastAnswer).flatMap(AgentDetail.plain) : nil
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
+                    if let answer, session.agent?.sessionID == id, session.agent?.phase == phase, AgentDetails.shared.lines[session.id] == nil {
+                        AgentDetails.shared.set(session.id, answer)
+                    }
                     guard let title, session.agent?.sessionID == id,
                           session.aiTitle?.session != id || session.aiTitle?.title != title else { return }
                     session.aiTitle = (id, title)

@@ -331,7 +331,7 @@ struct EditorCommands: Commands {
             // The sidebar's two views (12-21); a hidden sidebar comes out with the view asked for.
             Button { showSidebarView("files") } label: { Label("Show Files", systemImage: "folder") }
                 .keyboardShortcut(shortcuts.shortcut("Show Files"))
-            Button { showSidebarView("commits") } label: { Label("Show Commits", systemImage: "arrow.triangle.branch") }
+            Button { showSidebarView("commits") } label: { Label { Text("Show Commits") } icon: { BranchIcon.image() } }
                 .keyboardShortcut(shortcuts.shortcut("Show Commits"))
             Picker(selection: $settings.sidebarSide) {
                 ForEach(SidebarSide.allCases) { Text($0.label).tag($0) }
@@ -370,6 +370,14 @@ struct EditorCommands: Commands {
             }
             .keyboardShortcut(shortcuts.shortcut("Send Selection to Claude"))
             .disabled(controller?.fileURL == nil)
+            Button {
+                controller?.webView.map { $0.window?.makeFirstResponder($0) }
+                controller?.run("nib.comment()")
+            } label: {
+                Label("Comment on Selection", systemImage: "text.bubble")
+            }
+            .keyboardShortcut(shortcuts.shortcut("Comment on Selection"))
+            .disabled(controller == nil)
             // The window is looked up when chosen, and never disabled: a menu not refreshed yet would pass the keys to the terminal.
             Button { terminal.copyLastBlock(in: NSApp.keyWindow) } label: {
                 Label("Copy Last Quote or Code Block", systemImage: "text.quote")
@@ -501,17 +509,19 @@ extension WindowContent {
     var peekLayer: some View {
         let side = settings.sidebarSide
         let alignment: Alignment = side == .left ? .leading : .trailing
-        // Floats as a card, as the pinned sidebar is one: inset from the window edges, all corners rounded.
+        // Floats as a card, as the sidebar shown beside it is one: inset from the window edges, all corners rounded.
         return ZStack(alignment: alignment) {
             if peeking {
-                // Pinning from here also brings back a sidebar this window had folded away for lack of room.
-                FileSidebar(documentURL: group.selectedURL, tree: group.tree, pinned: false) {
+                // Keeping it open from here also brings back a sidebar this window had folded away for lack of room.
+                FileSidebar(documentURL: group.selectedURL, tree: group.tree, docked: false) {
                     peeking = false
                     group.selected?.controller.toggleSidebar()
                 }
                     .environment(\.underLights, side == .left)
                     .frame(width: settings.sidebarWidth)
                     .frame(maxHeight: .infinity)
+                    // Level with the traffic lights, as when it is a tile.
+                    .padding(.top, TileLayout.barNudge)
                     // The document's own colour, as the pinned tile has: the system material was a grey unrelated to the theme (12-10).
                     .background(Color(nsColor: settings.chromeColor))
                     .clipShape(RoundedRectangle(cornerRadius: TileLayout.cardRadius, style: .continuous))
@@ -567,7 +577,7 @@ struct WindowContent: View {
 
     /// Below this window width an open sidebar folds away; it comes back only once there is room for it plus a margin,
     /// so unfolding never makes the document narrower than the width that folded it.
-    /// 640 (was 900): a window of half a 13-inch screen keeps its pinned sidebar, with about 360 pt left for the document (12-09).
+    /// 640 (was 900): a window of half a 13-inch screen keeps its sidebar, with about 360 pt left for the document (12-09).
     static let foldWidth: CGFloat = 640
 
     var body: some View {
@@ -583,9 +593,11 @@ struct WindowContent: View {
                 Color(nsColor: settings.chromeColor)
             }
         } sidebar: {
-            FileSidebar(documentURL: group.selectedURL, tree: group.tree, pinned: true, togglePin: toggle)
+            FileSidebar(documentURL: group.selectedURL, tree: group.tree, docked: true, toggle: toggle)
         }
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { old, width in fold(from: old, to: width) }
+        // Shown while it was sliding out (⌘B, ⌃⌘S): or hiding it later would bring the slid-out one straight back.
+        .onChange(of: shown) { if shown { peek(false) } }
         .onChange(of: settings.showSidebar) { if !settings.showSidebar { sidebar.folded = false } }
         .overlay(alignment: settings.sidebarSide == .left ? .leading : .trailing) { if !shown { peekLayer } }
         .overlay(alignment: .top) {

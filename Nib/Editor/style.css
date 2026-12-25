@@ -99,6 +99,28 @@ img:not(.nib-img-pending) { transition: opacity 0.15s ease-out; }
 .nib .cm-line.nib-quote { color: var(--text2); padding-left: 18px; box-shadow: inset 3px 0 0 var(--sep); }
 .nib .cm-line.nib-quote-2 { padding-left: 36px; background: linear-gradient(var(--sep), var(--sep)) 18px 0 / 3px 100% no-repeat; }
 
+/* Alerts (> [!NOTE]): a quote in the kind's colour, its text as dark as the document's */
+.nib .cm-line.nib-alert { color: var(--text); box-shadow: inset 3px 0 0 var(--alert); }
+.nib .nib-alert-title { color: var(--alert); font-weight: 600; }
+.nib .cm-line.nib-alert-note { --alert: #0969da; }
+.nib .cm-line.nib-alert-tip { --alert: #1a7f37; }
+.nib .cm-line.nib-alert-important { --alert: #8250df; }
+.nib .cm-line.nib-alert-warning { --alert: #9a6700; }
+.nib .cm-line.nib-alert-caution { --alert: #cf222e; }
+@media (prefers-color-scheme: dark) {
+  .nib .cm-line.nib-alert-note { --alert: #4493f8; }
+  .nib .cm-line.nib-alert-tip { --alert: #3fb950; }
+  .nib .cm-line.nib-alert-important { --alert: #ab7df8; }
+  .nib .cm-line.nib-alert-warning { --alert: #d29922; }
+  .nib .cm-line.nib-alert-caution { --alert: #f85149; }
+}
+
+/* Footnotes: the reference raised without making its line taller; the note smaller, its label in front */
+.nib .nib-fnref { color: var(--accent); font-size: 0.75em; line-height: 0; vertical-align: super; padding: 0 1px; }
+.nib .cm-line.nib-fn { color: var(--text2); font-size: 0.9em; }
+.nib .nib-fnmark, .nib .nib-fnmark * { color: var(--accent); font-variant-numeric: tabular-nums; }
+.nib[data-mode="read"] :is(.nib-fnref, .nib-fnmark) { cursor: pointer; }
+
 /* Lists: the marker uses a monospace font so the hanging indent lines up with wrapped lines */
 .nib .cm-line.nib-li { padding-left: calc(var(--nib-indent) * var(--mono-w)); text-indent: calc(var(--nib-indent) * var(--mono-w) * -1); }
 .nib .nib-li-prefix { font-family: var(--mono); tab-size: 4; color: var(--text2); font-variant-numeric: tabular-nums; }
@@ -234,12 +256,30 @@ img:not(.nib-img-pending) { transition: opacity 0.15s ease-out; }
 .nib .cm-line.nib-deleted { box-shadow: inset 0 2px 0 rgba(255, 69, 58, 0.55); }
 .nib .nib-revert { margin-left: 8px; padding: 0 6px; border: 0; border-radius: 4px; background: var(--fill); color: var(--text2); font: 11px var(--sans); line-height: 18px; vertical-align: middle; cursor: default; -webkit-user-select: none; }
 .nib .nib-revert:hover { background: var(--sep); color: var(--text); }
-#nib-changes { display: flex; align-items: center; gap: 8px; padding: 6px 14px; background: rgba(255, 170, 0, 0.12); border-bottom: 0.5px solid var(--sep); font: 12px var(--sans); color: var(--text); -webkit-user-select: none; }
-#nib-changes[hidden] { display: none; }
-#nib-changes span { flex: 1; }
-#nib-changes button { padding: 2px 10px; border: 0.5px solid var(--sep); border-radius: 6px; background: var(--btn); color: var(--text); font: 12px var(--sans); }
-#nib-changes button:hover { background: var(--fill); }
+.nib-bar { display: flex; align-items: center; gap: 8px; padding: 6px 14px; background: rgba(255, 170, 0, 0.12); border-bottom: 0.5px solid var(--sep); font: 12px var(--sans); color: var(--text); -webkit-user-select: none; }
+.nib-bar[hidden] { display: none; }
+.nib-bar span { flex: 1; }
+.nib-bar button { padding: 2px 10px; border: 0.5px solid var(--sep); border-radius: 6px; background: var(--btn); color: var(--text); font: 12px var(--sans); }
+.nib-bar button:hover { background: var(--fill); }
 @media (prefers-color-scheme: dark) {
   .nib .cm-line.nib-changed { background: rgba(255, 170, 0, 0.18); }
-  #nib-changes { background: rgba(255, 170, 0, 0.16); }
+  .nib-bar { background: rgba(255, 170, 0, 0.16); }
 }
+
+/* Comments for the agent (comments.js): the passage underlined on a tint, the button beside a selection, the box to write in, the bar above. */
+.nib .nib-comment, .nib tr[data-comment] > * { background: color-mix(in srgb, var(--accent) 13%, transparent); }
+.nib .nib-comment { box-shadow: inset 0 -1.5px 0 color-mix(in srgb, var(--accent) 60%, transparent); }
+.nib .cm-line.nib-comment-line { box-shadow: inset 2px 0 0 var(--accent); }
+.nib-comment-offer { position: absolute; z-index: 20; height: 26px; padding: 0 12px; border: 0.5px solid var(--sep); border-radius: 8px; background: var(--panel); color: var(--text);
+  font: 13px var(--sans); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16); -webkit-user-select: none; }
+.nib-comment-offer:active { background: var(--sep); }
+.nib-comment-panel { position: absolute; z-index: 21; width: 320px; box-sizing: border-box; padding: 8px; display: flex; flex-direction: column; gap: 8px; border: 0.5px solid var(--sep);
+  border-radius: 10px; background: var(--panel); box-shadow: 0 4px 18px rgba(0, 0, 0, 0.2); }
+.nib-comment-panel textarea { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 0; outline: 0; resize: none; border-radius: 6px; background: var(--field); color: var(--text);
+  font: 13px/1.5 var(--sans); box-shadow: inset 0 0 0 0.5px var(--sep); }
+.nib-comment-panel textarea::placeholder { color: var(--text3); }
+.nib-comment-row { display: flex; align-items: center; gap: 8px; -webkit-user-select: none; }
+.nib-comment-row span { flex: 1; }
+.nib-comment-row [hidden] { display: none; }
+#nib-comments { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.nib-comment-panel .nib-comment-save, #nib-comments .nib-comment-send { background: var(--accent); color: #fff; border-color: transparent; }

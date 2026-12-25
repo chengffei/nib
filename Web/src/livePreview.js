@@ -5,6 +5,7 @@ import { syntaxTree } from '@codemirror/language'
 import { Facet, StateField } from '@codemirror/state'
 import { t } from './i18n.js'
 import { isMermaid, mountMermaid } from './mermaid.js'
+import { ALERTS, alertKind, notesOf } from './footnotes.js'
 
 /** Read mode: no line is "being edited"; the whole document is rendered. */
 export const reading = Facet.define({ combine: (values) => values.some(Boolean) })
@@ -257,6 +258,27 @@ class HrWidget extends WidgetType {
   }
 }
 
+/** An alert's title, in place of its [!NOTE] marker. */
+class AlertWidget extends WidgetType {
+  constructor(kind) {
+    super()
+    this.kind = kind
+  }
+  eq(other) {
+    return other.kind === this.kind
+  }
+  toDOM() {
+    const span = document.createElement('span')
+    span.className = 'nib-alert-title'
+    span.textContent = t(ALERTS[this.kind])
+    return span
+  }
+  ignoreEvent() {
+    return false
+  }
+}
+
+const noteMark = (cls, href, title) => Decoration.mark({ class: cls, attributes: { 'data-href': href, ...(title && { title }) } })
 const hidden = Decoration.replace({})
 const codeMark = Decoration.mark({ class: 'nib-code' })
 const imageMark = Decoration.mark({ class: 'nib-image' })
@@ -329,6 +351,21 @@ function build(view) {
           let depth = 1
           for (let p = n.node.parent; p; p = p.parent) if (p.name === 'Blockquote') depth++
           blockLines(n, range, depth > 1 ? 'nib-quote nib-quote-2' : 'nib-quote')
+          if (depth > 1) return true
+          const first = doc.lineAt(n.from)
+          const lead = /^>[ \t]?/.exec(doc.sliceString(n.from, first.to))?.[0].length ?? 0
+          const kind = alertKind(doc.sliceString(n.from + lead, first.to))
+          if (kind) {
+            blockLines(n, range, `nib-alert nib-alert-${kind}`)
+            if (!seen.has(`a${n.from}`) && !touches(act, first.from, first.to)) {
+              seen.add(`a${n.from}`)
+              decos.push(Decoration.replace({ widget: new AlertWidget(kind) }).range(n.from + lead, first.to))
+            }
+          }
+          return true
+        }
+        if (name === 'FootnoteDefinition') {
+          blockLines(n, range, 'nib-fn')
           return true
         }
         if (name === 'Frontmatter') {
@@ -383,6 +420,22 @@ function build(view) {
         if (name === 'EmphasisMark' || name === 'StrikethroughMark') {
           const parent = n.node.parent
           if (parent && !touches(act, parent.from, parent.to)) hide(n.from, n.to)
+          return
+        }
+        if (name === 'FootnoteReference') {
+          const source = doc.sliceString(n.from, n.to)
+          const note = notesOf(state).get(source.slice(2, -1))
+          if (!note || touches(act, n.from, n.to)) return
+          hide(n.from, n.from + 2)
+          decos.push(noteMark('nib-fnref', source, note.note).range(n.from + 2, n.to - 1))
+          hide(n.to - 1, n.to)
+          return
+        }
+        if (name === 'FootnoteMark') {
+          if (touches(act, n.from, n.to)) return
+          hide(n.from, n.from + 2)
+          decos.push(noteMark('nib-fnmark', doc.sliceString(n.from, n.to)).range(n.from + 2, n.to - 2))
+          hide(n.to - 2, n.to)
           return
         }
         if (name === 'InlineCode') {

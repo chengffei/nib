@@ -19,6 +19,8 @@ struct AgentState: Equatable {
     var alive: Bool
     /// What waits for approval, e.g. "Bash(git push)".
     var approval: String?
+    /// The step it just took, its reply or its error, in one line (AgentDetail).
+    var detail: String?
     /// Background tasks still running when the agent stopped answering.
     var backgroundTasks = 0
     /// The session's transcript, as the agent reported it (for copying the last answer and the tab title).

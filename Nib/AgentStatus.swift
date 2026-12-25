@@ -36,6 +36,7 @@ enum AgentStatus {
             try? FileManager.default.removeItem(at: file)
         }
         UsageStore.shared.forget(terminalID)
+        AgentDetails.shared.set(terminalID, nil)
     }
 
     private static func files() -> [URL] {
@@ -85,6 +86,18 @@ enum AgentStatus {
                 MainActor.assumeIsolated { UsageStore.shared.update(terminal, adapter.kind, usage, at: Date()) }
             }
         }
+    }
+}
+
+/// What each tab's agent is doing or last said (AgentState.detail), kept apart from TerminalStore: it changes after every
+/// tool call, and only the inbox, while open, watches it.
+@MainActor
+final class AgentDetails: ObservableObject {
+    static let shared = AgentDetails()
+    @Published private(set) var lines: [UUID: String] = [:]
+
+    func set(_ terminal: UUID, _ line: String?) {
+        if lines[terminal] != line { lines[terminal] = line }
     }
 }
 

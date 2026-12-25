@@ -216,6 +216,19 @@ let stop = claude.state(from: ["hook_event_name": "Stop", "session_id": "s1", "t
                                "background_tasks": [["type": "monitor", "status": "running"], ["type": "bash", "status": "running"]]])
 check(stop?.phase == .finished && stop?.backgroundTasks == 1 && stop?.transcript == "/t.jsonl" && stop?.kind == .claude, "Stop: monitors left out")
 check(claude.state(from: ["hook_event_name": "PermissionRequest", "session_id": "s", "tool_name": "Bash", "tool_input": ["command": "git push"]])?.approval == "Bash(git push)", "approval summary")
+// AgentDetail: the inbox's line.
+do {
+    func detail(_ name: String, _ more: [String: Any]) -> String? {
+        claude.state(from: ["hook_event_name": name, "session_id": "s"].merging(more) { $1 })?.detail
+    }
+    check(detail("Stop", ["last_assistant_message": "## Done\n\nThe **bar** is in `a.md`, see [docs](https://x.y).\n```\ncode\n```\n| a | b |\n1. next"]) == "Done The bar is in a.md, see docs. next", "detail: reply without markup")
+    check(detail("Stop", [:]) == nil && detail("Stop", ["last_assistant_message": "```\ncode\n```"]) == nil, "detail: no reply, or only code")
+    check(detail("Stop", ["last_assistant_message": String(repeating: "字", count: 900)])?.count == AgentDetail.limit, "detail: long reply cut")
+    check(detail("PostToolUse", ["tool_name": "Bash", "tool_input": ["command": "swift test", "description": "Run the tests"]]) == "Bash: Run the tests", "detail: a command's purpose")
+    check(detail("PostToolUse", ["tool_name": "Read", "tool_input": ["file_path": "/a/b/notes.md"]]) == "Read: notes.md", "detail: file name")
+    check(detail("PostToolUse", ["tool_name": "mcp__jira__jira_search", "tool_input": [String: Any]()]) == "jira_search", "detail: MCP tool")
+    check(detail("StopFailure", ["error": "rate_limit"]) == "rate_limit" && detail("UserPromptSubmit", ["prompt": "fix it"]) == "fix it", "detail: error and prompt")
+}
 check(claude.state(from: ["hook_event_name": "Unknown", "session_id": "s"]) == nil, "unknown events change nothing")
 check(claude.resumeCommand(sessionID: "abc-1") == "claude --resume abc-1" && claude.resumeCommand(sessionID: "a;rm") == nil, "resume command, safe ids only")
 let tid = UUID()
@@ -476,6 +489,28 @@ do {
     check(latest?.isNewer(than: "0.9.0") == true && latest?.isNewer(than: "0.17.1") == true, "update: newer, compared by number")
     check(latest?.isNewer(than: "0.18.0") == false && latest?.isNewer(than: "0.18.1") == false, "update: same or older is not newer")
     check(Release(json: Data(#"{"message":"API rate limit exceeded"}"#.utf8)) == nil, "update: an error message is not a release")
+}
+
+// Comments: what the agent gets, and keeping unsent ones.
+do {
+    let text = CommentMessage.text(path: "docs/a.md", items: [
+        .init(startLine: 1234, endLine: 1234, quote: "launch\n  date", text: "move to May\nor June"),
+        .init(startLine: 3, endLine: 5, quote: "x", text: "cut"),
+    ])
+    check(text == "Please revise docs/a.md following these comments:\n\n1. Line 1234 “launch date”\n   move to May\n   or June\n\n2. Lines 3–5 “x”\n   cut\n", "comments: message")
+    check(CommentMessage.shortened(String(repeating: "a", count: 500)).count == 121, "comments: a long passage is cut")
+    check(CommentMessage.path("/p/docs/a.md", from: "/p") == "docs/a.md" && CommentMessage.path("/pq/a.md", from: "/p") == "/pq/a.md"
+          && CommentMessage.path("/a.md", from: "/") == "/a.md", "comments: path relative to the agent's folder")
+
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let file = CommentFile(url: folder.appendingPathComponent("comments.json"))
+    let comment = DocumentComment(from: 3, passage: "**a**", quote: "a", text: "b")
+    file.set([comment], for: "/a.md")
+    file.set([comment], for: "/b.md")
+    file.set([], for: "/a.md")
+    check(file.all() == ["/b.md": [comment]], "comments: kept per document, removed when none are left")
+    check(DocumentComment(comment.body) == comment, "comments: round trip with the page")
 }
 
 print(failures == 0 ? "unit checks passed" : "\(failures) failed")

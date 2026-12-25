@@ -14,6 +14,7 @@ struct ClaudeCode: AgentAdapter {
         guard let name = event["hook_event_name"] as? String, let session = event["session_id"] as? String else { return nil }
         var state = Self.phase(name, session, event)
         state?.transcript = event["transcript_path"] as? String
+        state?.detail = AgentDetail.of(event)
         return state
     }
 

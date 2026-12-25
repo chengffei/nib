@@ -110,6 +110,7 @@ private struct InboxRow: View {
     let close: () -> Void
     let go: () -> Void
     @ObservedObject private var list = SessionList.shared
+    @ObservedObject private var details = AgentDetails.shared
     @State private var hovering = false
     @State private var draft = ""
     @FocusState private var fieldFocused: Bool
@@ -200,19 +201,20 @@ private struct InboxRow: View {
         }
     }
 
-    /// What happened last, in a few words.
+    /// What it is doing or last said, else what happened last, in a few words; the icon says which.
     private var line: String {
         let state = item.state
         if !state.alive { return String(localized: "Session ended") }
+        let detail = details.lines[item.session.id]
         switch state.phase {
         case .needsApproval:
             return state.approval.map { String(format: String(localized: "Waiting for your approval: %@"), $0) } ?? String(localized: "Waiting for your approval")
-        case .working: return String(localized: "Working")
-        case .failed: return String(localized: "Finished with an error")
+        case .working: return detail.map { String(format: String(localized: "Working: %@"), $0) } ?? String(localized: "Working")
+        case .failed: return detail.map { String(format: String(localized: "Finished with an error: %@"), $0) } ?? String(localized: "Finished with an error")
         case .finished where state.backgroundTasks > 0:
             return String(format: String(localized: "%lld background tasks running"), state.backgroundTasks)
-        case .finished: return item.unread ? String(localized: "Finished — not read yet") : String(localized: "Finished")
-        case .waiting: return String(localized: "Waiting for your input")
+        case .finished: return detail ?? (item.unread ? String(localized: "Finished — not read yet") : String(localized: "Finished"))
+        case .waiting: return detail ?? String(localized: "Waiting for your input")
         }
     }
 }

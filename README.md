@@ -28,7 +28,7 @@
 
 Editor, terminal, Finder. Now it’s one window: read what AI wrote, fix a line, and tell it what’s next.
 
-- **It opens as a page.** Headings, tables, checklists, code and Mermaid diagrams are rendered the moment the file opens.
+- **It opens as a page.** Headings, tables, checklists, code, footnotes, GitHub alerts (`> [!NOTE]`) and Mermaid diagrams are rendered the moment the file opens.
 - **Press `⌘E` to edit, right there.** Only the line you're on shows its Markdown, the way Typora works. `⌘/` shows the whole source, with syntax colours.
 - **It leaves your file alone.** Saving writes back your edits and nothing else, byte for byte, so `git diff` shows only what you changed.
 - **It keeps up.** When Claude Code, a script or anything else rewrites a file, the page reloads in about a tenth of a second.
@@ -49,6 +49,7 @@ Editor, terminal, Finder. Now it’s one window: read what AI wrote, fix a line,
 - **See it at work.** A tab running Claude Code shows a turning arc.
 - **Claude sees what you see.** Nib speaks Claude Code's editor protocol: `claude` started in a Nib terminal knows the document you're on and what you've selected.
 - **Send a selection.** Select lines and press `⌥⌘K`; they arrive in Claude's input as `@file#L12-20`.
+- **Comment, then send it all.** Select a passage while reading and write what should change. When you're done, one button puts every comment in Claude's input with its line numbers. Nothing is written to the file.
 - **Paths are links.** `⌘`-click a path Claude prints and the document opens in Nib. Drag files from the sidebar or Finder into the terminal to paste their paths.
 
 Status and session restore use Claude Code hooks, which Nib adds to `~/.claude/settings.json` when you click **Connect** in Settings › Terminal. They do nothing outside Nib's terminals.
@@ -59,7 +60,7 @@ Status and session restore use Claude Code hooks, which Nib adds to `~/.claude/s
   <img src="docs/images/en-commits.png" width="800" alt="The sidebar's Commits view: the commit graph, an opened commit and its changed files">
 </p>
 
-- **A sidebar you can pin.** Pin it as a tile on the left or right, or let it slide out from the edge when you need it.
+- **A sidebar when you want it.** Show it as a tile on the left or right, or hide it and let it slide out from the edge when you need it.
 - **Files and commits.** The Files view shows your workspace folders marked as in VS Code: M modified, U new, D deleted (struck through where it was). The Commits view draws the history as a graph; open a commit to see its files, open a file, or look at its diff.
 - **Find anything.** `⇧⌘O` opens files by name, pinyin included. `⇧⌘F` searches every Markdown file in the workspace and jumps to the line.
 
@@ -115,6 +116,7 @@ Requires macOS 15 or later on Apple silicon.
 | New terminal tab | ``⇧⌃` ``, or `⌘T` in the terminal |
 | Close terminal tab | `⌘W` in the terminal |
 | Send selection to Claude | `⌥⌘K` |
+| Comment on selection | `⇧⌘M` |
 | Quick open | `⇧⌘O` |
 | Search the workspace | `⇧⌘F` |
 | Today’s to-dos | `⌃⌘T` |

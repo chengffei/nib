@@ -66,6 +66,9 @@ final class EditorController: ObservableObject {
     var syncedText = ""
     /// Caret or selection in the editor, for Claude Code's editor connection (IDEServer).
     var selection: EditorSelection?
+    /// Comments on the document not sent yet (CommentSender). The page has them once it reported ready.
+    var comments: [DocumentComment] = []
+    var commentsRestored = false
     private static let registry = NSHashTable<EditorController>.weakObjects()
     static var all: [EditorController] { registry.allObjects }
     init() { Self.registry.add(self) }
@@ -93,6 +96,11 @@ final class EditorController: ObservableObject {
     func watch(_ url: URL?) {
         guard url != watchedURL else { return }
         let wasPlainText = watchedURL?.isPlainText == true
+        // Renamed, moved or saved for the first time: unsent comments go with the document.
+        if !comments.isEmpty, let url {
+            if let old = watchedURL { CommentSender.file.set([], for: old.path) }
+            CommentSender.file.set(comments, for: url.path)
+        }
         watchedURL = url
         // A plain-text file that becomes Markdown (Convert to Markdown, or a rename) leaves source mode to show the rendering.
         if wasPlainText, let url, !url.isPlainText, mode == .source { setMode(.edit) }
@@ -194,6 +202,14 @@ struct EditorView: NSViewRepresentable {
             case "ready":
                 if let mode = (body["mode"] as? String).flatMap(EditorMode.init) { controller.mode = mode }
                 NibApp.log("ready")
+                if !controller.commentsRestored, let url = controller.fileURL {
+                    controller.commentsRestored = true
+                    let kept = CommentSender.file.all()[url.path] ?? []
+                    if controller.comments.isEmpty, !kept.isEmpty {
+                        controller.comments = kept
+                        host?.webView?.send("nib.restoreComments(items)", ["items": kept.map(\.body)])
+                    }
+                }
                 controller.applyPlainTextDefault(loaded: true)
                 controller.ready = true
                 GitStatus.shared.refresh()
@@ -361,6 +377,12 @@ struct EditorView: NSViewRepresentable {
                                                 text: body["text"] as? String ?? "")
                 controller.selection = selection
                 IDEServer.shared.selectionChanged(selection, in: controller)
+            case "comments":
+                controller.comments = (body["items"] as? [[String: Any]] ?? []).compactMap(DocumentComment.init)
+                if let url = controller.fileURL { CommentSender.file.set(controller.comments, for: url.path) }
+            case "commentsSend":
+                CommentSender.send((body["items"] as? [[String: Any]] ?? []).compactMap(CommentMessage.Item.init),
+                                   from: controller, window: host?.window)
             case "log":
                 NibApp.log("js \(body["text"] as? String ?? "")")
             default:
@@ -518,12 +540,20 @@ final class EditorWebView: WKWebView {
     /// Right-click in the document: with a claude connected (IDEServer), the first item hands the selection to it.
     override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
         super.willOpenMenu(menu, with: event)
+        if target != nil {
+            let comment = NSMenuItem(title: String(localized: "Comment on Selection"), action: #selector(commentOnSelection), keyEquivalent: "")
+            comment.target = self
+            menu.insertItem(comment, at: 0)
+            menu.insertItem(.separator(), at: 1)
+        }
         guard IDEServer.shared.hasClients else { return }
         let item = NSMenuItem(title: String(localized: "Send Selection to Claude"), action: #selector(sendSelectionToClaude), keyEquivalent: "")
         item.target = self
         menu.insertItem(item, at: 0)
-        menu.insertItem(.separator(), at: 1)
+        if target == nil { menu.insertItem(.separator(), at: 1) }
     }
+
+    @objc private func commentOnSelection() { send("nib.comment()", [:]) }
 
     @objc private func sendSelectionToClaude() {
         IDEServer.shared.sendSelectionToClaude(from: window)

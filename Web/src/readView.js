@@ -2,6 +2,8 @@
 // for Print and Export (exportHTML in main.js). It was also read mode under a CSS theme; themes were removed (12-10).
 
 import MarkdownIt from 'markdown-it'
+import footnote from 'markdown-it-footnote'
+import { ALERTS, alertKind } from './footnotes.js'
 import { autoFit, keepShortColumns } from './tableColumns.js'
 import { sizeImage } from './livePreview.js'
 import { highlightCode, tagHighlighter, tags as t } from '@lezer/highlight'
@@ -43,6 +45,35 @@ const escape = (text) => text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&
 export function createReadView({ codeLanguages, resolveImage, openLink, attachScrollbar }) {
   // Raw HTML in markdown is not allowed through: a web view can run scripts, and opening an untrusted document must not execute its contents.
   const md = new MarkdownIt({ html: false, linkify: true, typographer: false })
+
+  // Footnotes read as in the editor: the label as written, each note where it is in the document.
+  md.use(footnote).disable(['footnote_inline', 'footnote_tail'])
+  md.renderer.rules.footnote_ref = (tokens, idx) => {
+    const label = escape(tokens[idx].meta.label)
+    return `<sup class="md-footnote"><a href="#fn-${label}">${label}</a></sup>`
+  }
+  md.renderer.rules.footnote_reference_open = (tokens, idx) => {
+    const label = escape(tokens[idx].meta.label)
+    return `<div class="footnote-line" id="fn-${label}"><span class="footnote-label">${label}</span><div>`
+  }
+  md.renderer.rules.footnote_reference_close = () => '</div></div>\n'
+
+  // Alerts: a top-level quote whose first line is [!NOTE] or the like.
+  md.core.ruler.after('block', 'alerts', ({ tokens }) => {
+    for (let i = 0; i + 2 < tokens.length; i++) {
+      if (tokens[i].type !== 'blockquote_open' || tokens[i].level !== 0 || tokens[i + 2].type !== 'inline') continue
+      const inline = tokens[i + 2]
+      const [first, ...rest] = inline.content.split('\n')
+      const kind = alertKind(first)
+      if (!kind) continue
+      tokens[i].attrJoin('class', `md-alert md-alert-${kind}`)
+      tokens[i].meta = { kind }
+      inline.content = rest.join('\n')
+      if (!inline.content) tokens.splice(i + 1, 3)
+    }
+  })
+  md.renderer.rules.blockquote_open = (tokens, idx, options, _env, self) =>
+    self.renderToken(tokens, idx, options) + (tokens[idx].meta?.kind ? `<p class="md-alert-title">${escape(tr(ALERTS[tokens[idx].meta.kind]))}</p>\n` : '')
 
   const languageFor = (name) => {
     if (!name) return null

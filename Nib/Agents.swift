@@ -46,6 +46,10 @@ struct AgentUsage: Equatable {
     var costUSD: Double?
     /// The session's model as the agent names it ("Opus 5.6").
     var model: String?
+    /// The model as the agent's command takes it ("claude-opus-5-6").
+    var modelID: String?
+    /// How hard the model thinks ("medium").
+    var effort: String?
 
     /// The limits as they stand now: one whose window has reset is back at 0%, with its next reset unknown until the
     /// agent reports again (12-13: dropping it hid the 5-hour limit until the next answer).

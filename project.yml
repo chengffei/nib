@@ -24,6 +24,8 @@ targets:
       properties:
         # Not sandboxed: not distributed via the App Store, and images next to the document must be readable directly
         com.apple.security.app-sandbox: false
+        # Voice input in the chat
+        com.apple.security.device.audio-input: true
     info:
       path: Nib/Info.plist
       properties:
@@ -33,6 +35,7 @@ targets:
         CFBundleShortVersionString: "0.20.0"
         CFBundleVersion: "24"
         LSMinimumSystemVersion: "15.0"
+        NSMicrophoneUsageDescription: "Nib listens while you speak a message to Claude. What you say is turned into text on this Mac."
         NSHumanReadableCopyright: "© 2026 Felix Atelier"
         CFBundleDocumentTypes:
           - CFBundleTypeName: Markdown Document

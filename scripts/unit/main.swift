@@ -513,5 +513,93 @@ do {
     check(DocumentComment(comment.body) == comment, "comments: round trip with the page")
 }
 
+// Chat view: a transcript's lines as a conversation, and the input box on the terminal's screen.
+do {
+    func log(_ lines: [String]) -> ChatLog {
+        var log = ChatLog()
+        for line in lines { log.read(Data(line.utf8)) }
+        log.settle()
+        return log
+    }
+    func prompt(_ id: String, _ text: String, parent: String = "", more: String = "") -> String {
+        #"{"type":"user","uuid":"\#(id)","parentUuid":"\#(parent)","message":{"content":"\#(text)"}\#(more)}"#
+    }
+    func answer(_ id: String, _ text: String) -> String {
+        #"{"type":"assistant","uuid":"\#(id)","message":{"content":[{"type":"text","text":"\#(text)"}]}}"#
+    }
+    let step = #"{"type":"assistant","uuid":"s","message":{"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"ls","description":"List files"}}]}}"#
+    let result = #"{"type":"user","uuid":"r","message":{"content":[{"type":"tool_result","tool_use_id":"t1","is_error":true}]}}"#
+    let basic = log([prompt("a", "hi"), step, answer("b", "done")])
+    check(basic.items.map(\.kind) == [.prompt, .step, .answer] && basic.items[1].text == "List files" && !basic.items[1].done, "chat: prompt, running step, answer")
+    let ended = log([prompt("a", "hi"), step, result, answer("b", "done"), answer("b", "done")])
+    check(ended.items.count == 3 && ended.items[1].done && ended.items[1].failed, "chat: a result ends its step; a line read twice counts once")
+    let meta = #","isMeta":true"#, side = #","isSidechain":true"#, task = #","origin":{"kind":"task-notification"}"#
+    check(log([prompt("a", "x", more: meta), prompt("b", "x", more: side), prompt("c", "x", more: task),
+               prompt("d", "<system-reminder>x")]).items.isEmpty, "chat: only what the user wrote")
+    let slash = #"<command-message>pa</command-message>\n<command-name>/pa</command-name>\n<command-args>plan</command-args>"#
+    check(log([prompt("a", slash)]).items.first?.text == "/pa plan", "chat: slash command")
+    let rewound = log([prompt("a", "one"), answer("b", "1"), prompt("c", "two", parent: "b"), answer("d", "2"), prompt("e", "three", parent: "b")])
+    check(rewound.items.map(\.text) == ["one", "1", "three"], "chat: what was rewound is gone")
+    let queue = #"{"type":"queue-operation","operation":"enqueue","content":"next"}"#
+    check(log([prompt("a", "one"), queue]).queued == ["next"] && log([queue, prompt("a", "next")]).queued.isEmpty, "chat: queued until taken up")
+
+    let rule = String(repeating: "─", count: 20)
+    check(ChatInputBox.text("text\n\(rule)\n❯ hello\n  world\n\(rule)\n  auto mode") == "helloworld", "chat: input box")
+    check(ChatInputBox.text("\(rule)\nTeach auto mode?\n❯ 1. Yes\n  2. Not now\nenter to confirm") == nil, "chat: a menu is not the input box")
+    check(ChatInputBox.text("\(rule)\n❯ old\n\(rule)\nChoose\n❯ 1. Yes") == nil, "chat: a menu below the box has the keyboard")
+    check(ChatInputBox.text("\(rule)\n❯ /model\n\(rule)\n  ❯ /model          Switch model\n    /effort         Set it") == "/model", "chat: commands offered below the box")
+    check(ChatInputBox.holds("hello world and more", box: "helloworldandmore") && !ChatInputBox.holds("hello there you", box: "Try\"edit\""), "chat: the box shows what was typed")
+
+    let permission = "text\n\(rule)\n Bash command\n\n   touch a.txt\n   Create a file\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. Yes, and don’t ask again\n   3. No\n\n Esc to cancel · Tab to amend"
+    let menu = ChatMenu.read(permission)
+    check(menu?.question == "Do you want to proceed?" && menu?.options.map(\.label) == ["Yes", "Yes, and don’t ask again", "No"] && menu?.selected == 1, "chat: a permission's answers")
+    check(menu?.body == "Bash command\n\n  touch a.txt\n  Create a file", "chat: what a permission is for")
+    check(menu == ChatMenu.read(permission.replacingOccurrences(of: "❯ 1", with: "  1").replacingOccurrences(of: "  2.", with: "❯ 2.")), "chat: the same question with another answer marked")
+    let choice = ChatMenu.read("\(rule)\n ☐ Colour\n\nWhich one?\n\n❯ 1. Red\n     Warm\n  2. Blue\n     Cold\n  3. Type something.\n\(rule)\n  4. Chat about this\n\nEnter to select · Esc to cancel")
+    check(choice?.question == "Which one?" && choice?.options.map(\.detail) == ["Warm", "Cold", "", ""] && choice?.options[2].isWritten == true, "chat: a choice with explanations")
+    check(ChatMenu.read("\(rule)\nWhich?\n❯ 1. [ ] Red\n  2. [✔] Blue\nEnter to select") == nil, "chat: boxes to tick stay in the terminal")
+    check(ChatMenu.read("❯ 1. first\n  2. second\n\(rule)\n❯ \n\(rule)") == nil, "chat: a numbered prompt above the box is no question")
+    check(ChatMenu.read("\(rule)\nWhich?\n❯ 1. Red\n  2. Blue\n↓ 3. Green\n") == nil && ChatMenu.read("\(rule)\nWhich?\n❯ 1. Red\n  2. Blue\n+2 more options") == nil, "chat: a question not all on screen")
+    check(ChatMenu.read("\(rule)\nSelect model\n❯ 1. Opus 5.6 ✔     For complex work\n  2. Haiku 5.5      Fast\n  ▸ More models")?.options.map(\.detail) == ["For complex work", "Fast"], "chat: answers in columns")
+    check(ChatMode.read("\(rule)\n❯\n\(rule)\n  ⏵⏵ auto mode on (shift+tab to cycle)") == "auto mode", "chat: permission mode")
+    let edit = #"{"type":"assistant","uuid":"e","timestamp":"2026-12-26T01:02:03.500Z","message":{"content":[{"type":"tool_use","id":"t2","name":"Edit","input":{"file_path":"/a.md","old_string":"x","new_string":"y\nz"}}]}}"#
+    let edited = log([edit, #"{"type":"user","uuid":"f","message":{"content":[{"type":"tool_result","tool_use_id":"t2","content":"ok"}]}}"#]).items.first
+    check(edited?.detail == "- x\n+ y\n+ z" && edited?.isDiff == true && edited?.tool == "edit" && edited?.printed == "ok" && edited?.at != nil, "chat: an edit's lines")
+    check(SideQuestion.command(session: "a-1", model: "claude-opus-5-6[1m]", effort: "medium")?.hasSuffix("--model 'claude-opus-5-6[1m]' --effort medium") == true
+          && SideQuestion.command(session: "a; rm", model: nil, effort: nil) == nil && SideQuestion.command(session: "a", model: "x'y", effort: nil)?.contains("--model") == false, "side chat: the command")
+    check(!SideQuestion.onlyReading.contains("'") && !SideQuestion.onlyReading.contains("\\"), "side chat: the hook can be quoted in any shell")
+    check(SideQuestion.event(Data(#"{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"hi"}}}"#.utf8)) == .text("hi")
+          && SideQuestion.event(Data(#"{"type":"result","subtype":"success","is_error":false,"result":"hi"}"#.utf8)) == .ended(error: nil)
+          && SideQuestion.event(Data(#"{"type":"result","subtype":"success","is_error":true,"result":"limit"}"#.utf8)) == .ended(error: "limit"), "side chat: the stream")
+    let asked = SideQuestion.prompt("why", about: "It is so.", before: [ChatItem(id: "1", kind: .prompt, text: "one"), ChatItem(id: "2", kind: .answer, text: "two")])
+    check(asked.contains("User: one\n\nYou: two") && asked.contains("It is so.") && asked.hasSuffix("Question: why"), "side chat: what is asked")
+    func local(_ id: String, _ text: String) -> String { #"{"type":"system","subtype":"local_command","uuid":"\#(id)","content":"\#(text)"}"# }
+    let set = log([prompt("a", "hi"), local("b", "<command-name>/model</command-name>"), local("c", "<local-command-stdout>Kept model as `Opus 5.6`</local-command-stdout>"),
+                   local("d", "<local-command-stdout>Set model to `Haiku 5.5`</local-command-stdout>"), local("e", "<local-command-stdout>Set model to `Opus 5.6`</local-command-stdout>")])
+    check(set.items.map(\.text) == ["hi", "Set model to Opus 5.6"] && set.items.last?.kind == .setting, "chat: a changed model is one note, an unchanged one none")
+    let switching = ChatMenu.read("──────\n  Switch model?\n  Your next response will be slower\n  The full history gets re-read.\n\n  ❯ 1. Yes, switch to Opus 5.6\n    2. No, go back\n\n  enter to confirm · esc to cancel")
+    check(switching?.question == "Switch model?" && switching?.body == "Your next response will be slower\nThe full history gets re-read." && switching?.options.count == 2, "chat menu: the question first, what it means under it")
+    let trust = "──────\n Adding a new directory:\n\n /tmp/extra\n\n Is this a directory you trust?\n\n ❯ No, leave it out\n   Yes, add it\n\n enter to confirm · esc to cancel"
+    let adding = ChatMenu.read(trust)
+    check(adding?.question == "Adding a new directory:" && adding?.options.map(\.label) == ["No, leave it out", "Yes, add it"] && adding?.selected == 1 && adding?.isNumbered == false
+          && adding?.body == "/tmp/extra\n\nIs this a directory you trust?" && ChatMenu.read(trust.replacingOccurrences(of: "enter to confirm", with: "more")) == nil, "chat menu: options without numbers")
+    check(ChatInputBox.text("──────\n❯ /cd /tmp/play/sub\n──────\n  ❯ sub/   directory") == "/cd/tmp/play/sub", "chat box: folders offered under it")
+    check(ChatFiles.message("look", files: ["/a b.mp4", "/c.txt"]) == "@\"/a b.mp4\" @\"/c.txt\" look" && ChatFiles.message("/review", files: ["/a"]) == "/review @\"/a\" "
+          && ChatFiles.message("", files: ["/a"]) == "@\"/a\" " && ChatFiles.message("hi", files: []) == "hi", "chat: files sent with a message")
+    let repository = FileManager.default.temporaryDirectory.appendingPathComponent("nib-origin-\(UUID().uuidString)")
+    try? FileManager.default.createDirectory(at: repository.appendingPathComponent(".git/worktrees/w"), withIntermediateDirectories: true)
+    try? FileManager.default.createDirectory(at: repository.appendingPathComponent("w/deep"), withIntermediateDirectories: true)
+    try? "[core]\n\tbare = false\n[remote \"origin\"]\n\turl = git@github.com:a/b.git\n[branch \"main\"]\n".write(to: repository.appendingPathComponent(".git/config"), atomically: true, encoding: .utf8)
+    try? "ref: refs/heads/side\n".write(to: repository.appendingPathComponent(".git/worktrees/w/HEAD"), atomically: true, encoding: .utf8)
+    try? "../..\n".write(to: repository.appendingPathComponent(".git/worktrees/w/commondir"), atomically: true, encoding: .utf8)
+    try? "gitdir: \(repository.path)/.git/worktrees/w\n".write(to: repository.appendingPathComponent("w/.git"), atomically: true, encoding: .utf8)
+    check(ChatFolder.origin(repository) == "git@github.com:a/b.git" && ChatFolder.origin(repository.appendingPathComponent("w/deep")) == "git@github.com:a/b.git"
+          && ChatFolder.branch(repository.appendingPathComponent("w")) == "side", "chat: where a folder's repository comes from")
+    try? FileManager.default.removeItem(at: repository)
+    let commands = [ChatCommand(name: "model", detail: ""), ChatCommand(name: "add-mod", detail: "")]
+    check(ChatCommand.matching("/mod", in: commands).map(\.name) == ["model", "add-mod"] && ChatCommand.matching("/model x", in: commands).isEmpty, "chat: commands offered")
+    check(ChatCommand.description("---\nname: a\ndescription: |\n  One\n  two\n---\n") == "One two", "chat: a skill's description")
+}
+
 print(failures == 0 ? "unit checks passed" : "\(failures) failed")
 exit(failures == 0 ? 0 : 1)

@@ -57,6 +57,8 @@
 	<string>15.0</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 Felix Atelier</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Nib listens while you speak a message to Claude. What you say is turned into text on this Mac.</string>
 	<key>UTImportedTypeDeclarations</key>
 	<array>
 		<dict>

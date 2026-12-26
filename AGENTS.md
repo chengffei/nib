@@ -18,7 +18,7 @@ Conventions for anyone (people or coding agents) changing Nib. User-facing docs 
 - The shell talks to the core only through `window.nib.*` calls (`EditorWebView.send`) and `post({ type })` messages back.
   Neither side reaches into the other's internals.
 - Pure logic lives in files with no UI imports, so it can be checked without the app or a browser:
-  - Swift, Foundation / ImageIO only: `Pinyin.swift`, `ImageSizes.swift`, `TerminalPaths.swift`, `TodayList.swift`, `StarPrompt.swift`, `AnswerBlocks.swift`, `UpdateCheck.swift`. Checked by `scripts/unit/run.sh`.
+  - Swift, Foundation / ImageIO only: `Pinyin.swift`, `ImageSizes.swift`, `TerminalPaths.swift`, `TodayList.swift`, `StarPrompt.swift`, `AnswerBlocks.swift`, `UpdateCheck.swift`, `ChatLog.swift`, `ChatTail.swift`, `ChatCommands.swift`, `SideChat.swift`. Checked by `scripts/unit/run.sh`.
   - JS, no DOM or CodeMirror at import time for the tested functions: `tableColumns.js` (`distribute`). Checked by `npm test`.
   New logic that can be pure should go in such a file, with checks.
 - Core modules import downward only: `main.js` → feature modules (`livePreview`, `table`, `readView`, …) → helpers
@@ -49,4 +49,8 @@ Conventions for anyone (people or coding agents) changing Nib. User-facing docs 
   While a terminal has the keyboard, New Tab, ⌘W and the tab-switching keys act on terminal tabs (TerminalKeys); ⌃` is matched by key position because input methods turn ` into ·.
   Claude Code reports through hooks the user connects in Settings (`Nib/AgentStatus.swift`), and connects to Nib as an editor (`Nib/IDEServer.swift`,
   reverse-engineered protocol, reading tools only); terminal tabs and their Claude Code sessions are restored at launch (`Nib/TerminalRestore.swift`).
+  A tab running Claude Code can be shown as a chat (`Nib/ChatView.swift`, page in `Web/src/chat.*`): it reads the session's transcript and types into
+  the terminal underneath. It presses Return only when Claude's input box is on screen and shows the text (`ChatInputBox`), since a menu in its place would take Return as its answer.
+  Questions with numbered answers are read off the screen (`ChatMenu`) and answered in the chat; any other goes to the terminal. While the chat shows, the terminal behind it is kept large, or Claude Code folds the answers away.
+  A question in the side chat (`SideChat.swift`) runs `claude -p` on a fork of the session: nothing of it reaches the session, and a hook lets it only read. Keep its model, effort and tools as the session's, or the prompt cache is lost.
   AI features come from command-line agents run in it, not from accounts or API keys in Nib.

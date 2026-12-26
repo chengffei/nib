@@ -1,2 +1,3 @@
 "Markdown Document" = "Markdown 書類";
 "Plain Text Document" = "標準テキスト書類";
+"NSMicrophoneUsageDescription" = "Claude へのメッセージを話すあいだ、Nib がマイクを使います。音声はこの Mac 上で文字に変換されます。";

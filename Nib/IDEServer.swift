@@ -316,6 +316,12 @@ final class IDEServer {
         let end = (s.endCharacter == 0 && s.endLine > s.startLine) ? s.endLine - 1 : s.endLine
         let store = TerminalStore.shared
         let session = store.selected(in: window)
+        if let session, session.showsChat {
+            store.show(window)
+            let path = CommentMessage.path(url.path, from: TerminalStore.currentDirectory(of: session))
+            session.chat.model.insert("@\(path)#L\(s.startLine + 1)" + (end > s.startLine ? "-\(end + 1)" : "") + " ")
+            return
+        }
         let pid = session?.view.foregroundProcessIdentifier
         guard let client = clients.values.first(where: { $0.pid != nil && $0.pid == pid })
                 ?? clients.values.max(by: { $0.connected < $1.connected }) else {
@@ -324,7 +330,7 @@ final class IDEServer {
         }
         send(client, ["jsonrpc": "2.0", "method": "at_mentioned",
                       "params": ["filePath": url.path, "lineStart": s.startLine, "lineEnd": end]])
-        if !store.isOpen(window) { store.toggle(window) } else if let session { window.makeFirstResponder(session.view) }
+        if !store.isOpen(window) { store.toggle(window) } else if let session { session.focus(in: window) }
     }
 
     /// Whether any claude is connected (for enabling the command).

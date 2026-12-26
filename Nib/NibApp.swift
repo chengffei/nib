@@ -360,6 +360,8 @@ struct EditorCommands: Commands {
                 Label("Show Terminal", systemImage: "apple.terminal")
             }
             .keyboardShortcut(shortcuts.shortcut("Show Terminal"))
+            Button { terminal.toggleChat(in: NSApp.keyWindow) } label: { Label("Chat View", systemImage: "bubble.left.and.bubble.right") }
+                .keyboardShortcut(shortcuts.shortcut("Chat View"))
             Button { terminal.newTab(in: window) } label: { Label("New Terminal Tab", systemImage: "plus") }
                 .keyboardShortcut(shortcuts.shortcut("New Terminal Tab"))
             Button { TerminalStore.shared.newWindow() } label: { Label("New Terminal Window", systemImage: "macwindow.badge.plus") }

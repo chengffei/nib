@@ -1,2 +1,3 @@
 "Markdown Document" = "Document Markdown";
 "Plain Text Document" = "Document texte brut";
+"NSMicrophoneUsageDescription" = "Nib écoute pendant que vous dictez un message à Claude. Vos paroles sont converties en texte sur ce Mac.";

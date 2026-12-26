@@ -53,6 +53,7 @@ final class ShortcutStore: ObservableObject {
         ]),
         Group(title: "Terminal", id: "terminal", actions: [
             Action(title: "Show Terminal", defaultShortcut: Shortcut("^`")),
+            Action(title: "Chat View", defaultShortcut: Shortcut("~@j")),
             Action(title: "New Terminal Tab", defaultShortcut: Shortcut("$^`")),
             Action(title: "New Terminal Window", defaultShortcut: nil),
             Action(title: "Resume Session…", defaultShortcut: Shortcut("$@r")),

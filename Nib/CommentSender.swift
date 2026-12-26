@@ -42,11 +42,12 @@ enum CommentSender {
         // At a permission question the text would answer it.
         guard session.agent?.phase != .needsApproval else {
             alert(String(localized: "Claude is waiting for your answer"),
-                  String(localized: "Answer it in the terminal, then send again. Your comments are kept."), in: session.view.window ?? window)
+                  String(localized: "Answer it in the terminal, then send again. Your comments are kept."), in: session.shownView.window ?? window)
             return
         }
         let path = CommentMessage.path(url.path, from: TerminalStore.currentDirectory(of: session))
-        session.view.sendText(CommentMessage.text(path: path, items: items))
+        let text = CommentMessage.text(path: path, items: items)
+        if session.showsChat { session.chat.model.insert(text) } else { session.view.sendText(text) }
         controller.webView?.send("nib.clearComments()", [:])
         NibApp.log("comments sent \(items.count)")
     }

@@ -61,6 +61,23 @@ final class TerminalSession: Identifiable {
     var aiTitle: (session: String, title: String)? {
         didSet { if let aiTitle { SessionList.shared.titled(aiTitle.session, aiTitle.title) } }
     }
+    /// Shown as a conversation instead of the terminal (ChatView), while Claude Code runs here.
+    var showsChat = false
+    private(set) lazy var chat = ChatPane(session: self)
+    /// Whether the chat was ever shown: asking `chat` makes it.
+    private(set) var hasChat = false
+    /// What stands in the tile for this tab.
+    var shownView: NSView {
+        guard showsChat else { return view }
+        hasChat = true
+        return chat
+    }
+
+    /// The keyboard to this tab: its shell, or the chat's input.
+    func focus(in window: NSWindow?) {
+        if showsChat { chat.model.textView.focus() } else { window?.makeFirstResponder(view) }
+    }
+
     /// Typed in this tab since Claude Code last finished: the copy button at the end of the answer goes away.
     var typedSinceAnswer = false
 
@@ -85,6 +102,9 @@ final class TerminalSession: Identifiable {
         return Self.shells.contains(name) ? nil : name
     }
 
+    /// Claude Code runs here and reports to Nib: its session can be shown as a chat.
+    var canChat: Bool { agent?.alive == true && agent?.kind == .claude }
+
     /// Claude Code runs in the foreground (its process is named after its version, "2.1.340").
     var runsClaude: Bool {
         guard let program = runningProgram else { return false }
@@ -96,17 +116,22 @@ final class TerminalSession: Identifiable {
     func pasteImage(from pasteboard: NSPasteboard) -> Bool {
         guard pasteboard.canReadObject(forClasses: [NSImage.self], options: nil) else { return false }
         if runsClaude { return view.write(Data([0x16])) }
+        guard let file = Self.saveImage(from: pasteboard) else { return false }
+        view.pasteText(GhosttyTerminalView.shellEscaped(file.path))
+        return true
+    }
+
+    /// A PNG copy of the image on the clipboard.
+    static func saveImage(from pasteboard: NSPasteboard) -> URL? {
         guard let image = NSImage(pasteboard: pasteboard), let tiff = image.tiffRepresentation,
-              let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { return false }
+              let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { return nil }
         let folder = Self.pastedImages
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let format = DateFormatter()
-        format.dateFormat = "yyyyMMdd-HHmmss"
+        format.dateFormat = "yyyyMMdd-HHmmss-SSS"
         let stamp = format.string(from: Date())
         let file = folder.appendingPathComponent("image-\(stamp).png")
-        guard (try? png.write(to: file)) != nil else { return false }
-        view.pasteText(GhosttyTerminalView.shellEscaped(file.path))
-        return true
+        return (try? png.write(to: file)) != nil ? file : nil
     }
 
     /// Pasted images kept for the programs that read them; cleared after a week.
@@ -255,7 +280,28 @@ final class TerminalStore: ObservableObject {
 
     /// Whether the terminal of this window has the keyboard: the terminal commands (new tab, close tab, switch) then act on it.
     static func terminalHasKeyboard(_ window: NSWindow?) -> Bool {
-        window?.firstResponder is GhosttyTerminalView
+        guard let responder = window?.firstResponder as? NSView else { return false }
+        if responder is GhosttyTerminalView { return true }
+        // Anything in the chat: its box, its page (a web view hands the keyboard to a view inside it), the side chat's field.
+        var view = responder.superview
+        while let next = view, !(next is ChatPane) { view = next.superview }
+        return view != nil
+    }
+
+    /// Shows a tab running Claude Code as a conversation, or as the terminal it runs in.
+    func showChat(_ on: Bool, in session: TerminalSession) {
+        guard session.showsChat != on, !on || session.canChat, let id = owner(of: session) else { return }
+        session.showsChat = on
+        if on, session.hasChat { session.chat.model.answered() }
+        if owners[id]?.current === session { focusPending.insert(id) }
+        changed()
+    }
+
+    func toggleChat(in window: NSWindow?) {
+        guard let session = selected(in: window), session.showsChat || session.canChat else { NSSound.beep(); return }
+        // As left last time: the next session of Claude Code opens the same way.
+        UserDefaults.standard.set(!session.showsChat, forKey: "chatView")
+        showChat(!session.showsChat, in: session)
     }
 
     // MARK: Showing
@@ -267,8 +313,8 @@ final class TerminalStore: ObservableObject {
         if !openOwners.contains(id) {
             focusPending.insert(id)
             openOwners.insert(id)
-        } else if let session = owners[id]?.current, window.firstResponder !== session.view {
-            window.makeFirstResponder(session.view)
+        } else if let session = owners[id]?.current, !Self.terminalHasKeyboard(window) {
+            session.focus(in: window)
         } else {
             hide(window)
         }
@@ -358,7 +404,7 @@ final class TerminalStore: ObservableObject {
         let index = number == 9 ? tabs.sessions.count - 1 : number - 1
         guard tabs.sessions.indices.contains(index) else { return }
         select(tabs.sessions[index], in: window)
-        if let window { window.makeFirstResponder(tabs.sessions[index].view) }
+        tabs.sessions[index].focus(in: window)
     }
 
     /// Dragging a tab along the bar: it takes this position, and the selected tab stays selected.
@@ -424,7 +470,7 @@ final class TerminalStore: ObservableObject {
             if clicks == 1 { select(session, in: window) }
             return
         }
-        window.makeFirstResponder(session.view)
+        session.focus(in: window)
         let since = keySince[ObjectIdentifier(window)] ?? .distantPast
         guard clicks == 1, renaming == nil, window.isKeyWindow, Date().timeIntervalSince(since) > 0.3 else { return }
         let work = DispatchWorkItem { [weak self, weak session, weak window] in
@@ -523,14 +569,15 @@ final class TerminalStore: ObservableObject {
     }
 
     private func isVisibleAndFocused(_ session: TerminalSession) -> Bool {
-        guard let window = session.view.window else { return false }
-        return window.isKeyWindow && window.firstResponder === session.view
+        guard let window = session.shownView.window else { return false }
+        return window.isKeyWindow && Self.terminalHasKeyboard(window)
     }
 
     /// A tab goes (closed, or its shell exited). The last tab of a document group hides the tile; the last of a terminal window closes it.
     private func remove(_ session: TerminalSession) {
         guard let id = owner(of: session), let tabs = owners[id], let index = tabs.sessions.firstIndex(where: { $0 === session }) else { return }
-        let hadKeyboard = session.view.window?.firstResponder === session.view
+        let hadKeyboard = Self.terminalHasKeyboard(session.shownView.window)
+        if session.hasChat { session.chat.removeFromSuperview() }
         tabs.sessions.remove(at: index)
         session.end()
         AgentStatus.forget(session.id)
@@ -661,6 +708,7 @@ final class TerminalStore: ObservableObject {
         if state.phase == .waiting, before.0?.sessionID != state.sessionID { session.typedSinceAnswer = false }
         session.agent = state
         session.resuming = nil
+        followChat(session, from: before.0)
         AgentDetails.shared.set(session.id, state.detail)
         // Claude Code writes and rewrites the title as the conversation goes: look again when a turn starts or ends.
         if state.alive, before.0?.sessionID != state.sessionID || before.0?.phase != state.phase { refreshTitle(of: session) }
@@ -674,6 +722,20 @@ final class TerminalStore: ObservableObject {
         case .working: session.needsAttention = false; settleIfIdle(session)
         case .waiting: break
         }
+    }
+
+    /// The chat goes with Claude Code: back to the shell once it exits (/clear ends one session and starts the next), and
+    /// back to the chat when what was asked in the terminal is answered.
+    private func followChat(_ session: TerminalSession, from before: AgentState?) {
+        if !session.showsChat, before?.alive != true, session.canChat, UserDefaults.standard.bool(forKey: "chatView") { showChat(true, in: session) }
+        if session.showsChat, session.agent?.alive == false {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self, weak session] in
+                guard let session, session.agent?.alive == false else { return }
+                self?.showChat(false, in: session)
+            }
+        }
+        if !session.showsChat, session.hasChat, session.chat.model.returnsAfterAnswer, before?.phase == .needsApproval,
+           session.agent?.phase != .needsApproval { showChat(true, in: session) }
     }
 
     /// A turn the user interrupted (Esc) reports nothing through the hooks: the tab kept turning "working" for good (12-11).
@@ -775,7 +837,10 @@ final class TerminalStore: ObservableObject {
         let all = owners.values.flatMap(\.sessions)
         guard !all.isEmpty else { return }
         let theme = Self.theme()
-        for session in all { session.view.setTheme(theme) }
+        for session in all {
+            session.view.setTheme(theme)
+            if session.hasChat { session.chat.model.applySettings() }
+        }
     }
 
     /// A new tab starts where the current tab's shell is now (its foreground process's directory), else where that tab started.

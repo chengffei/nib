@@ -264,6 +264,53 @@ struct EditorView: NSViewRepresentable {
                                     NotificationCenter.default.post(name: SessionList.openRequested, object: window)
                                 }
                             }
+                            // NIB_CHAT=<seconds>[|message|message…]: show the chat after that long and send the messages, 12 s apart;
+                            // "image:<path>" adds an image to the next one, "stop" presses Stop, "pick:<n>" answers a question, "run:<command>" is a footer button, "type:<text>" is not sent, "mode" is ⇧Tab, "menu" logs the question, "answer" goes to the terminal and presses Return, "shot:<path>"
+                            // writes the page and the box as <path>.png and <path>-box.png (works with the display off).
+                            if let spec = ProcessInfo.processInfo.environment["NIB_CHAT"]?.components(separatedBy: "|"), let after = Double(spec[0]) {
+                                DispatchQueue.main.asyncAfter(deadline: .now() + after) {
+                                    TerminalStore.shared.showChat(true, in: session)
+                                    NibApp.log("chat shown \(session.showsChat)")
+                                    for (index, text) in spec.dropFirst().enumerated() {
+                                        DispatchQueue.main.asyncAfter(deadline: .now() + 1 + Double(index) * 12) {
+                                            let model = session.chat.model
+                                            if text == "stop" { model.stop(); return }
+                                            if text == "answer" {
+                                                model.answerInTerminal()
+                                                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { session.view.pressReturn() }
+                                                DispatchQueue.main.asyncAfter(deadline: .now() + 6) { NibApp.log("chat back after answer \(session.showsChat)") }
+                                                return
+                                            }
+                                            if text.hasPrefix("pick:") { model.menu.flatMap { menu in menu.options.first { "\($0.number)" == text.dropFirst(5) } }.map(model.answer); return }
+                                            if text.hasPrefix("run:") { model.run(String(text.dropFirst(4))); return }
+                                            if text.hasPrefix("type:") { model.insert(String(text.dropFirst(5))); return }
+                                            if text.hasPrefix("model:") { model.choose(model: String(text.dropFirst(6))); return }
+                                            if text.hasPrefix("effort:") { model.choose(effort: String(text.dropFirst(7))); return }
+                                            if text.hasPrefix("voice:") { model.dictate(file: text == "voice:" ? nil : URL(fileURLWithPath: String(text.dropFirst(6)))); return }
+                                            if text == "send" { model.send(); return }
+                                            if text.hasPrefix("files:") { model.add(text.dropFirst(6).split(separator: ",").map { URL(fileURLWithPath: String($0)) }); return }
+                                            if text.hasPrefix("cd:") { model.use(URL(fileURLWithPath: String(text.dropFirst(3))), adding: false); return }
+                                            if text.hasPrefix("add:") { model.use(URL(fileURLWithPath: String(text.dropFirst(4))), adding: true); return }
+                                            if text == "drag" { model.dragged(over: true); return }
+                                            if text.hasPrefix("side:") { if !model.side.isOpen { model.side.open(about: nil) }; model.side.text = String(text.dropFirst(5)); model.side.ask(); return }
+                                            if text == "beside" { model.clickedBeside(); return }
+                                            if text == "mode" { model.nextMode(); return }
+                                            if text == "menu" { NibApp.log("chat menu \(String(describing: model.menu)) mode \(model.mode ?? "-")\n\(session.view.readText(lastLines: 60) ?? "")"); return }
+                                            if text.hasPrefix("shot:") { model.snapshot(to: String(text.dropFirst(5))); return }
+                                            var text = text
+                                            if text.hasPrefix("image:"), let space = text.firstIndex(of: " ") {
+                                                model.files = [URL(fileURLWithPath: String(text[..<space].dropFirst(6)))]
+                                                text = String(text[text.index(after: space)...])
+                                            }
+                                            model.insert(text)
+                                            model.send()
+                                            DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+                                                NibApp.log("chat sent \(text.prefix(20)): left \(model.textView.string.count) notReady \(model.notReady) chat \(session.showsChat) \(session.agent.map { "\($0.phase)" } ?? "-")")
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             // NIB_TODAY=<seconds>: open today's to-dos after that long; NIB_TODAY_TITLEBAR=1 hides the terminal first.
                             if let after = ProcessInfo.processInfo.environment["NIB_TODAY"].flatMap(Double.init) {
                                 DispatchQueue.main.asyncAfter(deadline: .now() + after) {

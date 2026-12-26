@@ -27,7 +27,18 @@ final class QuickView: NSPanel {
     }
 
     /// Found off the main thread: an image from long ago sits deep in a file of tens of megabytes.
-    private static func showPasted(_ number: Int, of agent: AgentState, in session: TerminalSession?) {
+    static func showPasted(_ number: Int, of agent: AgentState, in session: TerminalSession?) {
+        pasted(number, of: agent) { file in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    if let file { show(file, line: nil, in: session) } else { NSSound.beep() }
+                }
+            }
+        }
+    }
+
+    /// The file of an image sent to the agent; `done` is called on a background queue.
+    static func pasted(_ number: Int, of agent: AgentState, done: @escaping @Sendable (URL?) -> Void) {
         let id = agent.sessionID, reported = agent.transcript
         DispatchQueue.global(qos: .userInitiated).async {
             var file: URL?
@@ -41,16 +52,12 @@ final class QuickView: NSPanel {
                     if (try? image.data.write(to: copy)) != nil { file = copy }
                 }
             }
-            DispatchQueue.main.async { [file] in
-                MainActor.assumeIsolated {
-                    if let file { show(file, line: nil, in: session) } else { NSSound.beep() }
-                }
-            }
+            done(file)
         }
     }
 
-    private static func show(_ file: URL, line: Int?, in session: TerminalSession?) {
-        guard let view = session?.view, let window = view.window else { return }
+    static func show(_ file: URL, line: Int?, in session: TerminalSession?) {
+        guard let view = session?.shownView, let window = view.window else { return }
         show(file, line: line, over: window, near: window.convertToScreen(view.convert(view.bounds, to: nil)))
     }
 

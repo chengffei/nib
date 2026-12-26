@@ -21,7 +21,7 @@ fi
 IDENTITY=$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Apple Development/ {print $2; exit}')
 if [ -n "$IDENTITY" ]; then
   ENT=$(mktemp)
-  printf '%s' '<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>com.apple.security.app-sandbox</key><false/></dict></plist>' > "$ENT"
+  printf '%s' '<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>com.apple.security.app-sandbox</key><false/><key>com.apple.security.device.audio-input</key><true/></dict></plist>' > "$ENT"
   codesign --force --options runtime --entitlements "$ENT" --sign "$IDENTITY" "$APP"
   rm -f "$ENT"
 fi

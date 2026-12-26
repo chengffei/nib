@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild src/main.js --bundle --minify --format=iife --target=safari17 --outfile=../Nib/Editor/editor.js && cp src/index.html src/style.css node_modules/mermaid/dist/mermaid.min.js ../Nib/Editor/",
+    "build": "esbuild src/main.js --bundle --minify --format=iife --target=safari17 --outfile=../Nib/Editor/editor.js && esbuild src/chat.js --bundle --minify --format=iife --target=safari17 --outfile=../Nib/Editor/chat.js && cp src/index.html src/style.css src/chat.html src/chat.css node_modules/mermaid/dist/mermaid.min.js ../Nib/Editor/",
     "test": "node --test test/"
   },
   "dependencies": {

@@ -534,7 +534,7 @@ struct TerminalTile: View {
             TerminalTabBar(window: window, inWindow: inWindow)
             TerminalSlot(revision: store.revision, open: inWindow || store.isOpen(window))
                 .overlay(alignment: .bottomTrailing) {
-                    if let session = store.selected(in: window), let agent = session.agent, agent.alive,
+                    if let session = store.selected(in: window), let agent = session.agent, agent.alive, !session.showsChat,
                        agent.phase == .finished || agent.phase == .waiting, !session.typedSinceAnswer {
                         CopyAnswerButton(session: session)
                             .id(agent.sessionID + "\(agent.updated.timeIntervalSinceReferenceDate)")
@@ -630,11 +630,16 @@ private struct TerminalTabBar: View {
             .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { stripWidth = $0 }
             if overflowing { overflowMenu }
             BarButton(symbol: "plus", help: "New Terminal Tab") { store.newTab(in: window) }
+            if let session = store.selected(in: window), session.showsChat || session.canChat {
+                BarButton(symbol: session.showsChat ? "apple.terminal" : "bubble.left.and.bubble.right",
+                          help: session.showsChat ? "Show as Terminal" : "Show as Chat") { store.toggleChat(in: window) }
+            }
             if let session = store.selected(in: window), let agent = session.agent, agent.alive {
                 UsageButton(terminal: session.id, kind: agent.kind,
                             atPrompt: agent.phase != .working && agent.phase != .needsApproval) { command in
+                    store.showChat(false, in: session)
                     session.view.sendText(command)
-                    window?.makeFirstResponder(session.view)
+                    session.focus(in: window)
                 }
             }
             if settings.todayList { TodayButton(inTerminalBar: true, window: window) }
@@ -668,7 +673,7 @@ private struct TerminalTabBar: View {
             ForEach(store.tabs(of: window), id: \.id) { session in
                 Toggle(isOn: Binding(get: { session === selected }, set: { _ in
                     store.select(session, in: window)
-                    window?.makeFirstResponder(session.view)
+                    session.focus(in: window)
                 })) { Text(session.displayName) }
             }
         } label: {
@@ -714,7 +719,7 @@ private struct TerminalTabBar: View {
             let maximized = TerminalSize.isMaximized(settings)
             Button(maximized ? "Restore Terminal Size" : "Maximize Terminal") {
                 TerminalSize.toggleMaximized(settings)
-                if let window, let session = store.selected(in: window) { window.makeFirstResponder(session.view) }
+                if let window, let session = store.selected(in: window) { session.focus(in: window) }
             }
         } label: {
             Image(systemName: settings.terminalPosition.symbol)
@@ -1169,7 +1174,7 @@ private struct TerminalTabItem: View {
                             selectsBaseName: false) { name in
                     if let name { store.rename(session, to: name) }
                     store.renaming = nil
-                    if let window { window.makeFirstResponder(session.view) }
+                    session.focus(in: window)
                 }
             } else {
                 Text(verbatim: session.displayName).lineLimit(1).truncationMode(.tail)
@@ -1263,6 +1268,7 @@ final class TerminalSlotView: NSView {
     override func resizeSubviews(withOldSize oldSize: NSSize) {
         super.resizeSubviews(withOldSize: oldSize)
         terminal?.frame = terminalFrame
+        for case let chat as ChatPane in subviews { chat.frame = bounds }
     }
 
     private var terminal: GhosttyTerminalView? { subviews.lazy.compactMap { $0 as? GhosttyTerminalView }.first }
@@ -1291,18 +1297,21 @@ final class TerminalSlotView: NSView {
         if (window as? TerminalWindow)?.successor != nil { return }
         let store = TerminalStore.shared
         let shown = window is TerminalWindow || store.isOpen(window)
-        let wanted = shown ? store.currentSession(for: window).view : nil
-        for case let terminal as GhosttyTerminalView in subviews where terminal !== wanted { terminal.removeFromSuperview() }
-        guard let terminal = wanted else { return }
-        if terminal.superview !== self {
-            let hadFocus = terminal.window?.firstResponder === terminal
-            terminal.removeFromSuperview()
-            terminal.autoresizingMask = []
-            terminal.frame = terminalFrame
-            addSubview(terminal)
-            if hadFocus { window.makeFirstResponder(terminal) }
+        let session = shown ? store.currentSession(for: window) : nil
+        let wanted = session?.shownView
+        for view in subviews where view !== wanted { view.removeFromSuperview() }
+        guard let session, let wanted else { return }
+        if wanted.superview !== self {
+            let hadFocus = wanted.window != nil && TerminalStore.terminalHasKeyboard(wanted.window)
+            wanted.removeFromSuperview()
+            wanted.autoresizingMask = []
+            wanted.frame = wanted is GhosttyTerminalView ? terminalFrame : bounds
+            addSubview(wanted)
+            // Behind the chat the terminal is large: in a low tile Claude Code folds a question's answers away ("+2 more options").
+            if session.showsChat { session.view.setFrameSize(ChatPane.terminalSize) }
+            if hadFocus { session.focus(in: window) }
         }
-        if store.takeFocusRequest(window) { window.makeFirstResponder(terminal) }
+        if store.takeFocusRequest(window) { session.focus(in: window) }
     }
 }
 
